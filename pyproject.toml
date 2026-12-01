@@ -62,14 +62,14 @@ dependencies = []
 #    a validator.
 # 🇧🇷 Toda primitiva criptográfica vive no enclave em Rust; o lado Python do SDK só precisa de um client HTTP e de
 #    um validador.
-sdk = ["httpx>=0.28", "pydantic>=2.14.1"]
+sdk = ["httpx>=0.28", "pydantic>=2.14.4"]
 openbao = ["diagnos[sdk]", "hvac>=2.3"]
 # 🇺🇸 `keyring`: `diagnos login` keeps the token in the system keyring (macOS Keychain, Windows Credential Locker,
 #    Secret Service/KWallet) — never in a file (`diagnos/token_store/keychain.py`).
 # 🇧🇷 `keyring`: o `diagnos login` guarda o token no chaveiro do sistema (Keychain do macOS, Credential Locker do
 #    Windows, Secret Service/KWallet) — nunca em arquivo (`diagnos/token_store/keychain.py`).
-cli = ["diagnos[sdk]", "typer>=0.27.3", "rich>=13.9", "keyring>=25.6"]
-api = ["diagnos[sdk,openbao]", "fastapi>=0.162.0", "uvicorn[standard]>=0.54.0", "python-multipart>=0.0.12"]
+cli = ["diagnos[sdk]", "typer>=0.29.2", "rich>=13.9", "keyring>=25.6"]
+api = ["diagnos[sdk,openbao]", "fastapi>=0.165.0", "uvicorn[standard]>=0.54.0", "python-multipart>=0.0.34"]
 # 🇺🇸 Only `diagnos-api dev-certs` needs it; a production image never generates certificates.
 # 🇧🇷 Só o `diagnos-api dev-certs` precisa; uma imagem de produção nunca gera certificados.
 dev-certs = ["diagnos[api]", "cryptography>=43"]
@@ -101,11 +101,11 @@ Changelog = "https://github.com/diagnos-tech/integration/blob/main/CHANGELOG.md"
 #    dependências de runtime.
 dev = [
   "diagnos[cli,api,dev-certs]",
-  "pytest>=8.3",
-  "pytest-asyncio>=0.24",
+  "pytest>=9.2.0",
+  "pytest-asyncio>=1.5.0",
   "pytest-cov>=6.0",
-  "ruff>=0.17.2",
-  "mypy>=1.13",
+  "ruff>=0.17.6",
+  "mypy>=2.4.1",
   "pynacl>=1.5",
   "cryptography>=43",
   "kyber-py>=1.0",
