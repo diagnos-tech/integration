@@ -1,23 +1,21 @@
-"""🇺🇸 `_SendMixin`: build one signed request and send it, and opportunistically open `random_seed`.
+"""🇺🇸 `_SendMixin`: build one signed request and send it.
 
-`VaultTransport.request` calls `_send_once` once per loop iteration and
-`_maybe_deliver_seed` after every response; neither needs the retry loop
-itself, so pulling them out here is what keeps `http.py` down to the loop
-and the public `get`/`post`/`put`/`request` surface. Its methods take
-`self: _SendHost`, a structural `Protocol` naming just the four attributes
-they touch — not `self: VaultTransport` itself, because mypy requires an
+`VaultTransport.request` calls `_send_once` once per loop iteration; it does
+not need the retry loop itself, so pulling it out here is what keeps
+`http.py` down to the loop and the public `get`/`post`/`put`/`request`
+surface. It takes `self: _SendHost`, a structural `Protocol` naming just the
+four attributes it touches — not `self: VaultTransport` itself, because mypy requires an
 explicit self-type to be a *supertype* of the defining class, and
 `VaultTransport` (which inherits this mixin) is the other way round: a
 subtype of it.
 
-🇧🇷 `_SendMixin`: monta uma requisição assinada e envia, e abre `random_seed` de forma oportunista.
+🇧🇷 `_SendMixin`: monta uma requisição assinada e envia.
 
-`VaultTransport.request` chama `_send_once` uma vez por volta do laço e
-`_maybe_deliver_seed` depois de toda resposta; nenhum dos dois precisa do
-próprio laço de retentativa, então tirá-los daqui é o que mantém `http.py`
-restrito ao laço e à superfície pública `get`/`post`/`put`/`request`. Seus
-métodos recebem `self: _SendHost`, um `Protocol` estrutural que só nomeia os
-quatro atributos que eles tocam — não `self: VaultTransport` em si, porque
+`VaultTransport.request` chama `_send_once` uma vez por volta do laço; ela não
+precisa do próprio laço de retentativa, então tirá-la dali é o que mantém
+`http.py` restrito ao laço e à superfície pública `get`/`post`/`put`/`request`.
+Ela recebe `self: _SendHost`, um `Protocol` estrutural que só nomeia os
+quatro atributos que ela toca — não `self: VaultTransport` em si, porque
 o mypy exige que um self-type explícito seja um *supertipo* da classe que o
 define, e `VaultTransport` (que herda este mixin) é o contrário disso: um
 subtipo dele.
@@ -31,12 +29,10 @@ from typing import Protocol
 
 import httpx
 
-from diagnos.crypto.secure import SecretBox
 from diagnos.errors import SessionExpiredError
 from diagnos.session.keyring import SessionKeys
 
 from .message_signature import wire_target
-from .seed import open_random_seed
 from .service_token import DiagnosToken
 from .signing import new_nonce, signature_headers
 from .timesync import ClockSync
@@ -54,13 +50,12 @@ class _SendHost(Protocol):
     _identity: DiagnosToken
     _session_keys: Callable[[], SessionKeys | None]
     _clock: ClockSync
-    _on_seed: Callable[[SecretBox], None] | None
 
 
 class _SendMixin:
-    """🇺🇸 The per-request half of `VaultTransport`: sign-and-send, plus opportunistic seed delivery.
+    """🇺🇸 The per-request half of `VaultTransport`: sign and send.
 
-    🇧🇷 A metade por-requisição de `VaultTransport`: assinar-e-enviar, mais entrega oportunista de seed.
+    🇧🇷 A metade por-requisição de `VaultTransport`: assinar e enviar.
     """
 
     def _send_once(
@@ -114,37 +109,3 @@ class _SendMixin:
             )
             request.headers.update(sig_headers)
         return self._client.send(request)
-
-    def _maybe_deliver_seed(self: _SendHost, response: httpx.Response) -> None:
-        """🇺🇸 Open the envelope's `random_seed` and hand it to `on_seed` as a `SecretBox`; never fail the call.
-
-        A seed that is absent or does not open (a body that is not JSON,
-        a stale `enc_key` mid-rotation) is a lost contribution to future
-        entropy, not a reason to fail a response the vault otherwise answered
-        correctly — the SDK still has the OS RNG on its own.
-
-        🇧🇷 Abre o `random_seed` do envelope e entrega a `on_seed` como `SecretBox`; nunca derruba a chamada.
-
-        Uma semente ausente ou que não abre (um corpo que não é JSON, um
-        `enc_key` velho no meio de uma rotação) é uma contribuição perdida
-        para entropia futura, não motivo para falhar uma resposta que o cofre
-        respondeu certo — o SDK ainda tem o RNG do SO por conta própria.
-        """
-        if self._on_seed is None:
-            return
-        keys = self._session_keys()
-        if keys is None:
-            return
-        try:
-            body = response.json()
-        except ValueError:
-            return
-        envelope = body.get("random_seed") if isinstance(body, dict) else None
-        if not isinstance(envelope, dict):
-            return
-        try:
-            seed = open_random_seed(keys.enc_key, keys.session_id, envelope)
-        except Exception:
-            logger.debug("random_seed did not open", exc_info=True)
-            return
-        self._on_seed(seed)

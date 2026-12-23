@@ -1,11 +1,11 @@
-"""🇺🇸 `VaultTransport`: envelope unwrapping, every retry rule, and the seed/storage side channels.
+"""🇺🇸 `VaultTransport`: envelope unwrapping, every retry rule, and the storage side channel.
 
 Each test drives a real `httpx.Client` bound to an `httpx.MockTransport`
 handler instead of mocking `VaultTransport`'s own methods — that way a bug in
 how it builds headers, re-signs a retry, or reads `Retry-After` shows up the
 same way it would against the real vault.
 
-🇧🇷 `VaultTransport`: desembrulho de envelope, toda regra de retentativa, e os canais paralelos de seed/storage.
+🇧🇷 `VaultTransport`: desembrulho de envelope, toda regra de retentativa, e o canal paralelo do storage.
 
 Cada teste roda um `httpx.Client` de verdade preso a um handler de
 `httpx.MockTransport`, em vez de mockar os métodos do próprio
@@ -16,16 +16,13 @@ o cofre de verdade.
 
 from __future__ import annotations
 
-import json
 import secrets
 from collections.abc import Callable, Mapping
 
 import httpx
 import pytest
 from _tokens import parsed
-from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
-from diagnos.crypto.encoding import b64url_encode
 from diagnos.crypto.secure import SecretBox
 from diagnos.errors import QuotaError, RateLimitError, VaultError
 from diagnos.session.keyring import SessionKeys
@@ -115,7 +112,6 @@ def _make_transport(
     client: httpx.Client,
     storage_client: httpx.Client | None = None,
     session_keys: Callable[[], SessionKeys | None] | None = None,
-    on_seed: Callable[[SecretBox], None] | None = None,
     sleep: Callable[[float], None] | None = None,
 ) -> VaultTransport:
     """🇺🇸 A `VaultTransport` with sane defaults, overridable one at a time.
@@ -128,7 +124,6 @@ def _make_transport(
         settings,
         _TOKEN,
         session_keys=session_keys if session_keys is not None else (lambda: keys),
-        on_seed=on_seed,
         client=client,
         storage_client=storage_client if storage_client is not None else _client(lambda r: httpx.Response(200)),
         sleep=sleep if sleep is not None else (lambda seconds: None),
@@ -301,41 +296,6 @@ def test_server_error_retries_once_then_raises() -> None:
     assert attempts["n"] == 2
     assert sleeps == [1.0]
     assert excinfo.value.trace_id == "trace-5xx"
-
-
-def test_random_seed_in_the_envelope_opens_and_reaches_on_seed() -> None:
-    """🇺🇸 A valid `random_seed`, sealed with the session's `enc_key`, reaches `on_seed` as a 32-byte `SecretBox`.
-
-    🇧🇷 Um `random_seed` válido, selado com o `enc_key` da sessão, chega a `on_seed` como um `SecretBox` de 32 bytes.
-    """
-    enc_key = secrets.token_bytes(32)
-    session_id = "sess_1"
-    seed = secrets.token_bytes(32)
-    nonce = secrets.token_bytes(12)
-    plaintext = json.dumps({"seed": b64url_encode(seed)}).encode("utf-8")
-    ciphertext = AESGCM(enc_key).encrypt(nonce, plaintext, session_id.encode("utf-8"))
-    envelope = {"nonce": b64url_encode(nonce), "ciphertext": b64url_encode(ciphertext)}
-
-    keys = SessionKeys(
-        session_id=session_id,
-        sign_key=SecretBox.from_bytes(bytearray(secrets.token_bytes(32))),
-        enc_key=SecretBox.from_bytes(bytearray(enc_key)),
-        expires_at=9_999_999_999,
-    )
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        if request.url.path == "/time":
-            return _time_response(request)
-        return httpx.Response(200, json={"success": True, "result": {"ok": True}, "random_seed": envelope})
-
-    received: list[SecretBox] = []
-    transport = _make_transport(client=_client(handler), session_keys=lambda: keys, on_seed=received.append)
-    transport.get(_WIDGET_PATH)
-
-    assert len(received) == 1
-    assert isinstance(received[0], SecretBox)
-    assert bytes(received[0].reveal()) == seed
-    assert len(received[0]) == 32
 
 
 def test_unsigned_request_has_no_signature_headers_or_session_dependency() -> None:

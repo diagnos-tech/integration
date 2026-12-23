@@ -6,8 +6,7 @@ and safe, and this is where they compose. Nothing below does cryptography or
 speaks HTTP directly — it wires together a `VaultTransport`, a
 `SessionManager` (or a caller-supplied stand-in, for tests) and one lazily
 built resource per kind (`patients`/`exams`/`drives`), all sharing the same
-`EntropyMixer` so the server's response seed (`docs/PROTOCOL.md §4`) reaches
-every key this process ever generates.
+`EntropyMixer`, where every key this process generates is born.
 
 🇧🇷 `Diagnos`: o único objeto que uma aplicação constrói — todo o resto pendura nele.
 
@@ -17,9 +16,8 @@ segura, e é aqui que eles se compõem. Nada abaixo faz criptografia ou fala
 HTTP direto — isto conecta um `VaultTransport`, um `SessionManager` (ou um
 substituto fornecido por quem chama, para testes) e um recurso por tipo
 (`patients`/`exams`/`drives`) construído de forma preguiçosa, todos
-compartilhando o mesmo `EntropyMixer` para a semente de resposta do servidor
-(`docs/PROTOCOL.md §4`) alcançar toda chave que este processo já
-gerar.
+compartilhando o mesmo `EntropyMixer`, onde nasce toda chave que este processo
+gera.
 """
 
 from __future__ import annotations
@@ -94,7 +92,6 @@ class Diagnos(IdentityView):
                 self._settings,
                 self._identity,
                 session_keys=self._current_session_keys,
-                on_seed=self._entropy.mix,
                 on_session_lost=self._reopen_session,
             )
         )

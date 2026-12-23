@@ -1,27 +1,28 @@
-"""🇺🇸 Mixes the vault's per-response seed into local randomness (PROTOCOL §4), state kept in the enclave.
+"""🇺🇸 Local randomness, optionally mixed with a seed from outside; the state stays in the enclave.
 
 Threat model: a VM cloned or restored from a snapshot (a container image, a
 forked sandbox, a resumed suspend-to-disk) can boot with an OS RNG that
 hasn't re-seeded from fresh hardware entropy yet, so two clones can draw the
-same "random" bytes from `os.urandom` in their first moments. The vault's
-`random_seed` (itself derived from the vault's own entropy, unique per
-response) gives every SDK instance something a sibling clone does not share.
-Mixing it in can only add entropy, never remove it — `os.urandom` output
-always dominates each block, so a seed of all zeros degrades gracefully to
-plain OS randomness rather than to something weaker.
+same "random" bytes from `os.urandom` in their first moments. A seed from
+elsewhere gives an SDK instance something a sibling clone does not share.
+Today the vault sends service accounts no such seed, so nothing in the SDK
+calls `mix()` and every byte comes from the OS. Mixing one in can only add
+entropy, never remove it — `os.urandom` output always dominates each block,
+so a seed of all zeros degrades gracefully to plain OS randomness rather than
+to something weaker.
 
-🇧🇷 Mistura a semente por-resposta do cofre à aleatoriedade local (PROTOCOL §4), estado guardado no enclave.
+🇧🇷 Aleatoriedade local, com mistura opcional de uma semente de fora; o estado fica no enclave.
 
 Modelo de ameaça: uma VM clonada ou restaurada de um snapshot (uma imagem de
 container, um sandbox bifurcado, um suspend-to-disk retomado) pode subir com
 um RNG do SO que ainda não se re-semeou com entropia de hardware fresca,
 então dois clones podem sortear os mesmos bytes "aleatórios" de
-`os.urandom` nos primeiros instantes. O `random_seed` do cofre (ele
-próprio derivado da entropia do cofre, único por resposta) dá a cada
-instância de SDK algo que um clone irmão não compartilha. Misturá-lo só pode
-somar entropia, nunca remover — a saída de `os.urandom` sempre domina cada
-bloco, então uma semente de puros zeros degrada graciosamente para
-aleatoriedade pura do SO, não para algo mais fraco.
+`os.urandom` nos primeiros instantes. Uma semente de fora dá a uma
+instância do SDK algo que um clone irmão não compartilha. Hoje o cofre não
+manda essa semente a contas de serviço, então nada no SDK chama `mix()` e todo
+byte vem do SO. Misturar uma só pode somar entropia, nunca remover — a saída
+de `os.urandom` sempre domina cada bloco, então uma semente de puros zeros
+degrada graciosamente para aleatoriedade pura do SO, não para algo mais fraco.
 """
 
 from __future__ import annotations
@@ -32,7 +33,7 @@ from .secure import SecretBox, SecretLike
 
 
 class EntropyMixer:
-    """🇺🇸 Stateful mixer: holds the latest server seed (hashed, in a locked page), never the OS RNG state.
+    """🇺🇸 Stateful mixer: holds the latest seed (hashed, in a locked page), never the OS RNG state.
 
     It augments the OS RNG; it never substitutes for it — every 32-byte
     block is `SHA-256(os_random(32) ‖ state ‖ counter)`, so a caller that
@@ -40,7 +41,7 @@ class EntropyMixer:
     `secrets.token_bytes`. `random_secret()` writes straight into a locked
     box: a key born here never exists on the Python heap.
 
-    🇧🇷 Misturador com estado: guarda a última semente do servidor (em hash, numa página travada), nunca o RNG do SO.
+    🇧🇷 Misturador com estado: guarda a última semente (em hash, numa página travada), nunca o RNG do SO.
 
     Ele aumenta o RNG do SO; nunca o substitui — todo bloco de 32 bytes é
     `SHA-256(os_random(32) ‖ estado ‖ contador)`, então quem nunca chama
@@ -59,12 +60,12 @@ class EntropyMixer:
         self._pool = _secure.EntropyPool()
 
     def mix(self, seed: SecretLike) -> None:
-        """🇺🇸 Replaces the mixed-in seed (a freshly-opened `random_seed`, already a `SecretBox`).
+        """🇺🇸 Replaces the mixed-in seed with this one.
 
         Resets the block counter too: a new seed starts its own sequence, it
         doesn't continue the old one.
 
-        🇧🇷 Substitui a semente misturada (um `random_seed` recém-aberto, já um `SecretBox`).
+        🇧🇷 Substitui a semente misturada por esta.
 
         Também reinicia o contador de blocos: uma semente nova começa a
         própria sequência, não continua a antiga.

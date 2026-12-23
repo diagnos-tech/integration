@@ -1,8 +1,9 @@
 """🇺🇸 The token in OpenBao — where a server keeps it, and where a workstation without a secure keyring does.
 
 One KV v2 secret, `<OPENBAO_PATH_PREFIX>/token` under `OPENBAO_MOUNT`
-(`secret/diagnos/token` by default), reached with the `OPENBAO_*` settings. The path is fixed rather than derived from the token,
-because whoever reads it does not have the token yet; one deployment, one
+(`secret/diagnos/token` by default), reached with the `OPENBAO_*` settings.
+The path is fixed rather than derived from the token, because whoever reads
+it does not have the token yet; one deployment, one
 prefix, one token. The policy decides who may do what: the API's runtime
 token only `read`s it, and storing or rotating it takes a writer token
 (`apps/api/deploy/compose/openbao/`).

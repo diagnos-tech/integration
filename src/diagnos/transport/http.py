@@ -34,7 +34,6 @@ from typing import Any
 
 import httpx
 
-from diagnos.crypto.secure import SecretBox
 from diagnos.errors import AuthenticationError, ClockSkewError, ConflictError
 from diagnos.session.keyring import SessionKeys
 
@@ -72,15 +71,13 @@ class VaultTransport(_StorageMixin, _SendMixin):
 
     `upload_bytes`/`download_bytes`/`download_stream` — the R2 side, which
     needs none of that — come from `_StorageMixin` (`storage.py`); building,
-    signing and sending one request, plus opportunistic seed delivery, come
-    from `_SendMixin` (`_send.py`).
+    signing and sending one request comes from `_SendMixin` (`_send.py`).
 
     🇧🇷 Assina, envia, retenta e desembrulha toda chamada à API do cofre.
 
     `upload_bytes`/`download_bytes`/`download_stream` — o lado R2, que não
     precisa de nada disso — vêm de `_StorageMixin` (`storage.py`); montar,
-    assinar e enviar uma requisição, mais a entrega oportunista de seed, vêm
-    de `_SendMixin` (`_send.py`).
+    assinar e enviar uma requisição vem de `_SendMixin` (`_send.py`).
     """
 
     def __init__(
@@ -89,7 +86,6 @@ class VaultTransport(_StorageMixin, _SendMixin):
         identity: DiagnosToken,
         *,
         session_keys: Callable[[], SessionKeys | None],
-        on_seed: Callable[[SecretBox], None] | None = None,
         on_session_lost: Callable[[], bool] | None = None,
         client: httpx.Client | None = None,
         storage_client: httpx.Client | None = None,
@@ -109,7 +105,6 @@ class VaultTransport(_StorageMixin, _SendMixin):
         self._settings = settings
         self._identity = identity
         self._session_keys = session_keys
-        self._on_seed = on_seed
         # 🇺🇸 `SessionManager.reopen`: `True` when a new session replaced the one the vault lost (`SessionNotFound`).
         # 🇧🇷 `SessionManager.reopen`: `True` quando uma sessão nova substituiu a que o cofre perdeu (`SessionNotFound`).
         self._on_session_lost = on_session_lost
@@ -221,9 +216,6 @@ class VaultTransport(_StorageMixin, _SendMixin):
 
         while True:
             response = self._send_once(method, path, query=query, body=body, headers=headers, signed=signed)
-
-            if signed:
-                self._maybe_deliver_seed(response)
 
             if response.status_code == 429 and rate_limit_attempts < MAX_RATE_LIMIT_RETRIES:
                 wait_seconds = rate_limit_wait_seconds(response, rate_limit_attempts)
