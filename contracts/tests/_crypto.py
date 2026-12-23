@@ -2,53 +2,49 @@
 
 A Pact file records the *examples* each interaction was defined with. The
 examples the SDK has to actually open — a sealed session, a sealed group key,
-an `X-Session-Seed`, an encrypted record — must therefore be real ciphertext
-under keys the test controls, and they must come out byte-identical on every
-run, or `contracts/diagnos-sdk-diagnos-vault.json` would change on every
+an encrypted record — must therefore be real ciphertext under keys the test
+controls, and they must come out byte-identical on every run, or
+`contracts/diagnos-sdk-diagnos-vault.json` would change on every
 `make contract` without the contract having changed at all.
 
 So every random input the protocol normally draws (ephemeral X25519 secret,
-ML-KEM encapsulation coin, HKDF salt, AES-GCM nonce) is derived here from a
-fixed label with SHA-256. This is a test oracle, never a pattern to copy:
+ML-KEM encapsulation coin, AEAD nonces) is derived here from a fixed label
+with SHA-256. This is a test oracle, never a pattern to copy:
 reusing a nonce under a real key is exactly what the SDK is built to never do.
 Only `pynacl`, `kyber-py` and `cryptography` are used — independent
 implementations, so a contract test that passes also cross-checks the Rust
-enclave against a second implementation of `docs/PROTOCOL.md §4–§7`.
+enclave against a second implementation of `docs/PROTOCOL.md §4–§9`.
 
 🇧🇷 Substitutos determinísticos do lado do cofre na criptografia, para o arquivo de contrato nunca mudar à toa.
 
 Um arquivo Pact grava os *exemplos* com que cada interação foi definida. Os
 exemplos que o SDK precisa de fato abrir — uma sessão selada, uma chave de
-grupo selada, um `X-Session-Seed`, um registro cifrado — precisam então ser
-ciphertext de verdade sob chaves que o teste controla, e precisam sair
-idênticos byte a byte em toda rodada, senão
+grupo selada, um registro cifrado — precisam então ser ciphertext de verdade
+sob chaves que o teste controla, e precisam sair idênticos byte a byte em toda rodada, senão
 `contracts/diagnos-sdk-diagnos-vault.json` mudaria a cada `make contract` sem
 o contrato ter mudado nada.
 
 Por isso toda entrada aleatória que o protocolo normalmente sorteia (secreta
-X25519 efêmera, moeda do encapsulamento ML-KEM, salt do HKDF, nonce do
-AES-GCM) é derivada aqui de um rótulo fixo com SHA-256. Isto é um oráculo de
-teste, nunca um padrão a copiar: reusar nonce sob uma chave de verdade é
-exatamente o que o SDK foi feito para nunca fazer. Só `pynacl`, `kyber-py` e
-`cryptography` são usados — implementações independentes, então um teste de
-contrato que passa também confere o enclave Rust contra uma segunda
-implementação de `docs/PROTOCOL.md §4–§7`.
+X25519 efêmera, moeda do encapsulamento ML-KEM, nonces de AEAD) é derivada
+aqui de um rótulo fixo com SHA-256. Isto é um oráculo de teste, nunca um
+padrão a copiar: reusar nonce sob uma chave de verdade é exatamente o que o
+SDK foi feito para nunca fazer. Só `pynacl`, `kyber-py` e `cryptography` são
+usados — implementações independentes, então um teste de contrato que
+passa também confere o enclave Rust contra uma segunda implementação de `docs/PROTOCOL.md §4–§9`.
 """
 
 from __future__ import annotations
 
 import base64
 import hashlib
-import json
 import struct
+from dataclasses import dataclass
 
 import nacl.bindings as nb
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from kyber_py.ml_kem import ML_KEM_768
-
-from diagnos.crypto.hybrid import HybridKeyPair
 
 # 🇺🇸 Frozen wire constant (`docs/PROTOCOL.md §6`) — the `imgexam-` prefix is historical.
 # 🇧🇷 Constante de fio congelada (`docs/PROTOCOL.md §6`) — o prefixo `imgexam-` é histórico.
@@ -73,104 +69,111 @@ def b64url(data: bytes) -> str:
     return base64.urlsafe_b64encode(data).rstrip(b"=").decode("ascii")
 
 
-def sdk_keypair() -> HybridKeyPair:
-    """🇺🇸 The SDK identity every contract test enrolls with — fixed, so its public keys are fixed too.
+def seal_to(
+    x25519_public: bytes, mlkem768_public: bytes, plaintext: bytes, aad: bytes, *, info: bytes, label: str
+) -> dict[str, str]:
+    """🇺🇸 Seals `plaintext` to a recipient the way the vault/web app does (`docs/PROTOCOL.md §6`), deterministically.
 
-    🇧🇷 A identidade do SDK com que todo teste de contrato faz enrollment — fixa, então as públicas também.
-    """
-    _ek, dk = ML_KEM_768.key_derive(fixed_bytes("sdk/mlkem768-seed", 64))
-    return HybridKeyPair.from_secrets(bytearray(fixed_bytes("sdk/x25519")), bytearray(dk))
-
-
-def seal_to(keypair: HybridKeyPair, plaintext: bytes, aad: str, *, label: str) -> dict[str, str]:
-    """🇺🇸 Seals `plaintext` to `keypair` the way the vault/web app does (`docs/PROTOCOL.md §6`), deterministically.
-
-    🇧🇷 Sela `plaintext` para `keypair` do jeito que o cofre/app web faz (`docs/PROTOCOL.md §6`), deterministicamente.
+    🇧🇷 Sela `plaintext` para um destinatário como o cofre/app web faz (`docs/PROTOCOL.md §6`), deterministicamente.
     """
     eph_secret = fixed_bytes(f"{label}/eph")
     eph_public = nb.crypto_scalarmult_base(eph_secret)
-    shared_1 = nb.crypto_scalarmult(eph_secret, keypair.x25519_public)
-    shared_2, kem_ciphertext = ML_KEM_768._encaps_internal(keypair.mlkem768_public, fixed_bytes(f"{label}/kem"))
+    shared_1 = nb.crypto_scalarmult(eph_secret, x25519_public)
+    shared_2, kem_ciphertext = ML_KEM_768._encaps_internal(mlkem768_public, fixed_bytes(f"{label}/kem"))
     encapsulation = eph_public + kem_ciphertext
-    key = HKDF(algorithm=hashes.SHA256(), length=32, salt=None, info=HYBRID_SEAL_INFO + encapsulation).derive(
-        shared_1 + shared_2
-    )
+    key = HKDF(algorithm=hashes.SHA256(), length=32, salt=None, info=info + encapsulation).derive(shared_1 + shared_2)
     nonce = fixed_bytes(f"{label}/nonce", 12)
-    ciphertext = AESGCM(key).encrypt(nonce, plaintext, aad.encode("utf-8"))
+    ciphertext = AESGCM(key).encrypt(nonce, plaintext, aad)
     return {"salt": b64url(encapsulation), "nonce": b64url(nonce), "ciphertext": b64url(ciphertext)}
 
 
-def seal_content(key: bytes, plaintext: bytes, info: str, *, label: str) -> dict[str, str]:
-    """🇺🇸 `wrapKey`/`encryptContent` (`docs/PROTOCOL.md §7`) with a fixed salt and nonce.
+# -- the vault's envelope (`docs/PROTOCOL.md §7`) --------------------------------
 
-    🇧🇷 `wrapKey`/`encryptContent` (`docs/PROTOCOL.md §7`) com salt e nonce fixos.
+
+def canonical(purpose: str, *fields: str) -> bytes:
+    """🇺🇸 `0x01 ‖ lp("diagnos") ‖ lp(purpose) ‖ lp(field)…`, `lp` being a 2-byte length and the text.
+
+    🇧🇷 `0x01 ‖ lp("diagnos") ‖ lp(propósito) ‖ lp(campo)…`, sendo `lp` 2 bytes de comprimento e o texto.
     """
-    salt = fixed_bytes(f"{label}/salt", 16)
-    derived = HKDF(algorithm=hashes.SHA256(), length=32, salt=salt, info=info.encode("utf-8")).derive(key)
-    nonce = fixed_bytes(f"{label}/nonce", 12)
-    ciphertext = AESGCM(derived).encrypt(nonce, plaintext, None)
-    return {"salt": b64url(salt), "nonce": b64url(nonce), "ciphertext": b64url(ciphertext)}
+    encoded = [text.encode("utf-8") for text in ("diagnos", purpose, *fields)]
+    return b"\x01" + b"".join(struct.pack(">H", len(text)) + text for text in encoded)
 
 
-def random_seed(enc_key: bytes, session_id: str, *, label: str) -> dict[str, str]:
-    """🇺🇸 A valid `random_seed` envelope (`docs/PROTOCOL.md §4`) for this session.
+def derive(parent: bytes, label: str, *ids: str) -> bytes:
+    """🇺🇸 A key under `parent`: BLAKE2b-256 keyed by it. 🇧🇷 Uma chave sob `parent`: BLAKE2b-256 com ela como chave."""
+    return hashlib.blake2b(canonical(f"kdf/{label}", *ids), key=parent, digest_size=32).digest()
 
-    🇧🇷 Um envelope `random_seed` válido (`docs/PROTOCOL.md §4`) para esta sessão.
+
+@dataclass(frozen=True)
+class Place:
+    """🇺🇸 Where one envelope belongs, written by hand in the tests — never imported from the SDK.
+
+    The oracle must not use the SDK's own table (`crypto/labels.py`), or a
+    wrong label would agree with itself.
+
+    🇧🇷 A que lugar um envelope pertence, escrito à mão nos testes — nunca importado do SDK.
+
+    O oráculo não pode usar a tabela do próprio SDK (`crypto/labels.py`),
+    senão um rótulo errado concordaria consigo mesmo.
     """
-    nonce = fixed_bytes(f"{label}/nonce", 12)
-    body = json.dumps({"seed": b64url(fixed_bytes(f"{label}/seed"))}, separators=(",", ":")).encode("utf-8")
-    ciphertext = AESGCM(enc_key).encrypt(nonce, body, session_id.encode("utf-8"))
-    return {"nonce": b64url(nonce), "ciphertext": b64url(ciphertext)}
+
+    label: str
+    kdf: tuple[str, ...]
+    ad: tuple[str, ...]
+    block: int = 0
+
+    def key(self, parent: bytes) -> bytes:
+        """🇺🇸 The key derived for this place. 🇧🇷 A chave derivada para este lugar."""
+        return derive(parent, self.label, *self.kdf)
+
+    def associated_data(self) -> bytes:
+        """🇺🇸 What binds the ciphertext here. 🇧🇷 O que prende o cifrado aqui."""
+        return canonical(f"ad/{self.label}", "v1", *self.ad)
 
 
-# 🇺🇸 Frozen wire constants (`docs/PROTOCOL.md §8`), repeated here on purpose: the oracle must not import
-#    the SDK's own constants, or a wrong label would agree with itself.
-# 🇧🇷 Constantes de fio congeladas (`docs/PROTOCOL.md §8`), repetidas aqui de propósito: o oráculo não pode
-#    importar as constantes do próprio SDK, senão um rótulo errado concordaria consigo mesmo.
-DOCUMENT_DEK_INFO = "imgexam-patient-dek-v1"
-INDEX_INFO = {"patients": "imgexam-patient-index-v1", "exams": "imgexam-exam-index-v1"}
-VERSION_CONTENT_INFO = "imgexam-document-version-v1"
-DRAFT_CONTENT_INFO = "imgexam-document-draft-v1"
+def _pad(plaintext: bytes, block: int) -> bytes:
+    """🇺🇸 `0x80` and zeros up to the next block. 🇧🇷 `0x80` e zeros até o próximo bloco."""
+    if not block:
+        return plaintext
+    return plaintext + b"\x80" + bytes(block - 1 - len(plaintext) % block)
 
 
-def content_key(dek: bytes, key_id: str, security_context: str) -> bytes:
-    """🇺🇸 `HKDF-SHA256(dek, salt = utf8(key_id), info = utf8(security_context))` — the per-object key.
-
-    🇧🇷 `HKDF-SHA256(dek, salt = utf8(key_id), info = utf8(security_context))` — a chave por objeto.
-    """
-    return HKDF(
-        algorithm=hashes.SHA256(), length=32, salt=key_id.encode("utf-8"), info=security_context.encode("utf-8")
-    ).derive(dek)
+def _seal(parent: bytes, place: Place, plaintext: bytes, label: str) -> tuple[bytes, bytes]:
+    """🇺🇸 XChaCha20-Poly1305 with a fixed nonce. 🇧🇷 XChaCha20-Poly1305 com nonce fixo."""
+    nonce = fixed_bytes(f"{label}/nonce", 24)
+    padded = _pad(plaintext, place.block)
+    sealed = nb.crypto_aead_xchacha20poly1305_ietf_encrypt(padded, place.associated_data(), nonce, place.key(parent))
+    return nonce, sealed
 
 
-def seal_body(key: bytes, plaintext: bytes, info: str, *, label: str) -> bytes:
-    """🇺🇸 A stored object body as the web app writes it: raw `salt(16) ‖ nonce(12) ‖ ciphertext`.
-
-    🇧🇷 O corpo de um objeto guardado como o app web grava: `salt(16) ‖ nonce(12) ‖ ciphertext` cru.
-    """
-    salt = fixed_bytes(f"{label}/salt", 16)
-    derived = HKDF(algorithm=hashes.SHA256(), length=32, salt=salt, info=info.encode("utf-8")).derive(key)
-    nonce = fixed_bytes(f"{label}/nonce", 12)
-    return salt + nonce + AESGCM(derived).encrypt(nonce, plaintext, None)
+def seal_json(parent: bytes, place: Place, plaintext: bytes, *, label: str) -> dict[str, object]:
+    """🇺🇸 A wrapped key or a summary: `{version, nonce, ciphertext}`. 🇧🇷 Uma chave embrulhada ou um resumo."""
+    nonce, sealed = _seal(parent, place, plaintext, label)
+    return {"version": 1, "nonce": b64url(nonce), "ciphertext": b64url(sealed)}
 
 
-# 🇺🇸 Frozen wire constants of files (`docs/PROTOCOL.md §9`), repeated for the same reason as above.
-# 🇧🇷 Constantes de fio congeladas de arquivos (`docs/PROTOCOL.md §9`), repetidas pelo mesmo motivo acima.
-NODE_DEK_INFO = "imgexam-node-dek-v1"
-NODE_NAME_INFO = "imgexam-node-name-v1"
-SSE_C_INFO_SUFFIX = "|sse-c-v1"
-STREAM_CHUNK_BYTES = 1024 * 1024
-
-_TAG_MESSAGE = nb.crypto_secretstream_xchacha20poly1305_TAG_MESSAGE
-_TAG_FINAL = nb.crypto_secretstream_xchacha20poly1305_TAG_FINAL
+def seal_body(parent: bytes, place: Place, plaintext: bytes, *, label: str) -> bytes:
+    """🇺🇸 A stored object: `0x01 ‖ nonce(24) ‖ ciphertext‖tag`. 🇧🇷 Um objeto guardado."""
+    nonce, sealed = _seal(parent, place, plaintext, label)
+    return b"\x01" + nonce + sealed
 
 
-def sse_c_headers(dek: bytes, node_id: str, security_context: str) -> dict[str, str]:
-    """🇺🇸 The three SSE-C headers `@repo/magic-files` sends: the content key's sister, in standard base64.
+def open_body(parent: bytes, place: Place, body: bytes) -> bytes:
+    """🇺🇸 The inverse of `seal_body`, padding removed. 🇧🇷 O inverso de `seal_body`, sem o preenchimento."""
+    assert body[0] == 1
+    padded: bytes = nb.crypto_aead_xchacha20poly1305_ietf_decrypt(
+        body[25:], place.associated_data(), body[1:25], place.key(parent)
+    )
+    return padded.rstrip(b"\x00")[:-1] if place.block else padded
 
-    🇧🇷 Os três headers de SSE-C que o `@repo/magic-files` manda: a irmã da chave de conteúdo, em base64 padrão.
-    """
-    key = content_key(dek, node_id, security_context + SSE_C_INFO_SUFFIX)
+
+def body_length(plaintext: bytes, block: int) -> int:
+    """🇺🇸 The size of `seal_body`'s output, declared in every reservation. 🇧🇷 O tamanho que toda reserva declara."""
+    return 1 + 24 + len(_pad(plaintext, block)) + 16
+
+
+def sse_c_headers(key: bytes) -> dict[str, str]:
+    """🇺🇸 The three SSE-C headers of a storage key, in standard base64. 🇧🇷 Os três headers de SSE-C de uma chave."""
     # 🇺🇸 MD5 here is R2's integrity check of the key, not a security primitive.
     # 🇧🇷 O MD5 aqui é a checagem de integridade da chave pelo R2, não uma primitiva de segurança.
     digest = hashlib.md5(key, usedforsecurity=False).digest()
@@ -181,36 +184,55 @@ def sse_c_headers(dek: bytes, node_id: str, security_context: str) -> dict[str, 
     }
 
 
-def seal_stream(key: bytes, plaintext: bytes, chunk: int = STREAM_CHUNK_BYTES) -> bytes:
-    """🇺🇸 A file body as the web app writes it: `header(24) ‖ (len_u32_be ‖ frame)*`, the last frame `FINAL`.
+# -- a file's object (`docs/PROTOCOL.md §9`) -------------------------------------
 
-    Full chunks go out as plain messages and the tail — empty on an exact
-    multiple — as a separate `FINAL` frame. libsodium draws the header
-    itself, so this body is not deterministic; it never enters the contract.
+SEGMENT_BYTES = 5 * 1024 * 1024
+FRAME_BYTES = 64 * 1024
+_TAG_MESSAGE = nb.crypto_secretstream_xchacha20poly1305_TAG_MESSAGE
+_TAG_FINAL = nb.crypto_secretstream_xchacha20poly1305_TAG_FINAL
 
-    🇧🇷 O corpo de um arquivo como o app web grava: `header(24) ‖ (len_u32_be ‖ frame)*`, o último frame `FINAL`.
 
-    Chunks cheios saem como mensagens comuns e o resto — vazio num múltiplo
-    exato — como um frame `FINAL` separado. A libsodium sorteia o header
-    sozinha, então este corpo não é determinístico; ele nunca entra no
-    contrato.
+def _segment_key(stream_key: bytes, associated_data: bytes, index: int, count: int) -> bytes:
+    """🇺🇸 Each segment has its own key, bound to its position and to how many there are. 🇧🇷 Chave por segmento."""
+    info = f"diagnos-node-segment-v1|{b64url(associated_data)}|{index}|{count}".encode()
+    return HKDF(algorithm=hashes.SHA256(), length=32, salt=None, info=info).derive(stream_key)
+
+
+def segment_length(plaintext: int) -> int:
+    """🇺🇸 `header(24)`, then `len(4) ‖ frame ‖ tag(17)` per 64 KiB and one final frame. 🇧🇷 O tamanho de um segmento."""
+    return 24 + plaintext + (plaintext // FRAME_BYTES + 1) * 21
+
+
+def seal_file(stream_key: bytes, place: Place, plaintext: bytes) -> bytes:
+    """🇺🇸 A one-segment file as the web app writes it: `header(24) ‖ (len_u32_be ‖ frame)*`, the last frame `FINAL`.
+
+    libsodium draws the header itself, so this body is not deterministic;
+    it never enters the contract.
+
+    🇧🇷 Um arquivo de um segmento como o app web grava: `header(24) ‖ (len_u32_be ‖ frame)*`, o último `FINAL`.
+
+    A libsodium sorteia o header sozinha, então este corpo não é
+    determinístico; ele nunca entra no contrato.
     """
+    key = _segment_key(stream_key, place.associated_data(), 0, 1)
     state = nb.crypto_secretstream_xchacha20poly1305_state()
     out = bytearray(nb.crypto_secretstream_xchacha20poly1305_init_push(state, key))
-    full = len(plaintext) - len(plaintext) % chunk
-    for start in range(0, full, chunk):
-        frame = nb.crypto_secretstream_xchacha20poly1305_push(state, plaintext[start : start + chunk], tag=_TAG_MESSAGE)
+    full = len(plaintext) - len(plaintext) % FRAME_BYTES
+    for start in range(0, full, FRAME_BYTES):
+        piece = plaintext[start : start + FRAME_BYTES]
+        frame = nb.crypto_secretstream_xchacha20poly1305_push(state, piece, tag=_TAG_MESSAGE)
         out += struct.pack(">I", len(frame)) + frame
     frame = nb.crypto_secretstream_xchacha20poly1305_push(state, plaintext[full:], tag=_TAG_FINAL)
     out += struct.pack(">I", len(frame)) + frame
     return bytes(out)
 
 
-def open_stream(key: bytes, body: bytes) -> bytes:
-    """🇺🇸 The inverse of `seal_stream`; fails unless the last frame is `FINAL` and nothing follows it.
+def open_segment(stream_key: bytes, place: Place, body: bytes, index: int = 0, count: int = 1) -> bytes:
+    """🇺🇸 One segment back to plaintext; fails unless the last frame is `FINAL` and nothing follows it.
 
-    🇧🇷 O inverso de `seal_stream`; falha a menos que o último frame seja `FINAL` e nada venha depois dele.
+    🇧🇷 Um segmento de volta ao texto; falha a menos que o último frame seja `FINAL` e nada venha depois dele.
     """
+    key = _segment_key(stream_key, place.associated_data(), index, count)
     header_bytes = nb.crypto_secretstream_xchacha20poly1305_HEADERBYTES
     state = nb.crypto_secretstream_xchacha20poly1305_state()
     nb.crypto_secretstream_xchacha20poly1305_init_pull(state, body[:header_bytes], key)

@@ -1,8 +1,8 @@
 """🇺🇸 The token's session (spec §5): one signed `POST …/session` opens it, `POST …/session/lock` ends it.
 
-The answer is real ciphertext: the session and one group key, sealed to the
-contract token's own X25519 + ML-KEM-768 pair with the reference's AADs, by
-the independent oracles of `_crypto.py` — so the contract proves the SDK
+The answer is real ciphertext: the session, sealed to the contract token's
+own X25519 + ML-KEM-768 pair with the reference's AAD, by the independent
+oracles of `_crypto.py` — so the contract proves the SDK
 opens what the vault seals, and still never changes between runs. On the
 provider side, the state `a service account token can open a session`
 creates a real key and the request filter re-signs with it, so the vault
@@ -10,9 +10,9 @@ seals to that key instead; only the shapes here are pinned.
 
 🇧🇷 A sessão do token (spec §5): um `POST …/session` assinado a abre, `POST …/session/lock` a encerra.
 
-A resposta é ciphertext de verdade: a sessão e uma chave de grupo, seladas
-para o par X25519 + ML-KEM-768 do próprio token do contrato com os AADs da
-referência, pelos oráculos independentes de `_crypto.py` — então o contrato
+A resposta é ciphertext de verdade: a sessão, selada para o par X25519 +
+ML-KEM-768 do próprio token do contrato com o AAD da referência, pelos
+oráculos independentes de `_crypto.py` — então o contrato
 prova que o SDK abre o que o cofre sela, e ainda assim nunca muda entre
 rodadas. Do lado do provider, o state `a service account token can open a
 session` cria uma chave de verdade e o filtro de requisição reassina com ela,
@@ -24,27 +24,26 @@ from __future__ import annotations
 import json
 
 import pytest
+from _trust import WORKSPACE_ID
 from pact import Pact, match
 
 from diagnos import CredentialRevokedError
-from diagnos.crypto.secure import SecretBox
+from diagnos.session.keyring import Keyring
 from diagnos.session.manager import SessionManager
-from diagnos.session.token_session import group_key_aad, open_token_session, session_aad
+from diagnos.session.token_session import open_token_session
 from diagnos.transport.config import Settings
 
-from _crypto import b64url, fixed_bytes, seal_to
+from _crypto import HYBRID_SEAL_INFO, b64url, fixed_bytes, seal_to
 from _identity import identity_headers, token
 from _wire import (
     EXTERNAL_PREFIX,
-    SECURITY_GROUP_ID,
     SESSION_ID,
-    WORKSPACE_ID,
     declare_clock,
-    encrypted,
     failure,
     ok,
     path,
-    seed,
+    sealed,
+    session_keys,
     signed_headers,
     workspace_state,
 )
@@ -69,17 +68,14 @@ def _opened() -> dict[str, object]:
         },
         separators=(",", ":"),
     ).encode()
-    sealed_session = seal_to(pair, plaintext, session_aad(WORKSPACE_ID, contract.key_id), label="token/session")
-    group_aad = group_key_aad(WORKSPACE_ID, contract.key_id, SECURITY_GROUP_ID)
-    sealed_group = seal_to(pair, fixed_bytes("group/dek"), group_aad, label="token/group-key")
+    aad = f"diagnos-sa-session-v1:{WORKSPACE_ID}:{contract.key_id}".encode()
+    sealed_session = seal_to(
+        pair.x25519_public, pair.mlkem768_public, plaintext, aad, info=HYBRID_SEAL_INFO, label="token/session"
+    )
     return {
         "session_id": match.str(SESSION_ID),
         "expires_at": match.int(EXPIRES_AT),
-        "sealed_session": encrypted(sealed_session),
-        "sealed_group_keys": match.each_value_matches(
-            {SECURITY_GROUP_ID: sealed_group},
-            rules=match.like({"salt": "salt", "nonce": "nonce", "ciphertext": "ciphertext"}),
-        ),
+        "sealed_session": sealed(sealed_session),
     }
 
 
@@ -99,10 +95,10 @@ def _declare_session(pact: Pact, *, state: str, description: str, status: int, b
     )
 
 
-def test_the_token_opens_a_session_and_the_keys_of_its_groups(pact: Pact) -> None:
-    """🇺🇸 One signed POST; the SDK opens the sealed session and group key with the token's own pair.
+def test_the_token_opens_a_session(pact: Pact) -> None:
+    """🇺🇸 One signed POST; the SDK opens the sealed session with the token's own pair.
 
-    🇧🇷 Um POST assinado; o SDK abre a sessão e a chave de grupo seladas com o próprio par do token.
+    🇧🇷 Um POST assinado; o SDK abre a sessão selada com o próprio par do token.
     """
     declare_clock(pact)
     _declare_session(
@@ -115,11 +111,10 @@ def test_the_token_opens_a_session_and_the_keys_of_its_groups(pact: Pact) -> Non
 
     contract = token()
     with pact.serve() as server:
-        keyring = open_token_session(make_transport(str(server.url), signed=False), contract, contract.keypair())
+        session = open_token_session(make_transport(str(server.url), signed=False), contract, contract.keypair())
 
-    assert (keyring.session.session_id, keyring.session.expires_at) == (SESSION_ID, EXPIRES_AT)
-    assert keyring.security_group_ids == [SECURITY_GROUP_ID]
-    assert bytes(keyring.group_key(SECURITY_GROUP_ID).reveal()) == fixed_bytes("group/dek")
+    assert (session.session_id, session.expires_at) == (SESSION_ID, EXPIRES_AT)
+    assert bytes(session.sign_key.reveal()) == fixed_bytes("session/sign-key")
 
 
 def test_a_revoked_token_cannot_open_a_session(pact: Pact) -> None:
@@ -142,13 +137,13 @@ def test_a_revoked_token_cannot_open_a_session(pact: Pact) -> None:
 
 
 def test_lock_ends_the_tokens_session_on_its_workspace_route(pact: Pact) -> None:
-    """🇺🇸 `lock()` sends a signed `POST …/workspaces/{ws}/session/lock`; the `random_seed` still reaches the SDK.
+    """🇺🇸 `lock()` sends a signed `POST …/workspaces/{ws}/session/lock`.
 
     `SessionManager.lock()` is best-effort and swallows errors, so the
     request itself is asserted by Pact: every interaction must have been
     matched when `serve()` exits.
 
-    🇧🇷 `lock()` manda um `POST …/workspaces/{ws}/session/lock` assinado; o `random_seed` ainda chega ao SDK.
+    🇧🇷 `lock()` manda um `POST …/workspaces/{ws}/session/lock` assinado.
 
     `SessionManager.lock()` é best-effort e engole erros, então a requisição
     em si é conferida pelo Pact: toda interação precisa ter sido casada
@@ -169,13 +164,12 @@ def test_lock_ends_the_tokens_session_on_its_workspace_route(pact: Pact) -> None
         )
         .with_headers(signed_headers())
         .will_respond_with(200)
-        .with_body({"success": True, **seed(label="lock")}, content_type="application/json")
+        .with_body({"success": True}, content_type="application/json")
     )
-    seeds: list[SecretBox] = []
 
     with pact.serve() as server:
-        transport = make_transport(str(server.url), on_seed=seeds.append)
+        transport = make_transport(str(server.url))
         contract = token()
-        SessionManager(Settings(token=contract, vault_url=str(server.url)), contract, transport).lock()
-
-    assert [bytes(box.reveal()) for box in seeds] == [fixed_bytes("lock/seed")]
+        manager = SessionManager(Settings(token=contract, vault_url=str(server.url)), contract, transport)
+        manager._keyring = Keyring(session=session_keys())  # noqa: SLF001 — a session opened earlier
+        manager.lock()

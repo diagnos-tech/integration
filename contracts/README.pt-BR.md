@@ -20,7 +20,7 @@ arquivo é subproduto de testes que falham se o comportamento real do SDK discor
 
 - **Esta suíte prova**: que o SDK manda exatamente as requisições que `diagnos-sdk-diagnos-vault.json` descreve, e lê
   com sucesso exatamente as respostas que ele descreve. Todo teste em `contracts/tests` exercita código real do SDK
-  (`VaultTransport`, `open_token_session()`, `enroll()`, `SessionManager.lock()`) contra o mock server do Pact, que reprova o teste se o SDK
+  (`VaultTransport`, `open_token_session()`, `SessionManager.lock()`, os recursos) contra o mock server do Pact, que reprova o teste se o SDK
   mandar uma requisição que nenhuma interação descreve, ou se uma interação nunca for exercitada.
 - **Esta suíte não prova**: que o cofre de fato se comporta assim. Essa metade — a "verificação do provider" — roda
   no próprio repositório (privado) do cofre, que vendoriza este arquivo de contrato e o reproduz contra um cofre de
@@ -44,12 +44,12 @@ arquivo, só compara.
 ## Como funciona o determinismo
 
 Um arquivo Pact registra os *exemplos* concretos com que cada interação foi definida, não só a forma deles — e
-vários desses exemplos (uma sessão selada, uma chave de grupo selada, um `random_seed`) são ciphertext de verdade
+vários desses exemplos (uma sessão selada, uma chave de grupo selada, um registro) são ciphertext de verdade
 que o SDK precisa de fato decifrar. Se esse ciphertext fosse produzido com aleatoriedade real, o arquivo de contrato
 mudaria a cada rodada mesmo sem nada no comportamento do SDK ter mudado. Três coisas mantêm isso estável:
 
 1. **Oráculos de cripto com rótulo fixo** (`contracts/tests/_crypto.py`). Toda entrada aleatória que o protocolo
-   normalmente sorteia (secreta X25519 efêmera, moeda do encapsulamento ML-KEM, salt do HKDF, nonce do AES-GCM) é
+   normalmente sorteia (secreta X25519 efêmera, moeda do encapsulamento ML-KEM, nonces de AEAD) é
    derivada deterministicamente de um rótulo de string fixo com SHA-256 (`fixed_bytes(label)`), usando
    implementações independentes (`pynacl`, `kyber-py`, `cryptography` — não o próprio enclave Rust do SDK), então um
    teste de contrato que passa também confere o enclave contra uma segunda implementação do formato de fio. **Isto é
@@ -76,28 +76,24 @@ Direto da docstring de módulo de `_wire.py`, porque são o ponto inteiro de um 
    quebrado. Ids, timestamps e ciphertext são matchers (regex/tipo) — um id diferente vindo do cofre de verdade não
    é um SDK quebrado.
 
-## Identidade: o token de conta de serviço, e o token legado
+## Identidade: o token de conta de serviço
 
-Toda interação se autentica do jeito que o SDK `0.2.0` faz: um token de conta de serviço (`dgn_sk1_…`) assinando
-cada requisição com HTTP Message Signatures (RFC 9421) — `Signature-Input`, `Signature` e, com corpo,
-`Content-Digest` (RFC 9530) — e **sem header `Authorization`**. O token é montado de rótulos fixos em
-`contracts/tests/_identity.py` (key id `svc_<hex>`, workspace `ws-contract`), nunca guardado. Os headers são travados
-pela forma: os componentes cobertos exatos daquela requisição (`"@method" "@path"`, mais `"@query"` com query string
-e `"content-digest"` com corpo), a ordem dos parâmetros `created`, `keyid="svc_<32 hex>"`, `nonce`,
-`alg="ed25519+ml-dsa-65"`, e uma assinatura de 3373 bytes (Ed25519 ‖ ML-DSA-65) em base64 padrão. Como `created` e
-`nonce` são novos a cada requisição, a verificação do provider no cofre precisa **reassinar cada requisição repetida**
-com um token que ela criou para o provider state (trocando `Signature-Input` e `Signature`, mantendo a lista de
-componentes), exatamente como já reassina o HMAC de sessão (`X-Signature-*`), que continua em toda rota de sessão.
+Toda interação, menos o relógio, se autentica com um token de conta de serviço (`dgn_sk2_…`) assinando cada requisição
+com HTTP Message Signatures (RFC 9421) — `Signature-Input`, `Signature` e, com corpo, `Content-Digest` (RFC 9530) — e
+**sem header `Authorization`**. O token é montado de rótulos fixos em `contracts/tests/_identity.py` (key id
+`svc_<hex>`, workspace `ws-contract`), nunca guardado. Os headers são travados pela forma: os componentes cobertos
+exatos daquela requisição (`"@method" "@authority" "@path"`, mais `"@query"` com query string e `"content-digest"` com
+corpo), a ordem dos parâmetros `created`, `keyid="svc_<32 hex>"`, `nonce`, `alg="ed25519+ml-dsa-65"`, e uma assinatura
+de 3373 bytes (Ed25519 ‖ ML-DSA-65) em base64 padrão. Como `created`, `nonce` e o host são os da repetição, a
+verificação do provider no cofre precisa **reassinar cada requisição repetida** com um token que ela criou para o
+provider state, exatamente como já reassina o HMAC de sessão (`X-Signature-*`), que continua em toda rota de sessão.
 
-A sessão em si é ciphertext de verdade: o `POST …/session` responde com a sessão e uma chave de grupo seladas para as
-próprias chaves X25519 + ML-KEM-768 do token do contrato, com os AADs da referência (`diagnos-sa-session-v1:…`,
-`diagnos-sa-group-kek-v1:…`), pelos oráculos independentes de `_crypto.py` — o SDK as abre no teste. Do lado do
-provider o state cria um token de verdade, então o cofre sela para ele; só as formas são travadas.
-
-Seis interações mantêm travado o `Authorization: Bearer apikey-<jwt>` obsoleto até o cofre deixar de aceitá-lo
-(2027-04-15): o enrollment legado (registro, os quatro resultados do poll) e o `session/lock` legado — a descrição
-delas diz "on a legacy apikey- token". Uma interação trava uma falha de credencial: `401 CredentialKeyRevoked` no
-`POST …/session`.
+A sessão em si é ciphertext de verdade: o `POST …/session` responde com a sessão selada para as próprias chaves
+X25519 + ML-KEM-768 do token do contrato, pelos oráculos independentes de `_crypto.py`. A chave do grupo é outra
+chamada, `member-keys`: um selo para as mesmas chaves, mais o log de confiança assinado que o SDK confere a partir da
+âncora dentro do token (`contracts/tests/_trust.py` escreve esse log). Do lado do provider o state cria um token de
+verdade, então o cofre sela para ele; só as formas são travadas. Uma interação trava uma falha de credencial:
+`401 CredentialKeyRevoked` no `POST …/session`.
 
 ## Provider states e geradores de path
 
@@ -109,48 +105,45 @@ antes de reproduzir a interação, e é responsável por semear o que aquele sta
 Paths de requisição que embutem esses mesmos valores usam `path(example, pattern=..., expression=...)`
 (`_wire.py`): `pattern` é o matcher regex que o lado consumidor confere contra o path, e `expression` é um gerador
 `ProviderState` do Pact — um template com marcadores `${nome}` que o manipulador de state do cofre preenche com os
-ids *reais* que acabou de semear, para a verificação exercitar o próprio workspace e enrollment do cofre em vez de
-adivinhar os fixos do consumidor (`ws-contract`, `enr-contract`, `pat-contract`). Os marcadores em uso atualmente:
+ids *reais* que acabou de semear, para a verificação exercitar o próprio workspace e paciente do cofre em vez de
+adivinhar os fixos do consumidor (`ws-contract`, `patient-contract-0001`). Os marcadores em uso atualmente:
 
 - `${workspace_id}` — todo path sob `/api/external/v1/workspaces/{workspace_id}/...`.
-- `${enrollment_id}` — o path de poll de enrollment,
-  `/api/external/v1/workspaces/{workspace_id}/session/registry/{enrollment_id}`.
-- `${document_id}` — todo path sob `…/patients/{document_id}` e `…/exams/{document_id}`.
-- `${version_id}` — o path de commit, `…/versions/{version_id}/commit`, e o `expected_latest_version_id` que uma
-  reserva com trava de conflito manda.
-- `${node_id}` — `…/nodes/{node_id}`, e `node_ids[0]` na confirmação de um upload.
-- `${parent_id}` — o parâmetro de query `parent_id` da listagem de uma pasta.
+- `${document_id}` — o id do paciente ou do exame nas rotas dele; `${patient_id}` e `${exam_id}` onde uma interação
+  precisa dos dois.
+- `${version_id}` — o path de commit, `…/versions/{version_id}/commit`, e a versão que uma reserva sob trava espera.
+- `${node_id}` e `${parent_id}` — um arquivo, e a pasta que o guarda.
+- `${security_group_id}` — onde quer que um grupo seja citado: corpos, chaves embrulhadas, a listagem da pasta.
+- `${upload_id}`, `${etag}`, `${last_etag}` — o que o armazenamento respondeu sobre um envio multipart.
+- `${security_context_value}` — o contexto que o cofre recalcula e compara numa criação.
+- `${roster_digest}` — o path do rol, `…/trust/roster/{roster_digest}`.
 
 Um valor fora do path (um campo de corpo, um parâmetro de query) é marcado com `from_state(example, name)`
 (`_wire.py`).
-
-Os states de documento e de arquivo também levam `security_group_id` (`sg-contract`): ele é a chave de
-`encrypted_keys` em toda reserva, que nenhum gerador consegue reescrever, então o cofre concede à service account
-esse grupo literal.
 
 Todo nome de provider state no contrato atual, e o que o cofre precisa semear para cada um:
 
 | Provider state | Parâmetros | O cofre precisa semear |
 |---|---|---|
-| `a service account token can open a session` | `workspace_id` | Um workspace e uma service account com um token `dgn_sk1_` ativo cujo escopo tem ao menos um security group, a chave do grupo selada para o token — o `POST …/session` responde `201` com a sessão e as chaves de grupo seladas. |
-| `the service account's key was revoked` | `workspace_id` | Um token de service account cuja chave foi revogada — o `POST …/session` responde `401 CredentialKeyRevoked`. |
-| `a legacy apikey- token can enroll an SDK session` | `workspace_id` | Uma service account com um token `apikey-` legado capaz de registrar em `session/registry`. |
-| `an enrollment opened with a legacy apikey- token is waiting for an admin` | `workspace_id`, `enrollment_id` | Um enrollment pendente desse token legado — `GET` nele devolve `"status": "pending"`. |
-| `an SDK session opened with a legacy apikey- token is active` | `workspace_id` | Uma sessão ativa desse token legado, para a qual o cofre aceita um `session/lock`. |
-| `an admin approved the enrollment for one security group` | `workspace_id`, `enrollment_id` | Um enrollment pendente do token legado que um admin aprovou, com a DEK de ao menos um security group selada para as chaves públicas que o SDK registrou. |
-| `an enrollment is waiting for an admin` | `workspace_id`, `enrollment_id` | Um enrollment que existe mas ainda não foi aprovado nem negado — `GET` nele devolve `"status": "pending"`. |
-| `an admin denied the enrollment` | `workspace_id`, `enrollment_id` | Um enrollment que um admin negou explicitamente — `GET` nele devolve `"status": "denied"`. |
-| `the vault no longer knows the enrollment` | `workspace_id`, `enrollment_id` | Nenhum enrollment naquele id (expirado e varrido, ou nunca existiu) — `GET` nele devolve `404`. |
-| `an SDK session is active` | `workspace_id` | Uma sessão ativa de um token de service account, para a qual o cofre aceitará uma requisição `workspaces/{workspace_id}/session/lock`. |
-| `the SDK session holds the key of a security group` | `workspace_id`, `security_group_id` | Uma sessão ativa cuja service account pertence a `security_group_id` e pode criar pacientes, exames e arquivos nele, com orçamento de armazenamento. |
-| `a patient has an uploaded version waiting to be committed` | `workspace_id`, `security_group_id`, `document_id`, `version_id` | Um paciente nesse grupo com `version_id` reservada no fluxo `data` e o objeto já enviado, para o commit encontrá-lo. |
-| `an exam has an uploaded version waiting to be committed` | `workspace_id`, `security_group_id`, `document_id`, `version_id` | O mesmo para um exame (sem segmento de fluxo nas rotas); `meta.patient_id` definido. |
-| `a patient has one committed version` | `workspace_id`, `security_group_id`, `document_id`, `version_id` | Um paciente nesse grupo com uma versão `data` confirmada (`version_id`), um `encrypted_index`, sem versão pendente e sem rascunho; o único paciente vivo que a service account consegue listar (a interação de lista lê uma página em que toda linha tem essa forma). |
-| `a patient has a draft newer than its latest version` | `workspace_id`, `security_group_id`, `document_id`, `version_id` | Como acima, mais uma cabeça de rascunho em `data` cujo `updated_at` é posterior ao `created_at` da versão corrente. |
-| `a patient has a committed version and another one pending` | `workspace_id`, `security_group_id`, `document_id`, `version_id` | Uma versão `data` confirmada mais uma reserva pendente não expirada feita por **outra** conta (o cofre deixa uma conta substituir a própria), para uma reserva nova responder `409 DocumentVersionPending`. |
-| `an exam has one committed version` | `workspace_id`, `security_group_id`, `document_id`, `version_id` | Um exame nesse grupo com uma versão confirmada, um `encrypted_index` e `meta.patient_id`. |
-| `a file was uploaded and awaits confirmation` | `workspace_id`, `security_group_id`, `node_id` | Um nó de arquivo em modo single, reservado pela service account nesse grupo com um `mime_type`, ainda `pending`, cujo objeto já está no R2 — para `uploads/complete` reportá-lo `ready`. |
-| `a folder holds one ready file` | `workspace_id`, `security_group_id`, `parent_id`, `node_id` | Uma pasta (`parent_id`) nesse grupo com exatamente um nó: um arquivo pronto em modo single, com `mime_type` e `size`. |
+| `a service account token can open a session` | `workspace_id` | Uma conta de serviço com um token `dgn_sk2_` ativo — o `POST …/session` responde `201` com a sessão selada para as chaves do token. |
+| `the service account's key was revoked` | `workspace_id` | Um token de conta de serviço cuja chave foi revogada — o `POST …/session` responde `401 CredentialKeyRevoked`. |
+| `an SDK session is active` | `workspace_id` | Uma sessão ativa de um token de conta de serviço, para a qual o cofre aceita o `session/lock`. |
+| `a security group key was sealed for the service account's key` | `workspace_id`, `security_group_id`, `roster_digest` | A chave corrente do grupo selada para a chave da conta de serviço, o log de confiança do workspace com a entrada de gênese, e o rol para o qual essa entrada aponta, servido sob `roster_digest`. O rol lista primeiro o dono, depois a chave da conta de serviço. |
+| `the SDK session holds the key of a security group` | `workspace_id`, `security_group_id`, `patient_id`, `node_id`, `security_context_value` | Uma sessão ativa cuja conta de serviço pertence a `security_group_id` e pode criar pacientes e arquivos nele, com orçamento de armazenamento. `security_context_value` é o contexto que o cofre recalcula para `patient_id`. |
+| `a patient can receive a new exam` | `workspace_id`, `security_group_id`, `patient_id`, `exam_id`, `security_context_value` | Um paciente confirmado daquele grupo; `exam_id` é um id que ninguém usa ainda, e `security_context_value` o contexto que o cofre recalcula para ele. |
+| `an exam can receive a file` | `workspace_id`, `security_group_id`, `patient_id`, `exam_id`, `node_id` | Um exame confirmado de um paciente confirmado daquele grupo; `node_id` é um id que ninguém usa ainda. |
+| `a patient has an uploaded version waiting to be committed` | `workspace_id`, `security_group_id`, `document_id`, `version_id` | Um paciente com `version_id` reservada na trilha `data` e o objeto já enviado, para o commit encontrá-lo. |
+| `an exam has an uploaded version waiting to be committed` | `workspace_id`, `security_group_id`, `document_id`, `version_id` | O mesmo para um exame (sem segmento de trilha nas rotas). |
+| `a patient has one committed version` | `workspace_id`, `security_group_id`, `document_id`, `version_id` | Um paciente com uma versão `data` confirmada, sem versão pendente e sem rascunho; o único paciente vivo que a conta de serviço lista. |
+| `a patient has a draft newer than its latest version` | `workspace_id`, `security_group_id`, `document_id`, `version_id` | Como acima, mais uma cabeça de rascunho `data` com `updated_at` posterior ao `created_at` da última versão. |
+| `a patient has a committed version and another one pending` | `workspace_id`, `security_group_id`, `document_id`, `version_id` | Uma versão `data` confirmada mais uma reserva não expirada feita por **outra** conta (o cofre deixa uma conta trocar a própria), para uma reserva nova responder `409 DocumentVersionPending`. |
+| `an exam has one committed version` | `workspace_id`, `security_group_id`, `document_id`, `version_id`, `patient_id` | Um exame com uma versão confirmada, e o paciente a que ele pertence. |
+| `a file was uploaded and awaits confirmation` | `workspace_id`, `security_group_id`, `node_id` | Um arquivo do grupo, enviado de uma vez pela conta de serviço, ainda `pending`, cujo objeto já está no armazenamento. |
+| `a file of an exam was uploaded and awaits confirmation` | `workspace_id`, `security_group_id`, `patient_id`, `node_id` | O mesmo para um arquivo cujo dono é o paciente de um exame. |
+| `a folder holds one ready file` | `workspace_id`, `security_group_id`, `node_id`, `parent_id` | Uma pasta (`parent_id`) do grupo com exatamente um nó: um arquivo pronto, enviado de uma vez. |
+| `a large file was reserved and its upload created in storage` | `workspace_id`, `security_group_id`, `node_id`, `upload_id` | Um arquivo multipart reservado pela conta de serviço, e o envio multipart `upload_id` já aberto no armazenamento, na chave dele. |
+| `a multipart upload is registered` | `workspace_id`, `security_group_id`, `node_id` | Como acima, com o envio já registrado no cofre e nenhuma parte enviada. |
+| `a multipart upload received all its parts` | `workspace_id`, `security_group_id`, `node_id`, `etag`, `last_etag` | Como acima, com todas as partes no armazenamento; `etag` e `last_etag` são os ETags que o armazenamento respondeu. |
 
 ## Como adicionar uma interação, passo a passo
 
@@ -167,7 +160,7 @@ Todo nome de provider state no contrato atual, e o que o cofre precisa semear pa
    para o que o SDK decide com base nele.
 4. **Exercite código real do SDK** contra o mock server do `pact.serve()` — monte um transporte com
    `make_transport()` (`conftest.py`) ou chame a função/método de nível mais alto sob teste (`open_token_session()`,
-   `enroll()`, `SessionManager.lock()`, um novo método de recurso) — nunca HTTP escrito à mão via `httpx` direto contra o mock
+   `SessionManager.lock()`, um novo método de recurso) — nunca HTTP escrito à mão via `httpx` direto contra o mock
    server.
 5. **Faça a asserção sobre o retorno do SDK**, não sobre o HTTP cru — o ponto é que o SDK interpretou corretamente
    o que o contrato diz que o cofre manda.
@@ -196,15 +189,19 @@ O arquivo é ordenado e normalizado, então um diff é significativo, não ruíd
 ## Escopo atual, e o que não está aqui
 
 O contrato cobre: o relógio do cofre (`GET /time`); a sessão do token (abri-la, um token revogado, encerrá-la com
-`POST workspaces/{workspace_id}/session/lock`); o enrollment do token legado (registro, e poll através de
-pending/approved/denied/forgotten) e o lock dele (`POST session/lock`); documentos versionados — criar paciente ou exame
-(reservar, confirmar), abrir a versão corrente, preferir um rascunho mais novo, reservar a próxima versão sob a trava
-de conflito, arquivar sem versão nova, listar, e recuar diante de uma versão pendente; e arquivos — reservar um
-arquivo, confirmá-lo, ler um arquivo pronto (o nome selado, o corpo e a chave de SSE-C que o armazenamento exige),
-listar os arquivos de um grupo e criar uma pasta.
+`POST workspaces/{workspace_id}/session/lock`); as chaves de grupo (`member-keys`, o log de confiança e o rol dele);
+documentos versionados — criar paciente ou exame (contexto, criação, commit), abrir a versão corrente, preferir um
+rascunho mais novo, reservar a próxima versão sob a trava de conflito, arquivar sem versão nova, listar, e recuar
+diante de uma versão pendente; e arquivos — de um grupo e de um exame: contexto, reserva, confirmação, ler um arquivo
+pronto, listar uma pasta, criar uma pasta, e a rota multipart inteira (registrar, pedir partes, concluir, abortar).
 
-**Uploads multipart não estão aqui.** O cofre os abre, conclui e aborta pelo endpoint S3 do R2, e a verificação do
-provider roda um `wrangler dev` local sem esse endpoint, então essas interações não poderiam ser verificadas lá. Os
-testes unitários do SDK as cobrem contra um dublê das rotas do cofre (`apps/sdk/tests/resources/vault_double.py`);
-elas entram no contrato quando o provider tiver um dublê de S3. Veja
-[`../docs/COMPATIBILITY.pt-BR.md`](../docs/COMPATIBILITY.pt-BR.md).
+Duas coisas não estão aqui, e os testes de unidade do SDK as cobrem contra um dublê do cofre
+(`apps/sdk/tests/resources/vault_double/`):
+
+- **Gerações anteriores de uma chave de grupo** (`security-groups/{id}/generations`), que o SDK pede quando um registro
+  foi escrito antes de a chave do grupo ser trocada.
+- **A conversa com o armazenamento de objetos**, inclusive a requisição assinada que abre um envio multipart: URLs
+  pré-assinadas do armazenamento não são a API do cofre. A assinatura é conferida byte a byte contra um vetor que o
+  próprio assinador do cofre produziu.
+
+Veja [`../docs/COMPATIBILITY.pt-BR.md`](../docs/COMPATIBILITY.pt-BR.md).

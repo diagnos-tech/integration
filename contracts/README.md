@@ -20,7 +20,7 @@ the SDK's real behaviour disagrees with it.
 
 - **This suite proves**: the SDK sends exactly the requests `diagnos-sdk-diagnos-vault.json` describes, and reads
   successfully from exactly the responses it describes. Every test in `contracts/tests` drives real SDK code
-  (`VaultTransport`, `open_token_session()`, `enroll()`, `SessionManager.lock()`) against the Pact mock server, which fails the test if the
+  (`VaultTransport`, `open_token_session()`, `SessionManager.lock()`, the resources) against the Pact mock server, which fails the test if the
   SDK sends a request no interaction describes, or if an interaction is never exercised.
 - **This suite does not prove**: that the vault actually behaves this way. That half — "provider verification" —
   runs in the vault's own (private) repository, which vendors this contract file and replays it against a real
@@ -44,12 +44,12 @@ compares.
 ## How determinism works
 
 A Pact file records the concrete *examples* each interaction was defined with, not just their shape — and several
-of those examples (a sealed session, a sealed group key, a `random_seed`) are real ciphertext the SDK has to
+of those examples (a sealed session, a sealed group key, a record) are real ciphertext the SDK has to
 actually decrypt. If that ciphertext were produced with real randomness, the contract file would change on every
 run even though nothing about the SDK's behaviour changed. Three things keep it stable:
 
 1. **Fixed-label crypto oracles** (`contracts/tests/_crypto.py`). Every random input the protocol normally draws
-   (ephemeral X25519 secret, ML-KEM encapsulation coin, HKDF salt, AES-GCM nonce) is derived deterministically from
+   (ephemeral X25519 secret, ML-KEM encapsulation coin, AEAD nonces) is derived deterministically from
    a fixed string label with SHA-256 (`fixed_bytes(label)`), using independent implementations (`pynacl`,
    `kyber-py`, `cryptography` — not the SDK's own Rust enclave) so a passing contract test also cross-checks the
    enclave against a second implementation of the wire format. **This is a test oracle, never a pattern to copy**:
@@ -74,28 +74,24 @@ Straight from `_wire.py`'s module docstring, because they are the whole point of
    `"mode": "single"`, `"success": true` are literal — a renamed enum value is a broken SDK. Ids, timestamps and
    ciphertext are matchers (regex/type) — a different id from the real vault is not a broken SDK.
 
-## Identity: the service account token, and the legacy token
+## Identity: the service account token
 
-Every interaction authenticates the way SDK `0.2.0` does: a service account token (`dgn_sk1_…`) signing each request
-with HTTP Message Signatures (RFC 9421) — `Signature-Input`, `Signature` and, with a body, `Content-Digest` (RFC
-9530) — and **no `Authorization` header**. The token is built from fixed labels in `contracts/tests/_identity.py`
-(key id `svc_<hex>`, workspace `ws-contract`), never stored. The headers are pinned by shape: the exact covered
-components of that request (`"@method" "@path"`, plus `"@query"` with a query string and `"content-digest"` with a
+Every interaction but the clock authenticates with a service account token (`dgn_sk2_…`) signing each request with
+HTTP Message Signatures (RFC 9421) — `Signature-Input`, `Signature` and, with a body, `Content-Digest` (RFC 9530) —
+and **no `Authorization` header**. The token is built from fixed labels in `contracts/tests/_identity.py` (key id
+`svc_<hex>`, workspace `ws-contract`), never stored. The headers are pinned by shape: the exact covered components of
+that request (`"@method" "@authority" "@path"`, plus `"@query"` with a query string and `"content-digest"` with a
 body), the parameter order `created`, `keyid="svc_<32 hex>"`, `nonce`, `alg="ed25519+ml-dsa-65"`, and a 3373-byte
-signature (Ed25519 ‖ ML-DSA-65) in standard base64. Because `created` and `nonce` are fresh on every request, the
-vault's provider verification must **re-sign each replayed request** with a token it created for the provider state
-(replacing `Signature-Input` and `Signature`, keeping the component list), exactly as it already re-signs the session
-HMAC (`X-Signature-*`), which stays on every session route.
+signature (Ed25519 ‖ ML-DSA-65) in standard base64. Because `created`, `nonce` and the host are the replay's own, the
+vault's provider verification must **re-sign each replayed request** with a token it created for the provider state,
+exactly as it already re-signs the session HMAC (`X-Signature-*`), which stays on every session route.
 
-The session itself is real ciphertext: `POST …/session` answers with the session and one group key sealed to the
-contract token's own X25519 + ML-KEM-768 keys, with the AADs of the reference (`diagnos-sa-session-v1:…`,
-`diagnos-sa-group-kek-v1:…`), by the independent oracles of `_crypto.py` — the SDK opens them in the test. On the
-provider side the state creates a real token, so the vault seals to that one instead; only the shapes are pinned.
-
-Six interactions keep the deprecated `Authorization: Bearer apikey-<jwt>` pinned until the vault stops accepting it
-(2027-04-15): the legacy enrollment (registration, the four poll outcomes) and the legacy `session/lock` — their
-descriptions say "on a legacy apikey- token". One interaction pins a credential failure: `401 CredentialKeyRevoked`
-on `POST …/session`.
+The session itself is real ciphertext: `POST …/session` answers with the session sealed to the contract token's own
+X25519 + ML-KEM-768 keys, by the independent oracles of `_crypto.py`. The group key is another call, `member-keys`: a
+seal to the same keys, plus the signed trust log the SDK verifies from the anchor inside the token
+(`contracts/tests/_trust.py` writes that log). On the provider side the state creates a real token, so the vault seals
+to that one instead; only the shapes are pinned. One interaction pins a credential failure:
+`401 CredentialKeyRevoked` on `POST …/session`.
 
 ## Provider states and path generators
 
@@ -107,46 +103,44 @@ adds `workspace_id`, since almost every path is scoped to a workspace.
 Request paths that embed those same values use `path(example, pattern=..., expression=...)` (`_wire.py`): `pattern`
 is the regex matcher the consumer side checks the path against, and `expression` is a Pact `ProviderState`
 generator — a template with `${name}` placeholders that the vault's state handler fills in with the *real* ids it
-just seeded, so verification exercises the vault's own workspace and enrollment rather than guessing the
-consumer's fixed ones (`ws-contract`, `enr-contract`, `pat-contract`). The placeholders currently in use:
+just seeded, so verification exercises the vault's own workspace and patient rather than guessing the
+consumer's fixed ones (`ws-contract`, `patient-contract-0001`). The placeholders currently in use:
 
 - `${workspace_id}` — every path under `/api/external/v1/workspaces/{workspace_id}/...`.
-- `${enrollment_id}` — the enrollment-poll path,
-  `/api/external/v1/workspaces/{workspace_id}/session/registry/{enrollment_id}`.
-- `${document_id}` — every path under `…/patients/{document_id}` and `…/exams/{document_id}`.
-- `${version_id}` — the commit path, `…/versions/{version_id}/commit`, and the `expected_latest_version_id` a
-  conflict-guarded reservation sends.
-- `${node_id}` — `…/nodes/{node_id}`, and `node_ids[0]` in the confirmation of an upload.
-- `${parent_id}` — the `parent_id` query parameter of the folder listing.
+- `${document_id}` — the id of the patient or the exam in its own routes; `${patient_id}` and `${exam_id}` where an
+  interaction needs both.
+- `${version_id}` — the commit path, `…/versions/{version_id}/commit`, and the version a guarded reservation expects.
+- `${node_id}` and `${parent_id}` — a file, and the folder that holds it.
+- `${security_group_id}` — everywhere a group is named: bodies, wrapped keys, the folder listing.
+- `${upload_id}`, `${etag}`, `${last_etag}` — what storage answered about a multipart upload.
+- `${security_context_value}` — the context the vault recomputes and compares on a creation.
+- `${roster_digest}` — the path of the roster, `…/trust/roster/{roster_digest}`.
 
 A value outside the path (a body field, a query parameter) is marked with `from_state(example, name)` (`_wire.py`).
-
-The document and file states also carry `security_group_id` (`sg-contract`): it is the key of `encrypted_keys` in
-every reservation, which no generator can rewrite, so the vault grants the service account that literal group.
 
 Every provider state name in the current contract, and what the vault must seed for it:
 
 | Provider state | Params | The vault must seed |
 |---|---|---|
-| `a service account token can open a session` | `workspace_id` | A workspace and a service account with an active `dgn_sk1_` token whose scope holds at least one security group, the group's key sealed to the token — `POST …/session` answers `201` with the sealed session and group keys. |
+| `a service account token can open a session` | `workspace_id` | A service account with an active `dgn_sk2_` token — `POST …/session` answers `201` with the session sealed to the token's keys. |
 | `the service account's key was revoked` | `workspace_id` | A service account token whose key was revoked — `POST …/session` answers `401 CredentialKeyRevoked`. |
-| `a legacy apikey- token can enroll an SDK session` | `workspace_id` | A service account holding a legacy `apikey-` token able to register against `session/registry`. |
-| `an enrollment opened with a legacy apikey- token is waiting for an admin` | `workspace_id`, `enrollment_id` | A pending enrollment of that legacy token — `GET` on it returns `"status": "pending"`. |
-| `an SDK session opened with a legacy apikey- token is active` | `workspace_id` | An active session of that legacy token the vault will accept a `session/lock` for. |
-| `an admin approved the enrollment for one security group` | `workspace_id`, `enrollment_id` | A pending enrollment of the legacy token that an admin has approved, with at least one security group's DEK sealed to the SDK's registered public keys. |
-| `an enrollment is waiting for an admin` | `workspace_id`, `enrollment_id` | An enrollment that exists but has not been approved or denied yet — `GET` on it returns `"status": "pending"`. |
-| `an admin denied the enrollment` | `workspace_id`, `enrollment_id` | An enrollment an admin has explicitly denied — `GET` on it returns `"status": "denied"`. |
-| `the vault no longer knows the enrollment` | `workspace_id`, `enrollment_id` | No enrollment at that id at all (expired and swept, or never existed) — `GET` on it returns `404`. |
-| `an SDK session is active` | `workspace_id` | An active session of a service account token the vault will accept a `workspaces/{workspace_id}/session/lock` request for. |
-| `the SDK session holds the key of a security group` | `workspace_id`, `security_group_id` | An active session whose service account belongs to `security_group_id` and may create patients, exams and files in it, with storage budget. |
-| `a patient has an uploaded version waiting to be committed` | `workspace_id`, `security_group_id`, `document_id`, `version_id` | A patient in that group with `version_id` reserved on its `data` stream and the object already uploaded, so the commit finds it. |
-| `an exam has an uploaded version waiting to be committed` | `workspace_id`, `security_group_id`, `document_id`, `version_id` | The same for an exam (no stream segment in its routes); `meta.patient_id` set. |
-| `a patient has one committed version` | `workspace_id`, `security_group_id`, `document_id`, `version_id` | A patient in that group with one committed `data` version (`version_id`), an `encrypted_index`, no pending version and no draft; the only live patient the service account can list (the list interaction reads one page whose every row has that shape). |
+| `an SDK session is active` | `workspace_id` | An active session of a service account token, which the vault will accept `session/lock` for. |
+| `a security group key was sealed for the service account's key` | `workspace_id`, `security_group_id`, `roster_digest` | The group's current key sealed to the service account's key, the workspace's trust log with its genesis entry, and the roster that entry points at, served under `roster_digest`. The roster lists the owner first, then the service account's key. |
+| `the SDK session holds the key of a security group` | `workspace_id`, `security_group_id`, `patient_id`, `node_id`, `security_context_value` | An active session whose service account belongs to `security_group_id` and may create patients and files in it, with storage budget. `security_context_value` is the context the vault recomputes for `patient_id`. |
+| `a patient can receive a new exam` | `workspace_id`, `security_group_id`, `patient_id`, `exam_id`, `security_context_value` | A committed patient of that group; `exam_id` is an id nobody uses yet, and `security_context_value` the context the vault recomputes for it. |
+| `an exam can receive a file` | `workspace_id`, `security_group_id`, `patient_id`, `exam_id`, `node_id` | A committed exam of a committed patient of that group; `node_id` is an id nobody uses yet. |
+| `a patient has an uploaded version waiting to be committed` | `workspace_id`, `security_group_id`, `document_id`, `version_id` | A patient with `version_id` reserved on its `data` stream and the object already uploaded, so the commit finds it. |
+| `an exam has an uploaded version waiting to be committed` | `workspace_id`, `security_group_id`, `document_id`, `version_id` | The same for an exam (no stream segment in its routes). |
+| `a patient has one committed version` | `workspace_id`, `security_group_id`, `document_id`, `version_id` | A patient with one committed `data` version, no pending version and no draft; the only live patient the service account can list. |
 | `a patient has a draft newer than its latest version` | `workspace_id`, `security_group_id`, `document_id`, `version_id` | As above, plus a `data` draft head whose `updated_at` is later than the latest version's `created_at`. |
-| `a patient has a committed version and another one pending` | `workspace_id`, `security_group_id`, `document_id`, `version_id` | One committed `data` version plus an unexpired pending reservation made by **another** account (the vault lets an account replace its own), so a new reservation answers `409 DocumentVersionPending`. |
-| `an exam has one committed version` | `workspace_id`, `security_group_id`, `document_id`, `version_id` | An exam in that group with one committed version, an `encrypted_index` and `meta.patient_id`. |
-| `a file was uploaded and awaits confirmation` | `workspace_id`, `security_group_id`, `node_id` | A single-mode file node, staged by the service account in that group with a `mime_type`, still `pending`, whose object is already in R2 — so `uploads/complete` reports it `ready`. |
-| `a folder holds one ready file` | `workspace_id`, `security_group_id`, `parent_id`, `node_id` | A folder (`parent_id`) in that group holding exactly one node: a ready single-mode file with a `mime_type` and a `size`. |
+| `a patient has a committed version and another one pending` | `workspace_id`, `security_group_id`, `document_id`, `version_id` | One committed `data` version plus an unexpired reservation made by **another** account (the vault lets an account replace its own), so a new reservation answers `409 DocumentVersionPending`. |
+| `an exam has one committed version` | `workspace_id`, `security_group_id`, `document_id`, `version_id`, `patient_id` | An exam with one committed version, and the patient it belongs to. |
+| `a file was uploaded and awaits confirmation` | `workspace_id`, `security_group_id`, `node_id` | A file of the group, sent in one piece by the service account, still `pending`, whose object is already in storage. |
+| `a file of an exam was uploaded and awaits confirmation` | `workspace_id`, `security_group_id`, `patient_id`, `node_id` | The same for a file whose owner is an exam's patient. |
+| `a folder holds one ready file` | `workspace_id`, `security_group_id`, `node_id`, `parent_id` | A folder (`parent_id`) of the group holding exactly one node: a ready file sent in one piece. |
+| `a large file was reserved and its upload created in storage` | `workspace_id`, `security_group_id`, `node_id`, `upload_id` | A multipart file reserved by the service account, and the multipart upload `upload_id` already open in storage on its key. |
+| `a multipart upload is registered` | `workspace_id`, `security_group_id`, `node_id` | As above, with the upload already registered at the vault and no part sent. |
+| `a multipart upload received all its parts` | `workspace_id`, `security_group_id`, `node_id`, `etag`, `last_etag` | As above, with every part in storage; `etag` and `last_etag` are the ETags storage answered. |
 
 ## How to add an interaction, step by step
 
@@ -162,7 +156,7 @@ Every provider state name in the current contract, and what the vault must seed 
    `match.int`/`match.each_like` for shape-only fields, a bare value or `literal(...)` (`_wire.py`) for anything the
    SDK branches on.
 4. **Exercise real SDK code** against `pact.serve()`'s mock server — build a transport with `make_transport()`
-   (`conftest.py`) or call the higher-level function/method under test (`open_token_session()`, `enroll()`,
+   (`conftest.py`) or call the higher-level function/method under test (`open_token_session()`,
    `SessionManager.lock()`, a new resource method) — never hand-written HTTP via `httpx` directly against the mock server.
 5. **Assert on the SDK's return value**, not on the raw HTTP — the point is that the SDK correctly parsed what the
    contract says the vault sends.
@@ -189,15 +183,19 @@ The file is sorted and normalized, so a diff is meaningful, not noise from reord
 ## Current scope, and what is not here
 
 The contract covers: the vault's clock (`GET /time`); the token's session (opening it, a revoked token, ending it with
-`POST workspaces/{workspace_id}/session/lock`); the legacy token's enrollment (registration, and polling through
-pending/approved/denied/forgotten) and lock (`POST session/lock`); versioned documents — creating a patient or an exam
-(reserve, commit), opening the latest version, preferring a newer draft, reserving the next version under the
-conflict guard, archiving without a new version, listing, and backing off on a pending version; and files — reserving
-a file, confirming it, reading a ready file (its sealed name, its body and the SSE-C key storage demands), listing a
-group's files, and creating a folder.
+`POST workspaces/{workspace_id}/session/lock`); the group keys (`member-keys`, the trust log and its roster);
+versioned documents — creating a patient or an exam (context, creation, commit), opening the latest version,
+preferring a newer draft, reserving the next version under the conflict guard, archiving without a new version,
+listing, and backing off on a pending version; and files — of a group and of an exam: context, reservation,
+confirmation, reading a ready file, listing a folder, creating a folder, and the whole multipart route (register, ask
+for parts, complete, abort).
 
-**Multipart uploads are not here.** The vault opens, completes and aborts them through R2's S3 endpoint, and its
-provider verification runs a local `wrangler dev` with no such endpoint, so those interactions could not be
-verified there. The SDK's unit tests cover them against a double of the vault's routes
-(`apps/sdk/tests/resources/vault_double.py`); they join the contract once the provider has an S3 double. See
-[`../docs/COMPATIBILITY.md`](../docs/COMPATIBILITY.md).
+Two things are not here, and the SDK's unit tests cover them against a double of the vault
+(`apps/sdk/tests/resources/vault_double/`):
+
+- **Earlier generations of a group key** (`security-groups/{id}/generations`), which the SDK asks for when a record was
+  written before the group's key was rotated.
+- **The exchange with object storage**, including the signed request that opens a multipart upload: presigned storage
+  URLs are not the vault's API. The signature is checked byte for byte against a vector the vault's own signer produced.
+
+See [`../docs/COMPATIBILITY.md`](../docs/COMPATIBILITY.md).

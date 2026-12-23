@@ -6,13 +6,13 @@ are the whole point of a consumer-driven contract:
 1. Only what the SDK *reads* goes into a response. The vault may send more
    (Pact allows extra keys in a response body); the contract pins exactly
    what the SDK would break without — nothing it merely tolerates.
-2. A value is literal when the SDK branches on it (`"status": "approved"`,
-   `"mode": "single"`, `"success": true`) and a matcher when only its shape
+2. A value is literal when the SDK branches on it (`"mode": "single"`,
+   `"kind": "folder"`, `"success": true`) and a matcher when only its shape
    matters (ids, timestamps, ciphertext). A renamed enum is a broken SDK;
    a different id is not.
 
 Everything the provider must produce in its own terms — the workspace id,
-an enrollment id — travels as a provider-state parameter and a
+a node id — travels as a provider-state parameter and a
 `ProviderState` generator, so the vault's verification can substitute its
 real values instead of guessing ours.
 
@@ -25,67 +25,45 @@ inteiro de um contrato guiado pelo consumidor:
    aceita chave a mais num corpo de resposta); o contrato trava exatamente o
    que quebraria o SDK — nada que ele só tolera.
 2. Um valor é literal quando o SDK decide com base nele
-   (`"status": "approved"`, `"mode": "single"`, `"success": true`) e matcher
+   (`"mode": "single"`, `"kind": "folder"`, `"success": true`) e matcher
    quando só a forma importa (ids, timestamps, ciphertext). Um enum renomeado
    é um SDK quebrado; um id diferente não.
 
 Tudo que o provider precisa produzir nos próprios termos — o id do
-workspace, um id de enrollment — viaja como parâmetro de provider state e
+workspace, um id de nó — viaja como parâmetro de provider state e
 gerador `ProviderState`, para a verificação do cofre substituir os valores
 reais dela em vez de adivinhar os nossos.
 """
 
 from __future__ import annotations
 
-import json
 from typing import Any, cast
 
+from _trust import GROUP_ID, WORKSPACE_ID
 from pact import Pact, generate, match
 from pact.match.matcher import GenericMatcher
 
 from diagnos.crypto.secure import SecretBox
 from diagnos.session.keyring import SessionKeys
-from diagnos.transport.token import ServiceAccountToken
 
-from _crypto import b64url, fixed_bytes, random_seed
+from _crypto import b64url, fixed_bytes
 from _identity import identity_headers
 
 CONSUMER = "diagnos-sdk"
 PROVIDER = "diagnos-vault"
 
-WORKSPACE_ID = "ws-contract"
 ACCOUNT_ID = "acc-contract"
-KEY_ID = "key-contract"
 SESSION_ID = "sess-contract"
-SECURITY_GROUP_ID = "sg-contract"
+SECURITY_GROUP_ID = GROUP_ID
 SIGN_KEY = fixed_bytes("session/sign-key")
 ENC_KEY = fixed_bytes("session/enc-key")
 SERVER_TIME_MS = 1_780_000_000_000
 
 B64URL = r"^[A-Za-z0-9_-]+$"
+CONTEXT_VALUE = r"^[A-Za-z0-9_-]{43}$"
 ISO_INSTANT = r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$"
 HTTPS_URL = r"^https://.+$"
 EXTERNAL_PREFIX = "/api/external/v1"
-
-
-def _service_account_jwt() -> str:
-    """🇺🇸 An `apikey-<jwt>` the SDK can parse; the signature is never checked on this side (`docs/PROTOCOL.md §1`).
-
-    🇧🇷 Um `apikey-<jwt>` que o SDK consegue ler; a assinatura nunca é conferida deste lado (`docs/PROTOCOL.md §1`).
-    """
-    header = b64url(json.dumps({"alg": "EdDSA", "typ": "JWT"}, separators=(",", ":")).encode())
-    claims = {
-        "sub": KEY_ID,
-        "account_id": ACCOUNT_ID,
-        "workspace_id": WORKSPACE_ID,
-        "name": f"contract@{WORKSPACE_ID}.diagnos.health",
-    }
-    payload = b64url(json.dumps(claims, separators=(",", ":"), sort_keys=True).encode())
-    return f"apikey-{header}.{payload}.{b64url(fixed_bytes('token/signature', 64))}"
-
-
-API_TOKEN = _service_account_jwt()
-TOKEN = ServiceAccountToken.parse(API_TOKEN)
 
 
 def session_keys() -> SessionKeys:
@@ -156,44 +134,22 @@ def from_state(example: str, name: str) -> GenericMatcher[str]:
     return GenericMatcher("type", value=example, generator=generate.provider_state(f"${{{name}}}"))
 
 
-def bearer_header() -> Headers:
-    """🇺🇸 The deprecated `Authorization: Bearer apikey-…` (accepted until 2027-04-15) — its shape, not our token.
-
-    Only the legacy interactions use it; every other one carries the
-    credential's RFC 9421 headers (`_identity.py`).
-
-    🇧🇷 O `Authorization: Bearer apikey-…` obsoleto (aceito até 2027-04-15) — a forma, não o nosso token.
-
-    Só as interações legadas o usam; toda outra leva os headers RFC 9421 da
-    credencial (`_identity.py`).
-    """
-    return _headers(
-        {
-            "Authorization": match.regex(
-                f"Bearer {API_TOKEN}", regex=r"^Bearer apikey-[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*$"
-            )
-        }
-    )
-
-
-def signed_headers(*, query: bool = False, body: bool = False, legacy: bool = False) -> Headers:
+def signed_headers(*, query: bool = False, body: bool = False) -> Headers:
     """🇺🇸 The identity headers plus the three session `X-Signature-*` headers (`docs/PROTOCOL.md §3`).
 
-    `query`/`body` say which RFC 9421 components the request covers; `legacy`
-    swaps the credential's signature for the deprecated bearer. The vault's
-    verification re-signs each replayed request with a session (and a key) it
+    `query`/`body` say which RFC 9421 components the request covers. The
+    vault's verification re-signs each replayed request with a session (and a key) it
     seeded itself; what this contract pins is that the SDK always sends them
     all, in the right shape.
 
     🇧🇷 Os headers de identidade mais os três headers de sessão `X-Signature-*` (`docs/PROTOCOL.md §3`).
 
-    `query`/`body` dizem quais componentes RFC 9421 a requisição cobre;
-    `legacy` troca a assinatura da credencial pelo bearer obsoleto. A
+    `query`/`body` dizem quais componentes RFC 9421 a requisição cobre. A
     verificação do cofre reassina cada requisição repetida com uma sessão (e
     uma chave) que ela mesma semeou; o que este contrato trava é que o SDK
     sempre manda todos, na forma certa.
     """
-    identity = bearer_header() if legacy else identity_headers(query=query, body=body)
+    identity = identity_headers(query=query, body=body)
     return _headers(
         {
             **identity,
@@ -202,14 +158,6 @@ def signed_headers(*, query: bool = False, body: bool = False, legacy: bool = Fa
             "X-Signature-Hmac": match.regex("0" * 128, regex=r"^[0-9a-f]{128}$"),
         }
     )
-
-
-def seed(*, label: str) -> dict[str, object]:
-    """🇺🇸 The `random_seed` a signed response carries in its envelope (`docs/PROTOCOL.md §4`), openable by the SDK.
-
-    🇧🇷 O `random_seed` que uma resposta assinada leva no envelope (`docs/PROTOCOL.md §4`), que o SDK consegue abrir.
-    """
-    return {"random_seed": encrypted(random_seed(ENC_KEY, SESSION_ID, label=label))}
 
 
 def literal(value: object) -> GenericMatcher[object]:
@@ -236,12 +184,25 @@ def failure(code: str) -> dict[str, Any]:
     return {"success": False, "errors": match.each_like({"code": literal(code), "message": match.str("…")})}
 
 
-def encrypted(example: dict[str, str]) -> dict[str, object]:
-    """🇺🇸 An `EncryptedPayload` (`docs/PROTOCOL.md §7`): three b64url strings, each pinned by shape only.
+def sealed(example: dict[str, str]) -> dict[str, object]:
+    """🇺🇸 A hybrid seal: base64url strings, each pinned by shape only.
 
-    🇧🇷 Um `EncryptedPayload` (`docs/PROTOCOL.md §7`): três strings b64url, cada uma travada só pela forma.
+    🇧🇷 Um selo híbrido: strings base64url, cada uma travada só pela forma.
     """
     return {key: match.regex(value, regex=B64URL) for key, value in example.items()}
+
+
+def envelope(example: dict[str, object]) -> dict[str, object]:
+    """🇺🇸 `{version: 1, nonce, ciphertext}` (`docs/PROTOCOL.md §7`): the version literal, the rest by shape.
+
+    🇧🇷 `{version: 1, nonce, ciphertext}` (`docs/PROTOCOL.md §7`): a versão literal, o resto pela forma.
+    """
+    return {"version": literal(1), **sealed({name: str(example[name]) for name in ("nonce", "ciphertext")})}
+
+
+def context(example: str) -> dict[str, object]:
+    """🇺🇸 A `security_context` as the vault answers it. 🇧🇷 Um `security_context` como o cofre o responde."""
+    return {"value": match.regex(example, regex=CONTEXT_VALUE), "kid": match.str("v1")}
 
 
 def instant(example: str) -> GenericMatcher[str]:

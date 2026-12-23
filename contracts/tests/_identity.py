@@ -7,9 +7,9 @@ on every request by design, and the vault's provider verification replaces
 `Signature-Input`/`Signature` (re-signing with a token its provider state
 created, where the state needs a real key). What the contract fixes is the
 profile (spec §4): the label `diagnos`, the exact component list of that
-request, the parameter order, `keyid="svc_<32 hex>"`, `alg="ed25519+ml-dsa-65"`,
-a 3373-byte signature in standard base64, and that no `Authorization`
-header is sent.
+request (the host, `@authority`, always among them), the parameter order,
+`keyid="svc_<32 hex>"`, `alg="ed25519+ml-dsa-65"`, a 3373-byte signature in
+standard base64, and that no `Authorization` header is sent.
 
 🇧🇷 O token de conta de serviço do contrato e os matchers de header RFC 9421 que toda interação leva.
 
@@ -20,8 +20,8 @@ mudam a cada requisição por desenho, e a verificação do provider no cofre
 troca `Signature-Input`/`Signature` (reassinando com um token que o provider
 state criou, onde o state precisa de chave de verdade). O que o contrato fixa
 é o perfil (spec §4): o rótulo `diagnos`, a lista exata de componentes
-daquela requisição, a ordem dos parâmetros, `keyid="svc_<32 hex>"`,
-`alg="ed25519+ml-dsa-65"`, uma assinatura de 3373 bytes em base64 padrão, e
+daquela requisição (o host, `@authority`, sempre entre eles), a ordem dos
+parâmetros, `keyid="svc_<32 hex>"`, `alg="ed25519+ml-dsa-65"`, uma assinatura de 3373 bytes em base64 padrão, e
 que nenhum header `Authorization` é enviado.
 """
 
@@ -32,6 +32,7 @@ import hashlib
 import re
 from typing import Final, cast
 
+from _trust import ANCHOR, WORKSPACE_ID
 from pact import match
 
 from diagnos.crypto.secure import SecretBox
@@ -41,7 +42,6 @@ from diagnos.transport.service_token import DiagnosToken
 
 from _crypto import b64url, fixed_bytes
 
-WORKSPACE: Final = "ws-contract"
 CREATED: Final = 1_780_000_000
 KEY_ID: Final = f"svc_{fixed_bytes('token/key-id', 16).hex()}"
 SIGNATURE_BYTES: Final = 64 + 3309
@@ -49,7 +49,7 @@ SIGNATURE_BYTES: Final = 64 + 3309
 
 def token_text() -> str:
     """🇺🇸 The contract token's text — derived, never stored. 🇧🇷 O texto do token do contrato — derivado."""
-    return encode_token(KEY_ID, SecretBox.from_bytes(bytearray(fixed_bytes("token/seed"))), WORKSPACE)
+    return encode_token(KEY_ID, SecretBox.from_bytes(bytearray(fixed_bytes("token/seed"))), ANCHOR, WORKSPACE_ID)
 
 
 def token() -> DiagnosToken:

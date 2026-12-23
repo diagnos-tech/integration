@@ -45,13 +45,12 @@ import httpx
 import pytest
 from pact import Pact
 
-from diagnos.crypto.secure import SecretBox
 from diagnos.session.keyring import SessionKeys
 from diagnos.transport.config import Settings
 from diagnos.transport.http import VaultTransport
 
 from _identity import token
-from _wire import API_TOKEN, CONSUMER, PROVIDER, TOKEN, session_keys
+from _wire import CONSUMER, PROVIDER, session_keys
 
 CONTRACTS_DIR = Path(__file__).resolve().parents[1]
 CONTRACT_FILE = CONTRACTS_DIR / f"{CONSUMER}-{PROVIDER}.json"
@@ -193,30 +192,25 @@ def make_transport(
     url: str,
     *,
     signed: bool = True,
-    on_seed: Callable[[SecretBox], None] | None = None,
     storage: Callable[[httpx.Request], httpx.Response] = _no_storage,
-    legacy: bool = False,
 ) -> VaultTransport:
     """🇺🇸 The SDK's real `VaultTransport`, pointed at the mock server, with the contract's session (if `signed`).
 
     Only the R2 side is stubbed: presigned object-storage URLs are not the
-    vault's API, so they are not part of this contract. `legacy` swaps the
-    service account token for the deprecated `apikey-` one.
+    vault's API, so they are not part of this contract.
 
     🇧🇷 O `VaultTransport` real do SDK, apontado para o mock server, com a sessão do contrato (se `signed`).
 
     Só o lado do R2 é substituído: URLs pré-assinadas de armazenamento de
     objetos não são a API do cofre, então não fazem parte deste contrato.
-    `legacy` troca o token de conta de serviço pelo `apikey-` obsoleto.
     """
     keys: SessionKeys | None = session_keys() if signed else None
     signer = token()
-    settings = Settings(api_token=API_TOKEN, vault_url=url) if legacy else Settings(token=signer, vault_url=url)
+    settings = Settings(token=signer, vault_url=url)
     return VaultTransport(
         settings,
-        TOKEN if legacy else signer,
+        signer,
         session_keys=lambda: keys,
-        on_seed=on_seed,
         client=httpx.Client(base_url=url, timeout=10.0),
         storage_client=httpx.Client(transport=httpx.MockTransport(storage)),
         sleep=lambda seconds: None,
