@@ -6,11 +6,14 @@ as RFC 9421 §2.5 says: one `"component": value` line per covered component,
 in the order `Signature-Input` lists them, then `"@signature-params"` — the
 `Signature-Input` value without its label — joined by `\n`, no trailing
 newline. The vault rebuilds the same string from the raw request, so every
-choice below is fixed by the service account token spec (§4), never "what
+choice below is fixed by the vault (`docs/PROTOCOL.md §2`), never "what
 seems reasonable":
 
-- covered components: `@method`, `@path`, `@query` only if there is a query
-  string, `content-digest` only if there is a body;
+- covered components: `@method`, `@authority`, `@path`, `@query` only if there
+  is a query string, `content-digest` only if there is a body;
+- `@authority` is the host the request is sent to, lowercase, with the port
+  only when it is not the scheme's default — so a request signed for one host
+  is refused by any other;
 - `@path` and `@query` are the bytes on the wire (`httpx.URL.raw_path`),
   still percent-encoded and in the order sent — never decoded or sorted;
 - parameters in this order: `created`, `keyid` (`svc_<32 hex>` alone — the
@@ -27,11 +30,14 @@ diz a RFC 9421 §2.5: uma linha `"componente": valor` por componente coberto,
 na ordem em que o `Signature-Input` os lista, depois `"@signature-params"` — o
 valor do `Signature-Input` sem o rótulo — unidas por `\n`, sem quebra de linha
 final. O cofre remonta a mesma string a partir da requisição crua, então toda
-escolha abaixo é fixada pela spec do token de conta de serviço (§4), nunca
+escolha abaixo é fixada pelo cofre (`docs/PROTOCOL.md §2`), nunca
 "o que parece razoável":
 
-- componentes cobertos: `@method`, `@path`, `@query` só se houver query
-  string, `content-digest` só se houver corpo;
+- componentes cobertos: `@method`, `@authority`, `@path`, `@query` só se
+  houver query string, `content-digest` só se houver corpo;
+- `@authority` é o host para onde a requisição vai, em minúsculas, com a porta
+  só quando não é a padrão do esquema — então uma requisição assinada para um
+  host é recusada por qualquer outro;
 - `@path` e `@query` são os bytes do fio (`httpx.URL.raw_path`), ainda
   percent-encoded e na ordem enviada — nunca decodificados nem ordenados;
 - parâmetros nesta ordem: `created`, `keyid` (só `svc_<32 hex>` — o
@@ -94,17 +100,31 @@ def wire_target(raw_path: str) -> str:
     return _escape(path, _PATH_SET) + separator + _escape(query, _QUERY_SET)
 
 
+def authority(url: httpx.URL) -> str:
+    """🇺🇸 The host this request is signed for — the bytes httpx puts in `Host`, as the vault's `URL.host` reads them.
+
+    `httpx.URL.netloc` is already lowercase, IDNA-encoded and without the
+    scheme's default port, the normalization RFC 9421 §2.2.3 asks for.
+
+    🇧🇷 O host para o qual esta requisição é assinada — os bytes que o httpx põe em `Host`, como o `URL.host` lê.
+
+    O `httpx.URL.netloc` já vem em minúsculas, em IDNA e sem a porta padrão do
+    esquema, a normalização que a RFC 9421 §2.2.3 pede.
+    """
+    return url.netloc.decode("ascii").lower()
+
+
 def content_digest(body: bytes) -> str:
     """🇺🇸 The `Content-Digest` value (RFC 9530): `sha-256=:<base64>:`. 🇧🇷 O valor de `Content-Digest` (RFC 9530)."""
     return f"sha-256=:{_b64(hashlib.sha256(body).digest())}:"
 
 
 def covered_components(*, has_query: bool, has_body: bool) -> tuple[str, ...]:
-    """🇺🇸 `@method`, `@path`, then `@query`/`content-digest` only when present.
+    """🇺🇸 `@method`, `@authority`, `@path`, then `@query`/`content-digest` only when present.
 
-    🇧🇷 `@method`, `@path`, depois `@query`/`content-digest` só quando presentes.
+    🇧🇷 `@method`, `@authority`, `@path`, depois `@query`/`content-digest` só quando presentes.
     """
-    components = ["@method", "@path"]
+    components = ["@method", "@authority", "@path"]
     if has_query:
         components.append("@query")
     if has_body:
@@ -121,12 +141,12 @@ def signature_params(components: tuple[str, ...], *, created: int, keyid: str, n
     return f'({inner});created={created};keyid="{keyid}";nonce="{nonce}";alg="{ALGORITHM}"'
 
 
-def signature_base(*, method: str, path: str, query: str, digest: str | None, params: str) -> str:
+def signature_base(*, method: str, authority: str, path: str, query: str, digest: str | None, params: str) -> str:
     """🇺🇸 The exact string both algorithms sign (RFC 9421 §2.5); `query` without its `?`, empty when there is none.
 
     🇧🇷 A string exata que os dois algoritmos assinam (RFC 9421 §2.5); `query` sem o `?`, vazia quando não há.
     """
-    lines = [f'"@method": {method.upper()}', f'"@path": {path}']
+    lines = [f'"@method": {method.upper()}', f'"@authority": {authority}', f'"@path": {path}']
     if query:
         lines.append(f'"@query": ?{query}')
     if digest is not None:
@@ -161,7 +181,7 @@ def identity_headers(
     digest = content_digest(body) if body else None
     components = covered_components(has_query=bool(query), has_body=digest is not None)
     params = signature_params(components, created=created, keyid=keyid, nonce=nonce)
-    base = signature_base(method=method, path=path, query=query, digest=digest, params=params)
+    base = signature_base(method=method, authority=authority(url), path=path, query=query, digest=digest, params=params)
     headers = {
         "Signature-Input": f"{SIGNATURE_LABEL}={params}",
         "Signature": f"{SIGNATURE_LABEL}=:{_b64(sign(base.encode('utf-8')))}:",
