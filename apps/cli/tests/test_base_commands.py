@@ -30,7 +30,7 @@ def test_typer_takes_the_same_options_as_the_base(name: str) -> None:
     wanted = {flag for action in base._actions for flag in action.option_strings} - {"-h", "--help"}
     assert flags | _GLOBALS == wanted | _GLOBALS
     choices = {
-        param.name: sorted(getattr(param.type, "choices", []))
+        param.name: sorted(str(getattr(choice, "value", choice)) for choice in param.type_descriptor.choices or ())
         for param in command.params
         if not param.opts[0].startswith("-")
     }

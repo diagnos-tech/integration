@@ -32,7 +32,6 @@ from .bilingual import l10n_field
 from .output import SCHEMA_VERSION, generated_from
 
 PROGRAM = "diagnos"
-_TYPE_NAMES = {"str": "str", "text": "str", "integer": "int", "int": "int", "boolean": "bool", "float": "float"}
 
 
 def root_command() -> TyperGroup:
@@ -60,12 +59,11 @@ def walk(command: Any, path: list[str]) -> Iterator[tuple[list[str], Any]]:
 
 
 def _type_name(param: Any) -> str:
-    """🇺🇸 A short, language-neutral type: `str`, `int`, `bool`, `path`, or `list[…]` for repeatable ones.
+    """🇺🇸 A short, language-neutral type: `str`, `int`, `bool`, `path`, `choice`, or `list[…]` for repeatable ones.
 
-    🇧🇷 Um tipo curto e neutro: `str`, `int`, `bool`, `path`, ou `list[…]` para os repetíveis.
+    🇧🇷 Um tipo curto e neutro: `str`, `int`, `bool`, `path`, `choice`, ou `list[…]` para os repetíveis.
     """
-    name = "bool" if getattr(param, "is_flag", False) else _TYPE_NAMES.get(param.type.name, param.type.name)
-    return f"list[{name}]" if param.multiple or param.nargs == -1 else name
+    return "choice" if param.type_descriptor.is_choice else str(param.bare_type()).lower()
 
 
 def _default(param: Any) -> str | None:
