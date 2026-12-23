@@ -3,10 +3,10 @@
 [English](README.md) · **Português (Brasil)**
 
 Um crate Rust pequeno, embarcado no wheel `diagnos` pelo maturin, que guarda
-todo segredo que o SDK algum dia tem — chaves de sessão, DEKs de grupo,
-chaves de documento, a própria identidade X25519 + ML-KEM-768 do SDK, a semente
-do token de conta de serviço e as quatro chaves derivadas dela, o pool de entropia — e executa toda operação que precisa de um. O Python só segura
-um handle, `SecretBox`. As mesmas garantias chegam à linha de comando e à
+todo segredo que o SDK algum dia tem — chaves de sessão, chaves de grupo,
+as chaves de pacientes, exames e arquivos, a semente do token de conta de
+serviço e as quatro chaves derivadas dela, o pool de entropia — e executa
+toda operação que precisa de um. O Python só segura um handle, `SecretBox`. As mesmas garantias chegam à linha de comando e à
 API REST (`diagnos[cli]`, `diagnos[api]`) de graça: elas nunca tocam uma
 chave, chamam o SDK.
 
@@ -35,12 +35,11 @@ descartada. Nada disso é expressável a partir do Python.
 | Overflow de uma alocação vizinha | Guard page `PROT_NONE` antes e depois dos dados | `locked/unix.rs` |
 | Material de chave sobrevivendo em memória liberada | `zeroize` (volátil) ao descartar, em `wipe()`, e em toda cópia Rust transitória (`Zeroizing`) | em todo lugar |
 | Vazamento acidental a partir do Python | sem `bytes()`, sem protocolo de buffer, sem indexação, `repr` redigido, sem hash, `pickle`/`copy` recusados, `==` em tempo constante | `secret_box.rs` |
-| RNG de VM/container clonado | a semente por resposta do cofre, aberta *dentro* do enclave e misturada em toda DEK e nonce | `entropy.rs`, `secret_box.rs` |
+| Aleatoriedade fraca numa chave nova | sorteada do CSPRNG do SO direto numa página travada, em hash com um contador; `mix()` aceita uma semente de fora, que hoje nada manda | `entropy.rs`, `rng.rs` |
 
-A última linha merece uma frase: nada que o cofre envia como segredo é
-lido em Python. O JSON da sessão selada e o JSON de `random_seed` (que viaja
-no envelope da resposta, não num header) são decifrados, lidos e
-decodificados de base64 em Rust, direto em caixas travadas.
+Nada que o cofre envia como segredo é lido em Python. O JSON da sessão selada
+é decifrado, lido e decodificado de base64 em Rust, e uma chave de grupo selada
+ou uma chave de registro embrulhada abre direto numa caixa travada.
 
 ## O que não é
 
@@ -51,17 +50,17 @@ decodificados de base64 em Rust, direto em caixas travadas.
   compartilha o espaço de endereços; Rust não consegue esconder uma página
   dela. O que se ganha é que o segredo nunca é um objeto Python que ela
   encontre percorrendo o heap.
-- **A janela de exportação do OpenBao.** `session/unseal.py` precisa
-  serializar as chaves em JSON para salvá-las: `SecretBox.reveal()` existe
-  só para isso, os `bytearray`s são zerados imediatamente, e o texto base64
-  imutável vive até o coletor liberá-lo. Milissegundos, opt-in, documentado.
+- **As chaves de SSE-C.** O armazenamento de objetos precisa da chave dele como
+  header em toda transferência, então essa chave derivada sai por
+  `SecretBox.reveal()`: o `bytearray` é zerado imediatamente, e o texto base64
+  do header vive até o coletor liberá-lo. Ela só abre a camada externa do
+  armazenamento, nunca o registro embaixo dela.
 - **Conteúdo em claro, e o texto do token antes de ser lido.** Registros e
   bytes de arquivo decifrados são o produto e voltam a quem chama. O texto
   do token vem de onde quem chama o guarda — o ambiente (`DIAGNOS_TOKEN`),
   o chaveiro do sistema, o OpenBao — e é uma `str` do Python até o
   `decode_token` mover a semente para dentro; o SDK não guarda cópia dele
-  depois. O `DIAGNOS_API_TOKEN` legado é uma credencial bearer que fica no
-  ambiente.
+  depois.
 - **Windows.** Só `VirtualLock` + zero-ao-descartar: sem guard pages,
   sem semântica de fork, sem aviso de dump. `memory_status()` reporta com
   honestidade.
@@ -105,8 +104,9 @@ native/
 │   ├── buffer.rs       buffers do Python entram, memória Rust zerada sai; origens graváveis são zeradas
 │   ├── kdf.rs           HMAC-SHA512, HKDF-SHA256
 │   ├── aead.rs          AES-256-GCM
-│   ├── token/           o token de conta de serviço: codec.rs (texto dgn_sk1_, CRC-32), keys.rs (HKDF → Ed25519,
-│   │                    ML-DSA-65, X25519, ML-KEM-768; a assinatura híbrida da requisição), python.rs (TokenKeys, decode_token)
+│   ├── vault.rs         o envelope de dado do cofre: derivação BLAKE2b com chave e XChaCha20-Poly1305 com preenchimento
+│   ├── token/           o token de conta de serviço: codec.rs (texto dgn_sk2_, CRC-32), keys.rs (HKDF → Ed25519,
+│   │                    ML-DSA-65, X25519, ML-KEM-768; a assinatura híbrida), python.rs (TokenKeys, decode_token)
 │   ├── hybrid/          selo/abertura X25519 + ML-KEM-768, HybridKeyPair, leitura da sessão selada
 │   ├── secretstream.rs  crypto_secretstream_xchacha20poly1305 do libsodium, bit a bit igual, sobre um estado travado de 44 bytes
 │   ├── stream.rs        SecretStreamPush / SecretStreamPull (GIL liberado a cada pedaço)

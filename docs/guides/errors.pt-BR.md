@@ -14,8 +14,8 @@ classDiagram
     DiagnosError <|-- ConfigError
     ConfigError <|-- TokenError
     ConfigError <|-- TokenStoreError
-    DiagnosError <|-- EnrollmentDeniedError
-    DiagnosError <|-- EnrollmentExpiredError
+    DiagnosError <|-- InputError
+    DiagnosError <|-- TrustError
     DiagnosError <|-- SessionExpiredError
     DiagnosError <|-- GroupKeyUnavailable
     DiagnosError <|-- CryptoError
@@ -50,17 +50,17 @@ o cofre recusando o próprio token da service account; cada uma é *também* um 
 
 | Classe | Lançada quando | O que fazer | Saída da CLI | Status da API |
 |---|---|---|---|---|
-| `ConfigError` | nenhum token no `DIAGNOS_TOKEN`, no chaveiro do sistema ou no OpenBao (nem o `DIAGNOS_API_TOKEN` legado); uma variável de ambiente inválida; OpenBao configurado sem o extra `openbao`, negado ou inalcançável | corrija a configuração; a mensagem diz onde procurou | `2` | sai com `2` na subida |
+| `ConfigError` | nenhum token no `DIAGNOS_TOKEN`, no chaveiro do sistema ou no OpenBao; uma variável de ambiente inválida; OpenBao configurado sem o extra `openbao`, negado ou inalcançável | corrija a configuração; a mensagem diz onde procurou | `2` | sai com `2` na subida |
 | `TokenError` | o texto não é um token de conta de serviço: prefixo errado, cortado ou colado errado (o CRC não confere), um workspace ruim — `reason` diz qual | copie o token de novo, inteiro, de onde ele foi guardado | `2` | sai com `2` na subida |
 | `TokenStoreError` | o `diagnos login` / `save_token` não achou lugar seguro: nenhum chaveiro que cifra em repouso e nenhum OpenBao | use um chaveiro seguro, ou configure o OpenBao; `DIAGNOS_TOKEN` em CI | `2` | — |
-| `EnrollmentDeniedError` | só token legado: um admin negou o enrollment | nada a retentar — pergunte o motivo | `3` | a subida falha |
-| `EnrollmentExpiredError` | só token legado: ninguém aprovou antes de `expires_at` | rode de novo para um link e um código novos | `3` | a subida falha |
+| `InputError` | o que você pediu não dá para fazer assim, notado antes de cifrar qualquer coisa: um `security_group` de exame que não é o do paciente, um tipo de arquivo que um exame não aceita | corrija a chamada; a mensagem diz a saída | `1` | `400` `invalid_input` |
+| `TrustError` | o log que os admins do seu workspace assinam, ou uma chave que ele deveria nomear, não confere; nada foi aberto com ele | não retente; peça a um admin para comparar a impressão digital do workspace, e crie um token novo se ela mudou | `3` | `502` `trust_error` |
 | `SessionExpiredError` | uma chamada assinada sem sessão viva | `unlock()` de novo (as chamadas de recurso fazem isso por você) | `3` | `401` `session_expired` |
-| `GroupKeyUnavailable` | o security group do dado não está no escopo do token | um token novo que o inclua | `3` | `403` `group_key_unavailable` |
+| `GroupKeyUnavailable` | o token não recebeu o security group do dado, ou a chave dele ainda não foi entregue | peça a um admin para conceder o grupo ou entregar a chave | `3` | `403` `group_key_unavailable` |
 | `CryptoError` | um envelope não abriu: chave errada ou bytes adulterados, indistinguíveis de propósito | não retente; reporte | `1` | `500` `crypto_error` |
 | `ProtocolError` | o cofre respondeu algo que o protocolo não permite | não retente; reporte com a versão do SDK, ou atualize | `1` | `502` `protocol_error` |
 | `ValidationError` | o cofre recusou a requisição como inválida (400, 413) | corrija a entrada | `1` | `400` |
-| `AuthenticationError` | token, sessão ou assinatura recusados (401) | confira o token; o token legado refaz o enrollment | `3` | `401` |
+| `AuthenticationError` | token, sessão ou assinatura recusados (401) | confira o token | `3` | `401` |
 | `QuotaError` | o workspace não tem crédito para isto (402); nada foi feito | compre crédito, ou espere o orçamento | `5` | `402` |
 | `DiagnosPermissionError` | esta service account não pode fazer isto aqui (403), inclusive o token de outro workspace ou uma permissão faltando | peça a um admin | `3` | `403` |
 | `NotFoundError` | documento, versão ou arquivo inexistente (404) | confira o id | `4` | `404` |
@@ -94,8 +94,9 @@ assinatura nova a cada vez, e só lança quando retentar deixou de fazer sentido
 | `401 SignatureTimestampSkew` | ressincroniza o relógio, retenta uma vez | `AuthenticationError` |
 | `401 CredentialClockSkew` | ressincroniza o relógio, retenta uma vez | `ClockSkewError` |
 | `401 CredentialReplayed` | nada: a primeira cópia pode ter passado | `CredentialReplayError` |
-| `401 SessionNotFound` | abre uma sessão nova com o token e retenta uma vez (não com o token legado) | `AuthenticationError` |
+| `401 SessionNotFound` | abre uma sessão nova com o token e retenta uma vez | `AuthenticationError` |
 | `409 ReplayDetected` | retenta uma vez com um nonce novo | `ConflictError` |
+| `409 StaleGroupGeneration` numa criação | um admin girou a chave do grupo no meio-tempo: lê a nova, retenta uma vez | `ConflictError` |
 | `429` | espera o `Retry-After` se veio, senão 0,5 s, 1 s, 2 s com jitter — três retentativas | `RateLimitError` |
 | qualquer `5xx` | uma retentativa depois de 1 s | `VaultError` |
 | `409 DocumentVersionPending` numa gravação | outro escritor segura o slot: retenta depois de 1,5 s e 3 s | `ConflictError` |
@@ -105,7 +106,9 @@ assinatura nova a cada vez, e só lança quando retentar deixou de fazer sentido
 Um conflito é uma classe com muitas causas; `code` diz qual. O que sobra para você: `ConflictError` com
 `DocumentVersionMismatch` significa *alguém salvou no meio-tempo* — leia de novo, combine, grave de novo
 ([exemplo](patients.pt-BR.md#gravações-concorrentes-seguras)). `ConflictError` com `UploadIncomplete` significa que os
-bytes de um arquivo nunca chegaram ao armazenamento — suba aquele arquivo de novo. `RateLimitError` e `VaultError`
+bytes de um arquivo nunca chegaram ao armazenamento — suba aquele arquivo de novo. `ConflictError` com
+`DocumentPublished` significa que o exame está publicado, e congelado: passe `revision=True` ao `exams.update` para
+abrir uma retificação. `RateLimitError` e `VaultError`
 valem mais uma tentativa depois de uma pausa maior.
 
 ## Falhas de credencial
@@ -117,7 +120,7 @@ a ordem importa, porque cada uma é também um `AuthenticationError` ou um `Diag
 
 | Classe | `code` do cofre | Também | Significado | O que fazer |
 |---|---|---|---|---|
-| `CredentialSignatureError` | `CredentialSignatureInvalid` | `AuthenticationError` | uma assinatura não confere | guarde o token de novo (`diagnos login`); procure um proxy que altere requisições |
+| `CredentialSignatureError` | `CredentialSignatureInvalid` | `AuthenticationError` | uma assinatura não confere | guarde o token de novo (`diagnos login`); procure um proxy que altere requisições ou o header `Host` delas |
 | `CredentialReplayError` | `CredentialReplayed` | `AuthenticationError` | o cofre já viu este nonce | algo reenviou a requisição; o SDK não a retenta |
 | `ClockSkewError` | `CredentialClockSkew` | `AuthenticationError` | este relógio está fora de ±60 s | ative o NTP; `skew_seconds` e `server_time` dizem por quanto |
 | `CredentialRevokedError` | `CredentialKeyRevoked` | `AuthenticationError` | um admin revogou este token | crie um token novo e guarde-o |

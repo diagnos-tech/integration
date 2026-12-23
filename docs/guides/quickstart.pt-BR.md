@@ -11,7 +11,7 @@ ciphertext.
 | Você precisa de | De onde vem |
 |---|---|
 | Python 3.11, 3.12 ou 3.13 | [python.org](https://www.python.org/downloads/) ou o seu gerenciador de pacotes |
-| Um token de conta de serviço (`dgn_sk1_…`) | Um admin do workspace cria no app web do diagnos (*Configurações → Contas de serviço*), escolhendo os security groups, e o copia uma vez |
+| Um token de conta de serviço (`dgn_sk2_…`) | Um admin do workspace cria no app web do diagnos (*Configurações → Contas de serviço*), escolhendo os security groups, e o copia uma vez |
 
 > [!NOTE]
 > O token é a identidade *e* a chave: não há etapa de aprovação, nem link, nem código. Por isso ele aparece uma vez e
@@ -37,13 +37,12 @@ diagnos login                     # cole uma vez: conferido, provado, guardado n
 Sem a CLI — em CI, ou num container — ponha-o no ambiente, direto do seu cofre de segredos:
 
 ```sh
-export DIAGNOS_TOKEN="dgn_sk1_…"
+export DIAGNOS_TOKEN="dgn_sk2_…"
 ```
 
 O SDK o acha em qualquer um dos dois lugares, confere o CRC (um token cortado falha aqui mesmo, dizendo isso) e move
 a semente para o enclave em Rust, onde toda chave é derivada e toda requisição é assinada. Nada o imprime de volta:
-todo `repr` do SDK mostra só a identidade. O antigo `DIAGNOS_API_TOKEN` ainda funciona até 2027-04-15, com aviso —
-veja [Autenticação](authentication.pt-BR.md#o-token-legado-apikey-).
+todo `repr` do SDK mostra só a identidade. A [Autenticação](authentication.pt-BR.md) cobre o token por inteiro.
 
 ## 3. Abra uma sessão e grave o primeiro paciente
 
@@ -89,7 +88,7 @@ with Diagnos() as vault:
 with Diagnos() as vault:
     drive = vault.drives.drive(vault.security_groups[0])
     node = drive.upload("scans/IM-0001.dcm")  # chave própria; nome e conteúdo selados
-    print(node.node_id, drive.name_of(node), node.mime_type, node.size)
+    print(node.node_id, drive.name_of(node), node.size)
 
     data = vault.drives.download(node.node_id)  # bytes na RAM, decifrados
     vault.drives.download(node.node_id, "copia-de-IM-0001.dcm")  # ou direto para um arquivo

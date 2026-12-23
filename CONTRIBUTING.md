@@ -102,13 +102,13 @@ Files under `.github/` are the exception to the bilingual rule below: their comm
 - **Extras stay plain.** Every `Requires-Dist` of an extra is a plain `extra == "…"` marker, onto a distribution
   `wrappers/py/tests/test_extras.py` allows; a new one is a reviewed change to that list.
 - **Pending decisions are `TODO(gustavo): ...`.** No `FIXME`, no `HACK`.
-- **Secrets never live in a Python `bytearray` or `bytes`.** Session keys, DEKs and private keys live in
+- **Secrets never live in a Python `bytearray` or `bytes`.** Session, group and record keys and private keys live in
   `diagnos._secure.SecretBox` — page-locked Rust memory (`apps/sdk/native`), zeroed on drop. The only exit is `reveal()`,
-  reserved for the OpenBao auto-unseal export.
+  reserved for the SSE-C header object storage needs.
 - **`unsafe` Rust is confined.** It lives only in `native/src/locked/` (memory and capabilities),
   `native/src/buffer.rs` and `native/src/process.rs` (rlimit/prctl) — the places that actually touch raw memory.
   Every `unsafe` block carries a `SAFETY:` comment stating the invariant that makes it sound.
-- **Frozen wire labels never get renamed.** The `imgexam-*-v1` HKDF/AAD labels (`src/diagnos/crypto/`) and the
+- **Frozen wire labels never get renamed.** The HKDF, BLAKE2b and AAD labels (`src/diagnos/crypto/`, `src/diagnos/trust/`) and the
   OpenBao static seal key id `imgexam-static-v1` (`apps/api/deploy/`) are persisted cryptographic constants. Renaming one
   would make every stored ciphertext, or an existing OpenBao install, unreadable. See
   [`MIGRATING.md`](MIGRATING.md) for the full explanation.
@@ -157,7 +157,7 @@ raise `CryptoError`" test then fails. That is the measuring tool, not the enclav
 
 Commits follow [Conventional Commits](https://www.conventionalcommits.org/): a type, an optional scope, and an
 imperative summary — for example `fix(sdk): correct clock skew handling`, `test(contracts): add a lock interaction`,
-`docs: expand the OpenBao auto-unseal tradeoff`.
+`docs: explain where a server keeps its token`.
 
 Every commit must carry a [DCO](https://developercertificate.org/) sign-off. Use `git commit -s` (or add
 `Signed-off-by: Your Name <you@example.com>` by hand) on every commit; it certifies you have the right to submit the change under the project license.

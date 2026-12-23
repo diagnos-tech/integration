@@ -21,15 +21,14 @@ links são feitos no app web) nem do visualizador público (uma rota de quem rec
 
 ```sh
 pip install "diagnos[sdk]"
-export DIAGNOS_TOKEN='dgn_sk1_…'   # ou, com a CLI: diagnos login
+export DIAGNOS_TOKEN='dgn_sk2_…'   # ou, com a CLI: diagnos login
 ```
 
 - **O token** é a linha que um admin do workspace copia ao criar uma conta de serviço (Configurações → Contas de
   serviço), com os security groups que ela pode ler. Todo exemplo o acha no `DIAGNOS_TOKEN` — ou no chaveiro do
-  sistema ou no OpenBao, onde o `diagnos login` o guarda — e em nenhum outro lugar; nenhum lê arquivo. O antigo
-  `DIAGNOS_API_TOKEN` (`apikey-…`) ainda funciona até **2027-04-15**, com aviso de depreciação — veja
+  sistema ou no OpenBao, onde o `diagnos login` o guarda — e em nenhum outro lugar; nenhum lê arquivo. Veja
   [Autenticação](../docs/guides/authentication.pt-BR.md).
-- **Ninguém para aprovar.** A sessão abre com uma requisição assinada; ninguém digita código.
+- **Ninguém para aprovar.** O token abre a sessão sozinho; ninguém digita código.
 - **Um grupo.** Os exemplos usam o primeiro grupo do token; defina `DIAGNOS_GROUP` para escolher outro.
 
 Depois, na pasta de um exemplo:

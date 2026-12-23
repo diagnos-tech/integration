@@ -10,7 +10,33 @@ This file is English-only and exempt from the repository's bilingual-documentati
 
 ## [Unreleased]
 
+The next release speaks the vault's new protocol from end to end, behind `https://api.diagnos.health`, and only that
+one: earlier tokens are refused, and records sealed by earlier releases are not readable.
+[`MIGRATING.md`](MIGRATING.md#to-the-dgn_sk2_-token-and-the-new-vault-unreleased) has the steps.
+
+### Security
+
+- **The request signature covers the host.** `@authority` joins `@method`, `@path`, `@query` and `content-digest` in the
+  RFC 9421 components, so a request captured by another server is worthless at the vault. Any proxy in between must
+  forward the original `Host`.
+- **The vault cannot slip in a key.** The token carries the workspace's fingerprint; the SDK follows the log the
+  workspace's admins sign, checks every signature (Ed25519 and ML-DSA-65) and every transition, and accepts a group key
+  only when it matches the log. Anything else raises `TrustError`.
+- **Ciphertext is bound to its place.** XChaCha20-Poly1305 with padding, under a key derived for each patient, exam,
+  version or file, with the ids and the vault's `security_context` as associated data. Document objects now carry SSE-C
+  too.
+- OpenBao's policy for the API is reduced to *reading* the token. Nothing else is stored: session and group keys live
+  only in memory.
+
 ### Added
+
+- `TrustError` and `InputError`, both under `DiagnosError`; in the CLI they exit with `3` and `1`, in the REST API they
+  answer `502 trust_error` and `400 invalid_input`.
+- `FileMetadata` and `metadata_of(node)`: a file's sealed name and MIME type. `patient_id=` on uploads and folders, for
+  files that belong to a patient.
+- `exams.update(..., revision=True)` opens a correction of a published exam.
+- When an admin rotates a group's key during a creation, the SDK reads the log again and retries once; records under
+  older keys stay readable.
 
 - **`npx diagnos`, the Node.js wrapper** (`wrappers/ts`, on npm as `diagnos`). The same four commands as
   `pip install diagnos` — `docs`, `version`, `setup sdk|cli|api`, `help` — with the same safeguards (every command
@@ -18,6 +44,30 @@ This file is English-only and exempt from the repository's bilingual-documentati
   and the same `--json` shapes, checked against `wrappers/contract.json`. No dependencies and no install scripts.
   Every other command is handed to the Python `diagnos` once its CLI is installed. Its version follows the release
   it sets up: `diagnos@0.1.0` on npm installs `diagnos==0.1.0` and the `0.1.0` image.
+
+### Changed
+
+- **Breaking:** the token is `dgn_sk2_…`; `dgn_sk1_…` is refused before any network call. The session HMAC uses the
+  `diagnos-request-v2` format.
+- **Breaking:** an exam lives in its patient's security group. `security_group` on `exams.create` (and in the REST API)
+  is optional and only checked.
+- **Breaking:** `DocumentIndex` and `DriveNode` follow the vault's new shape (`patient_id`/`exam_id`, `lifecycle`,
+  `report`, `encrypted_summary`, `storage`); `meta` and `mime_type` are gone from them.
+- **Breaking:** an exam takes PDF, DICOM, image and video files only.
+- Files are sealed in 5 MiB segments, one per part of a multipart upload, which the SDK opens itself with a temporary
+  credential. A file above 5 MiB is multipart.
+- **Breaking:** the default `DIAGNOS_VAULT_URL` is `https://api.diagnos.health`. The keyring files a token under that
+  address: run `diagnos login` again.
+- The contract has 45 interactions over 19 provider states, multipart included.
+
+### Removed
+
+- **Breaking:** the `apikey-` token (`DIAGNOS_API_TOKEN`, `Settings.api_token`, `LegacyTokenWarning`) and its
+  enrollment (`on_prompt`, `EnrollmentPrompt`, `EnrollmentDeniedError`, `EnrollmentExpiredError`).
+- **Breaking:** saving the unlocked session in OpenBao (`auto_unseal`), and the CLI's session agent (`diagnos session`,
+  `DIAGNOS_AGENT`, `DIAGNOS_AGENT_IDLE_MINUTES`).
+- **Breaking:** `Diagnos.account_id`, `.name`, `.email` and `.token_kind`; `account_id` in `GET /v1/session`.
+- The `random_seed` of each response, which the vault no longer sends: keys come from the operating system's generator.
 
 ## [0.2.0] - 2026-10-15
 
@@ -27,7 +77,7 @@ X25519 and ML-KEM-768 (FIPS 203) open the keys the vault hands back — classic 
 one algorithm is not enough. The token is the identity *and* the key: the enrollment with a link, a six-digit code and
 an admin approving each process is gone. The `apikey-` token keeps working, with a deprecation warning and its
 enrollment, until the vault stops accepting it on **2027-04-15** —
-[`MIGRATING.md`](MIGRATING.md#from-the-apikey--token-to-the-service-account-token-020) has the three-step migration.
+[`MIGRATING.md`](MIGRATING.md) covers the move to the current token.
 
 ### Added
 

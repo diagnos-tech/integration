@@ -57,7 +57,7 @@ Quem programa em outras linguagens ganha os mesmos quatro comandos da base pelos
 ## Começando — 60 segundos
 
 **1. Consiga um token.** Um admin do workspace abre *Configurações → Contas de serviço* no app web do diagnos, cria
-uma conta de serviço, escolhe os security groups que ela pode ler e copia o token dela — `dgn_sk1_…`, mostrado uma
+uma conta de serviço, escolhe os security groups que ela pode ler e copia o token dela — `dgn_sk2_…`, mostrado uma
 vez, porque o cofre guarda só as chaves públicas dele.
 
 **2. Guarde-o com segurança, uma vez.**
@@ -66,9 +66,9 @@ vez, porque o cofre guarda só as chaves públicas dele.
 diagnos login          # cole: conferido, provado contra o cofre, guardado no chaveiro do sistema (ou no OpenBao)
 ```
 
-Em CI ou num container, `export DIAGNOS_TOKEN="dgn_sk1_…"` vindo do seu cofre de segredos. Nunca num arquivo.
+Em CI ou num container, `export DIAGNOS_TOKEN="dgn_sk2_…"` vindo do seu cofre de segredos. Nunca num arquivo.
 
-**3. Use.** Sem etapa de aprovação, sem código para digitar: o token abre a sessão com uma requisição assinada.
+**3. Use.** Sem etapa de aprovação, sem código para digitar: o token abre a sessão sozinho.
 
 ```python
 from diagnos import Diagnos
@@ -85,9 +85,8 @@ diagnos logout         # esquece o token guardado
 ```
 
 > [!NOTE]
-> O token `apikey-` em `DIAGNOS_API_TOKEN` está obsoleto: funciona, com aviso, até **2027-04-15**.
-> O [MIGRATING.pt-BR.md](MIGRATING.pt-BR.md#do-token-apikey--para-o-token-de-conta-de-serviço-020) o troca por um
-> token.
+> Tokens criados para versões anteriores (`dgn_sk1_…`, `apikey-…`) são recusados: crie um novo.
+> O [MIGRATING.pt-BR.md](MIGRATING.pt-BR.md#para-o-token-dgn_sk2_-e-o-cofre-novo-não-lançado) tem os passos.
 
 **4. Vá além.** Pacientes, exames e arquivos pendem do mesmo objeto — `vault.patients`, `vault.exams`, `vault.drives`. O
 [início rápido](docs/guides/quickstart.pt-BR.md) vai daqui até o primeiro paciente e o primeiro arquivo cifrados, e
@@ -118,6 +117,8 @@ continua protegido amanhã. Você não escolhe nem configura nada disso: o únic
   requisições assinadas e URLs pré-assinadas. [Exatamente o que ele vê](docs/guides/security.pt-BR.md#o-que-o-cofre-vê).
 - **🛡️ Clássico + pós-quântico** — um token assina com Ed25519 *e* ML-DSA-65 e abre chaves seladas para X25519 *e*
   ML-KEM-768; quebrar um algoritmo não basta. [Por quê](#por-que-dois-tipos-de-criptografia).
+- **🔏 Um cofre a que você não precisa confiar chaves** — os admins do seu workspace assinam que chave cada grupo usa, e
+  o SDK confere; toda requisição é assinada para um host só. [Como](docs/guides/security.pt-BR.md#o-que-o-seu-processo-protege).
 - **🧱 Chaves num enclave Rust** — memória travada com `mlock`, guard pages, fora de core dumps, zerada no `fork()` e
   ao descartar, nunca devolvida ao Python como `bytes`. Modelo de ameaça:
   [`apps/sdk/native/README.pt-BR.md`](apps/sdk/native/README.pt-BR.md).

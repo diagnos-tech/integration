@@ -16,14 +16,14 @@ patient = vault.patients.create({"legal_name": "Jane Doe", "display_name": "Jane
 exam = vault.exams.create(
     ExamRecord(title="Chest CT", modality="CT", exam_date="2026-09-01", report_html="<p>Unremarkable.</p>"),
     patient_id=patient.id,  # required, and the one field sent in clear
-    security_group="sg_radiology",
 )
 print(exam.id, exam.patient_id, exam.version_id)
 ```
 
 `patient_id` is required and travels in clear on purpose: it is how the vault links an exam to its patient — to
-route and authorize — without opening either. Everything else, the modality included, is sealed. Like any document,
-an exam belongs to exactly one security group.
+route and authorize — without opening either. Everything else, the modality included, is sealed. An exam lives in its
+patient's security group, because its key is sealed under the patient's. `security_group=` is accepted as a check: a
+group that is not the patient's raises `InputError`.
 
 ### The record
 
@@ -47,7 +47,7 @@ empty document. A reader that only displays reports can rely on `report_html` al
 printing it as plain text.
 
 Whether a report is a draft or published (`exam.report_status`: `draft`, `published`, or `None` when never set)
-is clear metadata on the exam's index. The SDK reads it and never sets it.
+is in clear on the exam's index. The SDK reads it and never sets it.
 
 ## Read
 
@@ -66,14 +66,14 @@ Drafts, versions and the `index` behave exactly as for [patients](patients.md#re
 ```python
 for row in vault.exams.iter_all(security_group="sg_radiology"):
     summary = row.summary  # title, modality and date, decrypted locally
-    print(row.id, row.index.meta.get("patient_id"), summary.title if summary else "—")
+    print(row.id, row.index.patient_id, summary.title if summary else "—")
 
-of_patient = [row for row in vault.exams.iter_all() if row.index.meta.get("patient_id") == patient.id]
+of_patient = [row for row in vault.exams.iter_all() if row.index.patient_id == patient.id]
 print(len(of_patient), "exam(s) of", patient.id)
 ```
 
 Lists filter by `security_group` and `include_deleted`. There is no server-side filter by patient; the patient id is
-in each row's clear `meta`, so filtering locally costs nothing but the walk.
+in each row's `index`, so filtering locally costs nothing but the walk.
 
 ## Update
 
@@ -87,6 +87,9 @@ Like patients: a complete new version every time, and `expected_latest_version_i
 `ConflictError` instead of a silent overwrite — see [Safe concurrent writes](patients.md#safe-concurrent-writes).
 Exams have no tags.
 
+A **published** exam is frozen: `update` raises `ConflictError` with `code` `"DocumentPublished"`. Pass `revision=True`
+to open a correction on purpose; the exam goes back to draft and has to be published again in the web app.
+
 ## Archive, delete, restore
 
 ```python
@@ -99,7 +102,7 @@ vault.exams.restore(exam.id)
 ## Files of an exam
 
 Images, DICOM series and PDFs are not part of the record: they are [files](files.md) linked to the exam by
-`exam_id`, each under its own key.
+`exam_id`, each under its own key. They are private attachments: the platform does not process them.
 
 ```python
 drive = vault.drives.drive("sg_radiology")

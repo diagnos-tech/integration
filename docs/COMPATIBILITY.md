@@ -11,48 +11,44 @@ SDK speaks the vault's current protocol for it.
 | Area | SDK surface | Status | Verified by |
 |---|---|---|---|
 | Clock | `GET /time`, skew correction | ✅ Compatible | contract |
-| Identity | the service account token (`dgn_sk1_…`): RFC 9421, Ed25519 + ML-DSA-65 | ✅ Compatible | contract + vectors |
-| Session | `POST /workspaces/{ws}/session`: session and group keys sealed to the token | ✅ Compatible | contract + vectors |
-| Legacy identity | `DIAGNOS_API_TOKEN` (`apikey-<jwt>`), `Authorization: Bearer`, until 2027-04-15 | ✅ Compatible | contract |
-| Request signature | `X-Signature-Timestamp` / `-Nonce` / `-Hmac` | ✅ Compatible | contract + vectors |
-| Legacy enrollment | `session/registry` (register, poll: pending, approved, denied, expired), `apikey-` only | ✅ Compatible | contract |
-| Session keys | hybrid seal (X25519 + ML-KEM-768), `random_seed` | ✅ Compatible | contract + vectors |
-| Lock | `workspaces/{ws}/session/lock` (token), `session/lock` (legacy) | ✅ Compatible | contract |
-| OpenBao auto-unseal | save/restore of the unlocked session | ✅ Client-side only | unit tests |
-| Patients, exams | `vault.patients`, `vault.exams` (versioned documents) | ✅ Compatible | contract + web-app vectors |
-| Files and folders | `vault.drives` (`/nodes`: reserve, `PUT`, confirm, multipart, list, read, folders) | ✅ Compatible | contract + web-app vectors |
+| Identity | the service account token (`dgn_sk2_…`): RFC 9421 over method, host, path, query and body, Ed25519 + ML-DSA-65 | ✅ Compatible | contract + vectors |
+| Session | `POST /workspaces/{ws}/session`, sealed to the token; `session/lock` | ✅ Compatible | contract + vectors |
+| Request signature | `X-Signature-Timestamp` / `-Nonce` / `-Hmac`, format `diagnos-request-v2` | ✅ Compatible | contract + vectors |
+| Group keys | `member-keys`, the signed trust log and its roster, older generations | ✅ Compatible | contract + vectors |
+| Patients, exams | `vault.patients`, `vault.exams` (versioned documents) | ✅ Compatible | contract + vectors |
+| Files and folders | `vault.drives` (`/nodes`: context, reserve, `PUT`, confirm, multipart, list, read, folders) | ✅ Compatible | contract + vectors |
+| Older tokens | `dgn_sk1_…`, `apikey-<jwt>` | ❌ Refused | unit tests |
 
 The CLI (`diagnos[cli]`) and the API (`diagnos[api]`) are thin shells over the SDK: every command and route inherits
 its row.
 
 "Verified by contract" means the SDK's side is pinned in
 [`contracts/diagnos-sdk-diagnos-vault.json`](../contracts/diagnos-sdk-diagnos-vault.json) and the vault replays it in
-its own repository (provider verification). "Web-app vectors" means the SDK opens bytes sealed by the web app's own
-code ([`document_content.json`](../apps/sdk/tests/vectors/document_content.json),
-[`node_content.json`](../apps/sdk/tests/vectors/node_content.json)) and the contract's oracles seal them with an
-independent implementation — what the SDK writes is what the web app opens, and the other way round.
+its own repository (provider verification). "Vectors" are bytes made by the vault's and the web app's own code
+([`envelope/`](../apps/sdk/tests/vectors/envelope), [`node_object.json`](../apps/sdk/tests/vectors/node_object.json)
+and the others next to them): what the SDK writes is what the web app opens, and the other way round.
 
 ## Patients and exams
 
-The SDK follows the web app step for step:
-
-- A document belongs to exactly one security group (`security_group_id`). Its data key (DEK) is sealed for that
-  group with the same label the web app uses for every document.
-- Writing is reserve → signed `PUT` → commit. Each version is sealed under its own key, derived from the DEK and the
-  `security_context` the vault returns next to the signed URL; the body is raw `salt ‖ nonce ‖ ciphertext`.
-  Patients have two streams, so their version routes carry `/streams/data`; exams do not.
-- Every write carries the sealed summary (`encrypted_index`: names and tags, or title, modality and date), so lists
-  open without downloading any version — `vault.patients.list()` returns them already decrypted.
+- A patient belongs to exactly one security group, and its key is wrapped under that group's key. An exam's key is
+  wrapped under its **patient's** key, so exams always live in the patient's group: `exams.create` takes
+  `security_group` only as a check.
+- Writing is context → reserve → signed `PUT` → commit. Every version is sealed for its own place, so a body the vault
+  moved to another patient or version does not open.
+- Every write carries the sealed summary, so lists open without downloading any version — `vault.patients.list()`
+  returns them already decrypted.
 - Reading follows the web app's rule: the editor's draft wins when it is newer than the latest version
   (`include_draft=False` reads committed versions only).
 - Archive and delete are flag changes without a new version (`restore` undoes a delete).
 - `expected_latest_version_id` makes the vault refuse a write if someone saved in between; a reservation that finds
   another writer's pending version is retried briefly, then raised.
+- A published exam is frozen. `exams.update(..., revision=True)` opens a correction on purpose.
+- When an admin rotates a group's key while a creation is under way, the SDK reads the log again and retries once.
 
 ### Known limits
 
-- **The patient's `file` stream** (the web editor's rich document, Lexical + Yjs) is not exposed; the SDK reads and
-  writes the structured `data` stream.
+- **The patient's `file` stream** (the web editor's rich document) is not exposed; the SDK reads and writes the
+  structured `data` stream.
 - **Identity documents** (`identifiers[].value`, e.g. CPF) are sealed by the vault's sensitive-data route, which the
   external API does not offer. The SDK carries existing values through a read-modify-write untouched and refuses a
   plain-text value.
@@ -61,62 +57,38 @@ The SDK follows the web app step for step:
   and the SDK applies the same truncation.
 - **Drafts** are read, never written: the SDK's writes are committed versions.
 - **Report templates** have no external route; they are only in the web app.
-- **SSE-C**: document objects are stored without SSE-C, exactly as the web app stores them (a second layer only one
-  side sent would make the object unreadable to the other). The body is end-to-end encrypted either way.
 
 ## Files and folders
 
-`vault.drives` follows the web app's upload pipeline (`@repo/magic-files`) step for step:
-
-- Every file and every folder is a node with its own data key, wrapped for its security group; its name is sealed
-  under that key.
-- The body is libsodium secretstream in 1 MiB frames, under a key derived from the node's key and the
-  `security_context` the vault returns at reservation. Its size is computed before encryption, and the vault signs
-  the upload for exactly that size.
-- Up to 100 files per reservation. Files up to 64 MiB go up in one signed `PUT` each and are confirmed together;
-  larger ones go up in 32 MiB parts, signed in waves of up to 200 as the upload advances, and are aborted on failure
-  so the vault releases the reserved bytes at once.
-- R2's SSE-C layer uses the web app's key (the content key's sister) on the `PUT`, on every part and on the `GET`.
-- Folders: `create_folder`, and `parent_id` on upload and list.
-- Reading needs only the node id: the name, the content and the SSE-C key all open with the group key.
-
-The contract pins reserve → `PUT` → confirm, read + download, list and folder creation. Multipart uploads are
-covered by unit tests against a double of the vault's routes instead: the vault opens and closes them through R2's
-S3 endpoint, which its provider verification (a local `wrangler dev`) does not have.
+- Every file and every folder is a node with its own key, wrapped under its owner's: the group's, or the patient's
+  when it belongs to a patient or to one of its exams. Its name and type are sealed under that key.
+- The object is a run of 5 MiB segments, each with a key of its own. A file of up to 5 MiB goes up in one signed
+  `PUT`; a larger one is multipart, one segment per part, signed in waves of up to 200 as the upload advances, and
+  aborted on failure so the vault releases the reserved bytes at once.
+- The SDK opens the multipart upload itself, with a temporary credential the vault locks to that one object. The
+  SSE-C key is part of that signature, and the vault never sees it.
+- Up to 100 files per reservation. Folders: `create_folder`, and `parent_id` on upload and list.
+- Reading needs only the node id.
 
 ### Known limits
 
-- **Optimized variants** (thumbnails, web-friendly transcodes) are produced by the vault only when a node's key is
-  also escrowed for its media processor (`system:smartlake:v1` in `encrypted_keys`). The web app does not send that
-  escrow today and neither does the SDK, so neither gets variants; `optimized_variants` is reported as the vault
-  returns it.
+- **Files of an exam are private attachments.** The SDK does not ask for media processing, so thumbnails and
+  web-friendly versions of what it uploads are not produced. In the web app a person grants that, exam by exam.
+- **An exam takes PDF, DICOM, image and video files.** Anything else is refused before it is encrypted; upload it to
+  the patient, without `exam_id`.
 - **Delete, move and rename** have no external route yet.
+- **Listing by patient** has no filter yet: list by group, exam or folder.
 - **Upload progress**: `upload_many` blocks per batch of 100; there is no per-byte progress callback yet.
-- **Names are paths**: the web app seals a relative path as a file's name. The CLI and the API only ever use its last
-  segment as a local file name.
+- **Names are paths**: the web app may seal a relative path as a file's name. The CLI and the API only ever use its
+  last segment as a local file name.
+- **Closing a multipart upload against real storage** has not been exercised from this repository. The contract pins
+  the vault's routes and the vectors pin the signature, but a local vault has no R2 endpoint to close an upload on.
 
-### Open on the vault side
+## Token and session
 
-None of these changes a byte the SDK sends. They are questions for the vault, recorded so nobody has to rediscover
-them:
-
-- **Unsigned SSE-C headers.** The vault signs only `content-length` (and `content-type`) and leaves the SSE-C
-  headers out of the signature on purpose, since signing them would require knowing the key. Its own `TODO` asks
-  whether R2 accepts unsigned `x-amz-server-side-encryption-*` headers on a presigned URL; if not, the plan is to
-  drop SSE-C. Meanwhile the web app's upload code asserts those headers *are* signed and stops before sending. One of
-  the two will change; the SDK sends what the vault documents today and will follow the outcome.
-- **SSE-C on multipart.** Parts are sent with SSE-C, as the web app does, but the vault opens multipart uploads
-  without SSE-C parameters. S3 semantics expect both to agree; this needs confirming against R2 for files above
-  64 MiB.
-- **The web viewer** does not read nodes yet (`fileViewer.ts`). Interoperability is proven at the byte level —
-  vectors generated by the web app's upload code — rather than through the viewer.
-
-## What is next
-
-1. ~~Documents~~ — done: current routes and models, web-app vectors, contract interactions.
-2. ~~Files~~ — done: `/nodes` routes, per-file keys, sealed names, `security_context` content keys, SSE-C, folders.
-3. Multipart in the contract, once the provider verification has an S3 double for R2.
-4. Entropy: contribute the SDK's own `random_seed` in request bodies (the vault already accepts it; today the SDK
-   only consumes the vault's).
+- **`diagnos connect`** (asking an admin for a token from the terminal, instead of pasting one) exists on the vault
+  and is not implemented here yet: create the token in the web app and use `diagnos login`.
+- **A cloned machine**: every key is drawn from the operating system's generator. The vault does not send service
+  accounts extra entropy, so a virtual machine restored from a snapshot must let its system reseed before it writes.
 
 Follow progress in the [issue tracker](https://github.com/diagnos-tech/integration/issues).

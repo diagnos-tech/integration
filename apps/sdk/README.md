@@ -30,7 +30,7 @@ with Diagnos() as vault:
 ```sh
 uv add "diagnos[sdk]"                   # or: pip install "diagnos[sdk]" — or let `diagnos setup sdk` do it
 uv add "diagnos[sdk,openbao]"           # with OpenBao, where a server keeps the token
-export DIAGNOS_TOKEN="dgn_sk1_…"        # issued by a workspace admin — or `diagnos login`, which keeps it in the keyring
+export DIAGNOS_TOKEN="dgn_sk2_…"        # issued by a workspace admin — or `diagnos login`, which keeps it in the keyring
 ```
 
 Without the `sdk` extra, `import diagnos` still works (it is the base install), and `from diagnos import Diagnos`
@@ -46,14 +46,14 @@ raises `MissingExtraError` with the command that adds it.
 from diagnos import Diagnos
 
 vault = Diagnos()  # finds the token (DIAGNOS_TOKEN, the keyring, OpenBao); no network yet
-vault.unlock()  # one signed request opens the session — no approval, no code
+vault.unlock()  # opens the session — no approval, no code
 
 for row in vault.patients.list():
     print(row.id, row.summary.display_name if row.summary else "—")
 ```
 
-The token says *which* service account is asking and carries the key to what it may decrypt: the groups chosen when
-an admin created it. Every request is signed with Ed25519 and ML-DSA-65 together, so breaking one algorithm — or a
+The token says *which* service account is asking and carries the key to what it may decrypt: the groups an admin
+granted it. Every request is signed with Ed25519 and ML-DSA-65 together, so breaking one algorithm — or a
 quantum computer one day — is not enough. You rarely call `unlock()` yourself: the first use of `vault.patients`,
 `vault.exams` or `vault.drives` unlocks lazily.
 
@@ -75,7 +75,7 @@ quantum computer one day — is not enough. You rarely call `unlock()` yourself:
 | [Quickstart](https://github.com/diagnos-tech/integration/blob/main/docs/guides/quickstart.md) | token to first encrypted patient and file |
 | [Concepts](https://github.com/diagnos-tech/integration/blob/main/docs/guides/concepts.md) | workspaces, groups, keys, versions, drafts, nodes |
 | [Authentication](https://github.com/diagnos-tech/integration/blob/main/docs/guides/authentication.md) | the token, where it lives, why classic + post-quantum |
-| [Sessions](https://github.com/diagnos-tech/integration/blob/main/docs/guides/sessions.md) | unlock, lock, expiry, OpenBao auto-unseal |
+| [Sessions](https://github.com/diagnos-tech/integration/blob/main/docs/guides/sessions.md) | unlock, lock, expiry, restarts |
 | [Patients](https://github.com/diagnos-tech/integration/blob/main/docs/guides/patients.md) · [Exams](https://github.com/diagnos-tech/integration/blob/main/docs/guides/exams.md) · [Files](https://github.com/diagnos-tech/integration/blob/main/docs/guides/files.md) | the three resources |
 | [Errors](https://github.com/diagnos-tech/integration/blob/main/docs/guides/errors.md) | every exception, what is retried, clock skew |
 | [Configuration](https://github.com/diagnos-tech/integration/blob/main/docs/guides/configuration.md) | every environment variable and `Settings` |

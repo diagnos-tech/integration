@@ -2,7 +2,7 @@
 
 [English](README.md) · **Português (Brasil)**
 
-Desbloqueia, faz algum trabalho e encerra a sessão de propósito num `finally`: `lock()` a encerra no cofre (best effort) e sempre apaga as chaves deste processo. Sair de um bloco `with` não faz isso — só fecha os clients HTTP, para um worker que reinicia poder retomar a sessão.
+Desbloqueia, faz algum trabalho e encerra a sessão de propósito num `finally`: `lock()` a encerra no cofre (best effort) e sempre apaga as chaves deste processo. Sair de um bloco `with` não faz isso — só fecha os clients HTTP, e a sessão continua válida até expirar.
 
 ## Pré-requisitos
 
@@ -26,4 +26,4 @@ locked: 0 group(s) held after lock()
 
 Código de saída: `0`; `1` em erro do cofre; `2` erro de configuração.
 
-Sessões, reinícios e auto-unseal com OpenBao: [Sessões](../../docs/guides/sessions.pt-BR.md).
+Sessões e reinícios: [Sessões](../../docs/guides/sessions.pt-BR.md).

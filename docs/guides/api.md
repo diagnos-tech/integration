@@ -116,19 +116,11 @@ a message naming it.
 
 ## Startup and the session
 
-The API opens its session **before** it accepts the first connection: one signed request with the service account
+The API opens its session **before** it accepts the first connection: a few signed requests with the service account
 token, no person involved, on every start. If the vault drops the session later, the next call opens a new one.
 
-With the legacy `apikey-` token the session needs an enrollment instead: the approval link and code go to the
-process's `stderr` — the container log — and startup waits until a workspace admin approves, unless
-[OpenBao auto-unseal](sessions.md#auto-unseal-with-openbao) restores a saved session.
-
-```sh
-docker logs -f diagnos-api   # legacy token only: the link and the code, on a fresh start
-```
-
 Shutting down closes the session's connections but does not end it. `POST /v1/session/lock` does end it and wipes
-its keys; the next data route opens a new session (the legacy token: enrolls again).
+its keys; the next data route opens a new session.
 
 ## Calling it
 
@@ -148,7 +140,7 @@ curl $TLS "$API/v1/session"
 ```json
 {
   "workspace_id": "ws_…",
-  "account_id": "acct_…",
+  "key_id": "svc_…",
   "security_groups": ["sg_oncology", "sg_radiology"],
   "client": { "common_name": "billing-system", "serial": "…" }
 }
@@ -182,11 +174,10 @@ curl $TLS -X POST "$API/v1/patients/PATIENT_ID/archive"
 curl $TLS -X DELETE "$API/v1/patients/PATIENT_ID"
 curl $TLS -X POST "$API/v1/patients/PATIENT_ID/restore"
 
-# an exam needs its patient
+# an exam needs its patient, and lives in the patient's security group
 curl $TLS -H 'content-type: application/json' "$API/v1/exams" -d '{
   "record": { "title": "Chest CT", "modality": "CT", "exam_date": "2026-09-01" },
-  "patient_id": "PATIENT_ID",
-  "security_group": "sg_radiology"
+  "patient_id": "PATIENT_ID"
 }'
 ```
 

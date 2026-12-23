@@ -1,3 +1,4 @@
+
 # Conceitos
 
 [English](concepts.md) · **Português (Brasil)**
@@ -34,43 +35,50 @@ processo.
 
 Um **workspace** é o espaço de uma organização no diagnos: as pessoas, os pacientes, os arquivos. Uma **service
 account** é um membro não humano de um workspace, criado por um admin para uma integração. O **token** dela
-(`dgn_sk1_…`) é ao mesmo tempo como o seu processo diz *qual* service account ele é e a chave que abre para ele as
+(`dgn_sk2_…`) é ao mesmo tempo como o seu processo diz *qual* service account ele é e a chave que abre para ele as
 chaves do cofre. [Autenticação](authentication.pt-BR.md) cobre o token por inteiro.
 
 ## Token e sessão
 
 Quando o admin cria o token, o navegador sela as chaves dos security groups escolhidos para as chaves públicas do
-token. Cada processo então abre uma **sessão** com uma requisição assinada pelo token — Ed25519 e ML-DSA-65 juntos — e
-recebe as chaves que assinam as requisições dele mais aquelas chaves de grupo seladas, que só o token abre. Ninguém
-aprova nada nesse momento: a decisão do admin foi tomada quando o token foi criado. Uma sessão pertence ao processo
-que a abriu, vive só na memória dele e expira; [Sessões](sessions.pt-BR.md) cobre o ciclo de vida dela.
+token. Cada processo então abre uma **sessão** com uma requisição assinada pelo token — Ed25519 e ML-DSA-65 juntos —,
+recebe as chaves que assinam as requisições dele e busca aquelas chaves de grupo seladas, que só o token abre. Ninguém
+aprova nada nesse momento: a decisão do admin foi tomada antes. Uma sessão pertence ao processo que a abriu, vive só na
+memória dele e expira; [Sessões](sessions.pt-BR.md) cobre o ciclo de vida dela.
 
 ## Security groups e chaves
 
 Um **security group** é a unidade de acesso dentro de um workspace — em geral uma equipe ou um departamento
-(`sg_oncology`). Cada grupo tem uma chave de 32 bytes, a **DEK do grupo**. Uma sessão entrega ao seu processo as DEKs
-dos grupos que o admin escolheu para o token, e nada mais: os dados de qualquer outro grupo continuam ilegíveis
-para ele, mesmo que o cofre liste o metadado deles sem problema.
+(`sg_oncology`). Cada grupo tem uma **chave de grupo** de 32 bytes. Uma sessão entrega ao seu processo as chaves dos
+grupos concedidos ao token, e nada mais: os dados de qualquer outro grupo continuam ilegíveis para ele, mesmo que o
+cofre liste o metadado deles sem problema.
 
-As chaves se aninham, para nenhuma chave de vida longa cifrar conteúdo diretamente:
+As chaves se aninham, para cada uma abrir só o que está abaixo dela:
 
 ```mermaid
 flowchart TD
-    G["DEK do grupo<br/>uma por security group"] -->|embrulha| D["DEK do documento<br/>uma por paciente ou exame"]
-    G -->|embrulha| N["DEK do nó<br/>uma por arquivo ou pasta"]
-    D -->|"HKDF + contexto de segurança"| C1["Chave de conteúdo<br/>uma por versão ou rascunho"]
-    D -->|sela| S["Resumo<br/>nomes, tags, título"]
-    N -->|"HKDF + contexto de segurança"| C2["Chave de conteúdo<br/>o corpo do arquivo"]
-    N -->|sela| NM["Nome do arquivo"]
+    G["Chave do grupo<br/>uma por security group"] -->|embrulha| P["Chave do paciente<br/>uma por paciente"]
+    P -->|embrulha| E["Chave do exame<br/>uma por exame"]
+    P -->|embrulha| F["Chave do arquivo<br/>arquivo do paciente ou de um exame"]
+    G -->|embrulha| N["Chave do arquivo<br/>arquivo do grupo"]
+    P -->|sela| R["Ficha e resumo<br/>nomes, tags"]
+    E -->|sela| X["Laudo e resumo<br/>título, modalidade, data"]
+    F -->|sela| B["Nome e conteúdo"]
 ```
 
-As chaves embrulhadas ficam no cofre ao lado dos dados que protegem (`encrypted_keys`), então quem tem a DEK do grupo
-— o app web, ou o seu processo com o token dele — consegue abri-las, e mais ninguém. As derivações exatas estão no
-[PROTOCOL.pt-BR.md](../PROTOCOL.pt-BR.md#7-envelope-de-chave-e-de-conteúdo).
+As chaves embrulhadas ficam no cofre ao lado dos dados que protegem, então quem tem a chave do grupo — o app web, ou o
+seu processo com o token dele — consegue abri-las, e mais ninguém. Todo cifrado também fica preso ao próprio lugar: um
+levado para outro paciente, versão ou grupo não abre. As derivações exatas estão no
+[PROTOCOL.pt-BR.md](../PROTOCOL.pt-BR.md#7-o-envelope-de-dado).
+
+**Quem diz que chave um grupo tem?** Não é o cofre. Os admins do workspace assinam um log das chaves em uso, e o SDK o
+confere antes de confiar em qualquer uma — veja [Abrindo uma sessão](authentication.pt-BR.md#abrindo-uma-sessão).
+Quando alguém sai de uma equipe, um admin gira a chave do grupo; o SDK acompanha sozinho, e os registros antigos
+continuam legíveis.
 
 > [!IMPORTANT]
-> Um documento ou arquivo pertence a **exatamente um** security group. Compartilhar um paciente com outra equipe é
-> copiá-lo para o grupo dela, nunca compartilhar a chave.
+> Um paciente pertence a **exatamente um** security group, e os exames dele moram no mesmo. Compartilhar um paciente
+> com outra equipe é copiá-lo para o grupo dela, nunca compartilhar a chave.
 
 ## Documentos: pacientes e exames
 
@@ -91,7 +99,7 @@ Quando o rascunho é mais novo que a versão corrente, ele *é* o conteúdo mais
 
 ### O resumo selado
 
-Toda gravação também sela um **resumo** curto do registro sob a DEK do documento — os nomes, o id externo, a data de
+Toda gravação também sela um **resumo** curto do registro sob a chave do registro — os nomes, o id externo, a data de
 nascimento e as tags de um paciente; o título, a modalidade e a data de um exame. As listas abrem esses resumos sem
 baixar nenhuma versão, e é isso que torna `vault.patients.list()` barato. Documentos de identidade nunca entram num
 resumo.
@@ -104,8 +112,8 @@ Alguns campos de propósito **não** são cifrados, porque o próprio cofre prec
 |---|---|---|
 | `security_group_id` | todo documento e arquivo | o controle de acesso é decidido por grupo |
 | `patient_id` | exames | o cofre liga um exame ao paciente sem abrir nenhum dos dois |
-| `specialist_ids` | pacientes (opcional) | o cofre filtra pelo especialista atribuído |
-| `report_status` | exames, quando definido | `draft` ou `published`, um estado de fluxo de trabalho |
+| `assigned_specialist_ids` | pacientes (opcional) | o cofre filtra pelo especialista atribuído |
+| `report.status` | exames, quando definido | `draft` ou `published`, um estado de fluxo de trabalho |
 | `is_archived`, `is_deleted` | todo documento | flags, ligadas sem versão nova |
 
 Arquivar e apagar são flags, não versões. **Apagar nunca é apagar de verdade**: manda o documento para a lixeira,
@@ -114,9 +122,9 @@ Arquivar e apagar são flags, não versões. **Apagar nunca é apagar de verdade
 
 ## Arquivos e pastas: nós
 
-Todo arquivo — DICOM, imagem, vídeo, PDF — e toda pasta é um **nó**. Um nó pertence a um security group, pode estar
-ligado a um exame (`exam_id`) e pode morar numa pasta (`parent_id`). Cada arquivo ganha a própria chave, e o nome
-dele também é selado; ler um só precisa do `node_id`. Nós não são versionados: um upload é um nó novo.
+Todo arquivo — DICOM, imagem, vídeo, PDF — e toda pasta é um **nó**. Um nó pertence a um security group, pode ser
+de um paciente ou de um exame dele (`patient_id`, `exam_id`) e pode morar numa pasta (`parent_id`). Cada arquivo ganha a
+própria chave, e o nome e o tipo dele também são selados; ler um só precisa do `node_id`. Nós não são versionados: um upload é um nó novo.
 
 Um arquivo fica `pending` desde a reserva até os bytes chegarem ao armazenamento e o upload ser confirmado, e então
 `ready`. As listas mostram nós prontos, a menos que se peça os pendentes.

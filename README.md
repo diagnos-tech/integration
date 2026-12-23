@@ -56,7 +56,7 @@ Developers in other languages get the same four base commands through [wrappers]
 ## Quick start — 60 seconds
 
 **1. Get a token.** A workspace admin opens *Settings → Service accounts* in the diagnos web app, creates a service
-account, picks the security groups it may read and copies its token — `dgn_sk1_…`, shown once, because the vault
+account, picks the security groups it may read and copies its token — `dgn_sk2_…`, shown once, because the vault
 keeps only its public keys.
 
 **2. Keep it safe, once.**
@@ -65,16 +65,16 @@ keeps only its public keys.
 diagnos login          # paste it: checked, proven against the vault, kept in the system keyring (or OpenBao)
 ```
 
-In CI or a container, `export DIAGNOS_TOKEN="dgn_sk1_…"` from your secret store instead. Never in a file.
+In CI or a container, `export DIAGNOS_TOKEN="dgn_sk2_…"` from your secret store instead. Never in a file.
 
-**3. Use it.** No approval step, no code to type: the token opens its session with one signed request.
+**3. Use it.** No approval step, no code to type: the token opens its session on its own.
 
 ```python
 from diagnos import Diagnos
 
 with Diagnos() as vault:  # finds the token, opens the session
     print(vault.workspace_id)
-    print(vault.security_groups)  # the groups chosen for the token
+    print(vault.security_groups)  # the groups granted to the token
 ```
 
 ```sh
@@ -84,8 +84,8 @@ diagnos logout         # forgets the stored token
 ```
 
 > [!NOTE]
-> The `apikey-` token in `DIAGNOS_API_TOKEN` is deprecated: it works, with a warning, until **2027-04-15**.
-> [MIGRATING.md](MIGRATING.md#from-the-apikey--token-to-the-service-account-token-020) swaps it for a token.
+> Tokens created for earlier versions (`dgn_sk1_…`, `apikey-…`) are refused: create a new one.
+> [MIGRATING.md](MIGRATING.md#to-the-dgn_sk2_-token-and-the-new-vault-unreleased) has the steps.
 
 **4. Go further.** Patients, exams and files hang off the same object — `vault.patients`, `vault.exams`,
 `vault.drives`. The [quickstart](docs/guides/quickstart.md) goes from here to your first encrypted patient and file, and
@@ -115,6 +115,8 @@ protected tomorrow. You do not pick or configure any of it: the one token carrie
   requests and presigned URLs. [Exactly what it sees](docs/guides/security.md#what-the-vault-sees).
 - **🛡️ Classic + post-quantum** — one token signs with Ed25519 *and* ML-DSA-65 and opens keys sealed to X25519 *and*
   ML-KEM-768; breaking one algorithm is not enough. [Why](#why-two-kinds-of-cryptography).
+- **🔏 A vault you do not have to trust with keys** — your workspace's admins sign which key each group uses, and the
+  SDK checks it; every request is signed for one host only. [How](docs/guides/security.md#what-your-process-protects).
 - **🧱 Keys in a Rust enclave** — `mlock`ed memory, guard pages, excluded from core dumps, zeroed on `fork()` and on
   drop, never handed back to Python as `bytes`. Threat model: [`apps/sdk/native/README.md`](apps/sdk/native/README.md).
 - **🔁 Retries and clock skew handled** — idempotent retries, clock sync with the vault, stable exceptions:

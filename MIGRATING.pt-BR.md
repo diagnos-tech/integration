@@ -2,83 +2,81 @@
 
 [English](MIGRATING.md) · **Português (Brasil)**
 
-Duas migrações, a mais nova primeiro: do token `apikey-` para o token de conta de serviço (`0.2.0`), e dos antigos
-pacotes `imgexam` para o `diagnos` (`0.1.0`).
+Duas migrações, a mais nova primeiro: para o token `dgn_sk2_` e o cofre em `api.diagnos.health` (a próxima versão), e
+dos antigos pacotes `imgexam` para o `diagnos` (`0.1.0`).
 
-## Do token `apikey-` para o token de conta de serviço (0.2.0)
+## Para o token `dgn_sk2_` e o cofre novo (não lançado)
 
-O `0.2.0` autentica com um **token de conta de serviço**: uma linha, `dgn_sk1_…`, com uma semente de 32 bytes nascida
-no navegador de quem o cria. Quatro chaves derivam dessa semente — Ed25519 e ML-DSA-65 assinam toda requisição (HTTP
-Message Signatures, RFC 9421; o cofre exige as duas assinaturas), X25519 e ML-KEM-768 abrem as chaves que o cofre
-devolve. O cofre guarda só as chaves públicas. Nada reutilizável trafega: cada requisição leva assinatura e nonce
-novos, e uma requisição copiada é recusada.
+A próxima versão fala o protocolo novo do cofre de ponta a ponta, e **só ele**: nenhum token anterior abre sessão, e
+versões anteriores deste SDK não funcionam contra o cofre novo. Os dados também não migraram: registros e arquivos
+selados por uma versão anterior continuam ilegíveis para esta, e vice-versa.
 
-A maior mudança é o que some: **o enrollment**. Sem link, sem código de seis dígitos, sem admin aprovando cada
-processo. Quando o admin cria o token, o navegador sela as chaves dos security groups escolhidos para o token, e
-qualquer processo que o tenha abre a sessão com uma requisição assinada. Em troca, o token é uma chave privada: ele
-aparece uma vez, o `diagnos login` o guarda no chaveiro do sistema ou no OpenBao — nunca num arquivo de texto — e
-revogá-lo o corta na próxima requisição.
+Quatro coisas são novas:
 
-O token `apikey-` continua funcionando até **2027-04-15**. Até lá o `diagnos` o aceita e emite um
-`LegacyTokenWarning` (um `DeprecationWarning`) apontando para a sua própria linha, mais uma linha de log por processo;
-o cofre o responde com os headers `Deprecation`, `Sunset` e `Link`. Depois dessa data o cofre o recusa.
+- **O token leva a impressão digital do seu workspace.** `dgn_sk2_…` é uma linha de uns 145 caracteres. O SDK usa a
+  impressão digital para conferir um log que os seus admins assinam, e só aceita uma chave de grupo se esse log a nomeia.
+- **A assinatura cobre o host.** Uma requisição assinada para `api.diagnos.health` é recusada em qualquer outro lugar.
+- **Todo registro tem chave própria, presa ao lugar dele.** A chave de um exame mora sob a do paciente, então um exame está
+  sempre no security group do paciente.
+- **O endereço do cofre** é `https://api.diagnos.health`.
 
-### Três passos
+### Quatro passos
 
-1. **Crie o token.** No app web, abra *Configurações → Contas de serviço*, escolha a conta de serviço (ou crie uma),
-   crie um token e escolha os security groups que ele pode ler. A página o mostra **uma vez**.
-2. **Guarde-o, e largue a variável antiga.**
+1. **Atualize** o pacote, a CLI ou a imagem.
+2. **Crie um token novo.** No app web, abra *Configurações → Contas de serviço*, escolha a conta de serviço (ou crie uma)
+   e crie um token. A página o mostra **uma vez**.
+3. **Guarde-o.**
 
    | Onde roda | Como |
    |---|---|
-   | uma estação de trabalho | `diagnos login` — cole; ele é conferido, provado contra o cofre e guardado no chaveiro do sistema |
+   | uma estação de trabalho | `diagnos login` — cole; ele é conferido, provado contra o cofre e guardado no chaveiro do sistema. Faça isso mesmo que já tenha feito login antes: o chaveiro guarda o token sob o endereço do cofre, e o endereço mudou |
    | um servidor | OpenBao: `diagnos login --store openbao` com um token de escrita — a stack do Compose tem um serviço `login` para isso ([Implantação](apps/api/deploy/README.pt-BR.md)) |
    | CI, um container efêmero | `DIAGNOS_TOKEN`, direto do cofre de segredos |
 
-   Depois **remova o `DIAGNOS_API_TOKEN`**: tudo que está no ambiente vence um token guardado, então enquanto ele
-   estiver definido o token legado continua sendo o usado (o `diagnos login` avisa quando o vê).
-3. **Revogue a chave antiga.** De volta em *Configurações → Contas de serviço*, revogue a chave `apikey-`.
+   Remova o `DIAGNOS_API_TOKEN`: nada mais o lê. Se você define `DIAGNOS_VAULT_URL` à mão, aponte-o para
+   `https://api.diagnos.health` ou remova-o.
+4. **Revogue a chave antiga** em *Configurações → Contas de serviço*.
 
-Código que monta `Diagnos()` sem argumentos não muda. Código que passa o token explicitamente:
+Se um proxy seu fica entre o SDK e o cofre, ele precisa repassar o header `Host` original: uma requisição que chega com
+outro nome falha com `CredentialSignatureError`.
 
-```python no-run
-# antes (obsoleto, funciona até 2027-04-15)
-vault = Diagnos(token=os.environ["DIAGNOS_API_TOKEN"])
+### O que mudou no seu código
 
-# depois
-vault = Diagnos()  # DIAGNOS_TOKEN, depois o chaveiro do sistema, depois o OpenBao
-vault = Diagnos(token=os.environ["MEU_TOKEN"])  # um token dgn_sk1_ vindo de qualquer lugar
-vault = Diagnos.from_env()  # só o ambiente (e o OpenBao), nunca o chaveiro — para servidores
-```
-
-### O que mais mudou
-
-| Antes (`apikey-`) | Depois (token) |
+| Antes | Depois |
 |---|---|
-| `Authorization: Bearer apikey-<jwt>` em toda requisição | `Signature-Input` + `Signature` (`alg="ed25519+ml-dsa-65"`, + `Content-Digest` com corpo); sem `Authorization` |
-| um enrollment: link, código de seis dígitos, um admin aprovando cada processo | nenhum: `POST /workspaces/{ws}/session`, assinado, devolve as chaves seladas para o token |
-| os grupos que um admin escolhia a cada aprovação | os grupos escolhidos quando o token foi criado; um grupo novo é um token novo |
-| `vault.account_id` — o id da conta vindo do token | `None`: a identidade é a chave (`vault.identity`, `vault.key_id`); `vault.token_kind` diz qual token está em uso |
-| o `diagnos login` fazia enrollment e mantinha a sessão num agente em segundo plano | o `diagnos login` guarda o token; todo comando abre a própria sessão. O `diagnos session start` mantém o fluxo antigo de aprovar uma vez para o token legado |
-| auto-unseal ligado sempre que `OPENBAO_ADDR` estava definida, em `<prefixo>/<workspace_id>/<account_id>` | desligado por padrão — um reinício abre uma sessão nova com uma requisição assinada, e chaves de grupo salvas sobreviveriam a uma revogação; `Diagnos(auto_unseal=True)` o liga, em `<prefixo>/<workspace_id>/<key_id>`. O próprio token, num servidor, mora em `<prefixo>/token` |
-| `DIAGNOS_API_TOKEN` no `.env` do deployment ou no Secret do Kubernetes | o token no OpenBao; o token do OpenBao da API só pode lê-lo. Rode o bootstrap uma vez com `BAO_ROOT_TOKEN_OVERRIDE` para gravar as políticas novas e o token de escrita ([Compose](apps/api/deploy/compose/README.pt-BR.md)) |
-| um token revogado ou errado: `AuthenticationError` | `CredentialRevokedError`, `CredentialUnknownError`, `ClockSkewError`… — todos `CredentialError`, cada um dizendo o que fazer |
+| `DIAGNOS_API_TOKEN`, `Diagnos(token="apikey-…")`, `Settings(api_token=…)`, `LegacyTokenWarning` | sumiram; um token é `dgn_sk2_…`, no `DIAGNOS_TOKEN`, no chaveiro ou no OpenBao |
+| o enrollment: `Diagnos(on_prompt=…)`, `EnrollmentPrompt`, `EnrollmentDeniedError`, `EnrollmentExpiredError` | sumiu; ninguém aprova uma sessão |
+| `Diagnos(auto_unseal=…)` e a sessão salva no OpenBao | sumiram; um reinício abre uma sessão nova, e o OpenBao guarda só o token |
+| `vault.account_id`, `vault.name`, `vault.email`, `vault.token_kind` | `vault.identity` e `vault.key_id` |
+| `vault.exams.create(…, security_group=…)`, obrigatório | opcional, e só uma conferência: o exame vai para o grupo do paciente; um diferente lança `InputError` |
+| `index.document_id` no JSON | `index.patient_id`, e `index.exam_id` num exame. Em Python, `index.document_id` continua funcionando |
+| `index.meta["patient_id"]`, `index.meta["report_status"]` | `index.patient_id`, `index.report.status` (ou `exam.report_status`) |
+| `index.is_archived`, `index.is_deleted` no JSON | `index.lifecycle.is_archived`, `index.lifecycle.is_deleted`. Em Python, os dois nomes continuam funcionando |
+| `node.mime_type` | agora selado: `drive.metadata_of(node).mime_type` |
+| qualquer arquivo num exame | PDF, DICOM, imagens e vídeos; outro tipo lança `InputError` (suba-o no paciente, sem `exam_id`) |
+| atualizar um exame publicado | `ConflictError` `DocumentPublished`, a menos que você passe `revision=True` |
 
-O HMAC da sessão (`X-Signature-*`) e tudo que é cifrado de ponta a ponta não mudam.
+Na linha de comando, `diagnos session start`, `diagnos session lock`, `DIAGNOS_AGENT` e `DIAGNOS_AGENT_IDLE_MINUTES`
+sumiram, e o `--json` não tem mais `token_kind`, `agent` nem `agent_stopped`. Na API REST, `GET /v1/session` devolve
+`key_id` no lugar de `account_id`, e `security_group` é opcional ao criar um exame.
+
+Num deployment, a política do OpenBao ficou mais estreita (a API só pode ler o token) e o `.env` não precisa mais de
+`DIAGNOS_WORKSPACE_ID` nem de `DIAGNOS_ACCOUNT_ID` — o [Compose](apps/api/deploy/compose/README.pt-BR.md#o-token-do-diagnos)
+tem a atualização.
 
 ### Erros que você pode encontrar ao migrar
 
 | Exceção | O que significa | O que fazer |
 |---|---|---|
 | `ConfigError` "Nenhum token do diagnos encontrado" | nem no `DIAGNOS_TOKEN`, nem no chaveiro, nem no OpenBao | `diagnos login`, ou defina `DIAGNOS_TOKEN` |
+| `TokenError` "não é um token de conta de serviço" | um token `dgn_sk1_` ou `apikey-` | crie um token novo |
 | `TokenError` "truncado ou foi colado errado" | o CRC não confere: falta parte do token | copie-o de novo, inteiro |
-| `TokenError` citando `DIAGNOS_API_TOKEN` | um token `apikey-` foi para onde vai um `dgn_sk1_` | devolva-o ao `DIAGNOS_API_TOKEN`, ou use o token novo |
-| `ConfigError` "contém um token de conta de serviço" | um token `dgn_sk1_` foi para o `DIAGNOS_API_TOKEN` | mova-o para o `DIAGNOS_TOKEN` |
 | `TokenStoreError` | o `diagnos login` não achou chaveiro que cifra em repouso nem OpenBao | use um chaveiro seguro ou configure o OpenBao; em CI, `DIAGNOS_TOKEN` |
-| `CredentialSignatureError` | uma assinatura não confere para esta chave | guarde o token de novo, inteiro |
+| `CredentialSignatureError` | uma assinatura não confere: outro token, ou uma requisição que mudou no caminho | guarde o token de novo, inteiro; procure um proxy que reescreva requisições ou o `Host` delas |
+| `CredentialUnknownError` | o cofre não conhece esta chave | confira se `DIAGNOS_VAULT_URL` aponta para onde o token foi criado |
+| `TrustError` | o log que os seus admins assinam não leva a este token | crie um token novo; se persistir, peça a um admin para comparar a impressão digital do workspace |
+| `GroupKeyUnavailable` | o token não recebeu o grupo, ou a chave dele ainda não foi entregue | peça a um admin |
 | `ClockSkewError` | o relógio desta máquina está mais de 60 s fora; a mensagem mostra por quanto | ligue a hora automática (NTP) |
-| `CredentialRevokedError` / `CredentialExpiredError` | o token foi revogado ou expirou | crie um token novo e guarde-o |
-| `ScopeMissingError` | falta uma permissão ao token (nomeada na mensagem) | peça a um admin do workspace um token novo com ela |
 
 ## Do imgexam (0.1.0)
 

@@ -78,8 +78,8 @@
             "--token"
           ],
           "help": {
-            "en": "Service account token for this run (or a legacy apikey- one); prefer `diagnos login`",
-            "pt-br": "Token da conta de serviço nesta execução (ou um apikey- legado); prefira `diagnos login`"
+            "en": "Service account token for this run; prefer `diagnos login`",
+            "pt-br": "Token da conta de serviço nesta execução; prefira `diagnos login`"
           },
           "kind": "option",
           "name": "token",
@@ -1226,14 +1226,14 @@
     {
       "examples": [
         {
-          "command": "diagnos exams create --patient PATIENT_ID --group sg_radiology --title \"Chest CT\" --modality CT --exam-date 2026-09-01",
+          "command": "diagnos exams create --patient PATIENT_ID --title \"Chest CT\" --modality CT --exam-date 2026-09-01",
           "description": {
             "en": "Inline fields; only the patient id travels in clear",
             "pt-br": "Campos inline; só o id do paciente vai em claro"
           }
         },
         {
-          "command": "diagnos exams create --patient PATIENT_ID --group sg_radiology --file exam.json",
+          "command": "diagnos exams create --patient PATIENT_ID --file exam.json",
           "description": {
             "en": "With the report, from a JSON file",
             "pt-br": "Com o laudo, de um arquivo JSON"
@@ -1266,8 +1266,8 @@
             "-g"
           ],
           "help": {
-            "en": "Security group to seal under (default: the patient's)",
-            "pt-br": "Grupo sob o qual selar (padrão: o do paciente)"
+            "en": "Refuse unless the patient is in this group",
+            "pt-br": "Recusa se o paciente não for deste grupo"
           },
           "kind": "option",
           "name": "group",
@@ -1390,6 +1390,20 @@
           "name": "expect-version",
           "required": false,
           "type": "str"
+        },
+        {
+          "default": "false",
+          "flags": [
+            "--revision"
+          ],
+          "help": {
+            "en": "Correct a published exam: back to draft",
+            "pt-br": "Retifica um publicado: volta a rascunho"
+          },
+          "kind": "option",
+          "name": "revision",
+          "required": false,
+          "type": "bool"
         }
       ],
       "path": [
@@ -1746,6 +1760,20 @@
         {
           "default": null,
           "flags": [
+            "--patient"
+          ],
+          "help": {
+            "en": "A file of this patient",
+            "pt-br": "Um arquivo deste paciente"
+          },
+          "kind": "option",
+          "name": "patient",
+          "required": false,
+          "type": "str"
+        },
+        {
+          "default": null,
+          "flags": [
             "--folder"
           ],
           "help": {
@@ -1823,6 +1851,20 @@
           },
           "kind": "option",
           "name": "parent",
+          "required": false,
+          "type": "str"
+        },
+        {
+          "default": null,
+          "flags": [
+            "--patient"
+          ],
+          "help": {
+            "en": "A folder of this patient",
+            "pt-br": "Uma pasta deste paciente"
+          },
+          "kind": "option",
+          "name": "patient",
           "required": false,
           "type": "str"
         }
@@ -1919,83 +1961,10 @@
         "files",
         "get"
       ]
-    },
-    {
-      "help": {
-        "en": "Session lifecycle",
-        "pt-br": "Ciclo de vida da sessão"
-      },
-      "params": [],
-      "path": [
-        "session"
-      ]
-    },
-    {
-      "examples": [
-        {
-          "command": "diagnos session start",
-          "description": {
-            "en": "Legacy token: a link and a code, then the agent keeps the session",
-            "pt-br": "Token legado: link e código, depois o agente mantém a sessão"
-          }
-        },
-        {
-          "command": "diagnos session start --no-auto-unseal",
-          "description": {
-            "en": "Do not save the session to OpenBao",
-            "pt-br": "Não salva no OpenBao"
-          }
-        }
-      ],
-      "help": {
-        "en": "Open a session and keep it for the next commands",
-        "pt-br": "Abre uma sessão e a mantém para os próximos comandos"
-      },
-      "params": [
-        {
-          "default": null,
-          "flags": [
-            "--auto-unseal",
-            "--no-auto-unseal"
-          ],
-          "help": {
-            "en": "Save/restore the session via OpenBao (default: on for the legacy token when OPENBAO_ADDR is set, off for a service account token)",
-            "pt-br": "Salva/restaura a sessão via OpenBao (padrão: ligado para o token legado quando OPENBAO_ADDR está definida, desligado para um token de conta de serviço)"
-          },
-          "kind": "option",
-          "name": "auto-unseal",
-          "required": false,
-          "type": "bool"
-        }
-      ],
-      "path": [
-        "session",
-        "start"
-      ]
-    },
-    {
-      "examples": [
-        {
-          "command": "diagnos session lock",
-          "description": {
-            "en": "End the session, wipe local keys and the OpenBao copy",
-            "pt-br": "Encerra a sessão, apaga as chaves locais e a cópia no OpenBao"
-          }
-        }
-      ],
-      "help": {
-        "en": "End the session on the vault and wipe local keys",
-        "pt-br": "Encerra a sessão no cofre e apaga as chaves locais"
-      },
-      "params": [],
-      "path": [
-        "session",
-        "lock"
-      ]
     }
   ],
   "generatedFrom": {
-    "commit": "813fe89",
+    "commit": "a9cc1ae",
     "package": "diagnos",
     "version": "0.2.0"
   },

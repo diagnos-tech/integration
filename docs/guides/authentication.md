@@ -1,3 +1,4 @@
+
 # Authentication
 
 **English** · [Português (Brasil)](authentication.pt-BR.md)
@@ -13,13 +14,14 @@ A workspace admin creates a service account in the diagnos web app (*Settings �
 permissions and the security groups it may read. The token is born in the admin's browser, which is already unlocked:
 it draws 32 random bytes (the *seed*), derives the token's public keys from them, and seals the keys of the chosen
 groups to those public keys. The vault receives only the public keys and the sealed group keys — never the seed. The
-token is shown **once**, as one line of about 100 characters:
+token also carries the fingerprint of your workspace, so the SDK can tell the keys your admins signed from any other.
+It is shown **once**, as one line of about 145 characters:
 
 ```text
-dgn_sk1_<key id, seed, workspace and a checksum, in base64url>
+dgn_sk2_<key id, seed, workspace fingerprint, workspace and a checksum, in base64url>
 ```
 
-The `dgn_sk1_` prefix makes it recognizable to secret scanners (gitleaks, GitHub secret scanning) and to the CLI. The
+The `dgn_sk2_` prefix makes it recognizable to secret scanners (gitleaks, GitHub secret scanning) and to the CLI. The
 last four bytes are a CRC-32: a token cut short or pasted wrong is caught **before any network call**, with a message
 that says exactly that. The SDK moves the seed into its Rust enclave the moment it parses the line; everything the
 token does is derived from the seed there, and neither the seed nor any private key ever leaves it.
@@ -29,15 +31,13 @@ token does is derived from the seed there, and neither the seed nor any private 
 | `vault.workspace_id` | the workspace every URL is built for |
 | `vault.identity` | `svc_<hex>@<workspace_id>.diagnos.health` |
 | `vault.key_id` | `svc_<hex>` — the key an admin rotates or revokes |
-| `vault.token_kind` | `"hybrid"` (`"legacy_apikey"` for the deprecated token) |
 | `vault.token_source` | where the token was read from — `DIAGNOS_TOKEN`, `keyring`, `OpenBao …` |
-| `vault.account_id`, `vault.name`, `vault.email` | `None`: the identity is the key itself |
 
 ```python
 from diagnos import Diagnos
 
 vault = Diagnos()  # finds the token and checks its CRC; nothing touches the network yet
-print(vault.workspace_id, vault.key_id, vault.token_kind, vault.token_source)
+print(vault.workspace_id, vault.key_id, vault.token_source)
 print(repr(vault))  # the identity only — the token is never shown
 ```
 
@@ -60,7 +60,10 @@ in one of them, or a quantum computer in the future, is not enough. Data recorde
 cost is a larger signature (3,373 bytes per request), which you never handle yourself.
 
 The signature follows [HTTP Message Signatures, RFC 9421](https://www.rfc-editor.org/rfc/rfc9421): there is no bearer
-secret to steal off the wire, and each request carries a fresh timestamp and nonce, so a copied request is refused.
+secret to steal off the wire, and each request carries a fresh timestamp and nonce, so a copied request is refused. The
+signature also covers the **host** the request was sent to: if a wrong `DIAGNOS_VAULT_URL` or a hijacked name leads your
+process to another server, nothing it captures works at the vault. A proxy between you and the vault has to keep the
+original `Host` header.
 
 ## Where the token lives
 
@@ -101,16 +104,22 @@ sequenceDiagram
     P->>P: derive the keys from the seed, inside the enclave
     P->>V: POST /workspaces/{ws}/session, signed with Ed25519 + ML-DSA-65
     V->>V: both signatures valid? key not revoked?
-    V-->>P: session key + group keys, sealed to X25519 + ML-KEM-768
-    Note over P: opens both seals inside the enclave → unlocked
+    V-->>P: session keys, sealed to X25519 + ML-KEM-768
+    P->>V: GET /workspaces/{ws}/member-keys
+    V-->>P: the workspace's signed log + the group keys sealed to this token
+    Note over P: checks the log from the token's fingerprint, opens the seals in the enclave → unlocked
 ```
 
 1. The SDK derives the token's four key pairs from the seed (HKDF-SHA-256): Ed25519 and ML-DSA-65 to sign, X25519 and
    ML-KEM-768 to open seals.
 2. It sends one signed `POST …/session`, with no body. The vault checks both signatures and that the key is still
    valid.
-3. The answer carries the session key and the keys of the token's groups, each sealed to the token's public keys. The
-   enclave opens them; nothing is written to disk.
+3. The answer carries the session keys, sealed to the token's public keys. The enclave opens them; nothing is written to
+   disk.
+4. It asks for its group keys. They come sealed by an admin's browser, next to a **log your admins sign**: who is an
+   admin, which key each group uses, who receives keys. The SDK checks every signature of that log, starting from the
+   workspace fingerprint inside the token, and accepts a group key only if it is the one the log names. Should the vault
+   ever hand over a key of its own making, the SDK raises `TrustError` and opens nothing.
 
 You rarely do this yourself: the first touch of `vault.patients`, `vault.exams` or `vault.drives` opens the session,
 and `with Diagnos() as vault:` opens it on entry. If the vault drops the session (a restart, an expiry), the SDK opens
@@ -124,9 +133,9 @@ with Diagnos() as vault:
 
 ## Which groups a process gets
 
-The admin decides when creating the token: only the groups chosen then are sealed to it, and `vault.security_groups`
-lists them once the session is open. Touching data of any other group raises `GroupKeyUnavailable` — a permission gap,
-not a crypto failure — and list rows of such groups come back with `summary=None` instead of failing the page:
+The admin decides: only the keys of the groups granted to the token are sealed to it, and `vault.security_groups` lists
+them once the session is open. Touching data of any other group raises `GroupKeyUnavailable` — a permission gap, not a
+crypto failure — and list rows of such groups come back with `summary=None` instead of failing the page:
 
 ```python
 from diagnos import Diagnos, GroupKeyUnavailable
@@ -139,7 +148,8 @@ with Diagnos() as vault:
         print("not granted:", error)
 ```
 
-The fix is a new token that includes the group: widening a scope is creating a token.
+The fix is on the admin's side: grant the group to the service account, or deliver its key when the message says it was
+not delivered yet. The next session has it.
 
 ## Rotating and revoking
 
@@ -148,41 +158,6 @@ The fix is a new token that includes the group: widening a scope is creating a t
   restart, then revoke the old key.
 - **Revoke** in the web app. The next signed request with that key fails with `CredentialRevokedError`, and a session
   it opened drops on its next use (see [Errors](errors.md#credential-failures)). The seals of a revoked key are deleted.
-
-## The legacy `apikey-` token
-
-> [!IMPORTANT]
-> `DIAGNOS_API_TOKEN` (an `apikey-` followed by a JWT) is **deprecated and stops working on 2027-04-15**. Until then
-> the SDK still accepts it, emits a `LegacyTokenWarning` pointing at your own line and logs one warning per process.
-> [MIGRATING.md](../../MIGRATING.md#from-the-apikey--token-to-the-service-account-token-020) swaps it for a token.
-
-The legacy token has no key of its own: the SDK reads four claims from it without verifying the signature and sends it
-as a bearer on every request. With it `vault.account_id`, `vault.name` and `vault.key_id` come from those claims,
-`vault.identity` is `None` and `vault.token_kind` is `"legacy_apikey"`. It can be handed over as `DIAGNOS_API_TOKEN`,
-`Diagnos(token="apikey-…")` or `Settings(api_token=…)`. Anything set in the environment beats any store, so what a shell
-exports is always what runs.
-
-It also keeps the old way to get keys, the **enrollment**: the process generates an X25519 + ML-KEM-768 key pair in
-RAM, registers the public half, and shows a link and a 6-digit code; a workspace admin opens the link, checks the
-machine asking, types the code and picks the groups. `unlock()` waits for the answer and raises
-`EnrollmentDeniedError` or `EnrollmentExpiredError` when there is none. The link and the code go to `stderr`, or to your
-`on_prompt` callback:
-
-```python no-run
-from diagnos import Diagnos, EnrollmentPrompt
-
-
-def notify(prompt: EnrollmentPrompt) -> None:
-    # EnrollmentPrompt: enrollment_id, approval_url, code, expires_at (Unix seconds)
-    print(f"Approve {prompt.approval_url} with code {prompt.code} before {prompt.expires_at}")
-
-
-vault = Diagnos(on_prompt=notify)  # with DIAGNOS_API_TOKEN set
-vault.unlock()
-```
-
-In the CLI, `diagnos session start` runs that enrollment once and keeps the session in a background agent, so the next
-commands do not ask again — see the [CLI guide](cli.md#the-legacy-token-in-the-terminal).
 
 ## Good practice
 

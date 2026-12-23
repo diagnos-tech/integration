@@ -20,7 +20,7 @@ ciphertext. One package carries every way in; you install only the layers you us
 | The command line | `pip install "diagnos[cli]"` | `diagnos login`, `diagnos patients list`, … |
 | The REST API | `pip install "diagnos[api]"` | `diagnos-api` — FastAPI with mandatory mTLS |
 
-Extras combine (`"diagnos[cli,api]"`). Two more sit on top: `openbao` (the token and auto-unseal in OpenBao, for servers) and
+Extras combine (`"diagnos[cli,api]"`). Two more sit on top: `openbao` (the token in OpenBao, for servers) and
 `dev-certs` (`diagnos-api dev-certs`, local certificates). With [uv](https://docs.astral.sh/uv/):
 `uv add "diagnos[sdk]"` in a project, `uv tool install "diagnos[cli]"` for the command line. The REST API also
 ships as a signed container image: `ghcr.io/diagnos-tech/diagnos-api`.

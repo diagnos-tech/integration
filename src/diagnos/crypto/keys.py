@@ -26,15 +26,11 @@ KEY_BYTES: Final = 32
 def generate_key(entropy: EntropyMixer) -> SecretBox:
     """🇺🇸 32 random bytes — one key per patient, exam or file — born inside a locked box.
 
-    Drawn from the mixer rather than `os.urandom` alone so the vault's
-    per-response seed (PROTOCOL §4) reaches every key this process creates,
-    the same composed-entropy rule the web app follows.
+    Drawn in the enclave, so the key never exists on the Python heap.
 
     🇧🇷 32 bytes aleatórios — uma chave por paciente, exame ou arquivo — nascidos dentro de uma caixa travada.
 
-    Tirados do misturador em vez de só `os.urandom` para a semente por
-    resposta do cofre (PROTOCOL §4) alcançar toda chave que este processo cria,
-    a mesma regra de entropia composta que o app web segue.
+    Sorteados no enclave, para a chave nunca existir no heap do Python.
     """
     return entropy.random_secret(KEY_BYTES)
 

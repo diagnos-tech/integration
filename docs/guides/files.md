@@ -18,7 +18,7 @@ vault = Diagnos()
 drive = vault.drives.drive("sg_oncology")
 
 node = drive.upload("scans/IM-0001.dcm")  # name and MIME type from the path
-print(node.node_id, node.status, node.mime_type, node.size)
+print(node.node_id, node.status, node.size)
 
 note = drive.upload(b"raw bytes work too", name="note.txt")  # bytes need a name
 with open("report.pdf", "rb") as handle:
@@ -28,11 +28,13 @@ with open("report.pdf", "rb") as handle:
 | Argument | Default | |
 |---|---|---|
 | `name` | the path's (or open file's) file name | required for `bytes` and anonymous streams; sealed |
-| `mime_type` | guessed from the name; `.dcm` is `application/dicom` | sent in clear — it is how the vault classifies DICOM, images and video |
-| `exam_id` | none | links the file to an exam |
+| `mime_type` | guessed from the name; `.dcm` is `application/dicom` | sealed with the name; on an exam it also decides whether the file goes as `pdf`, `dicom` or `images`, which the vault does see |
+| `patient_id` | none | makes it that patient's file, under the patient's key |
+| `exam_id` | none | attaches it to an exam, and so to the exam's patient |
 | `parent_id` | none | the folder to put it in |
 
-`upload()` returns once the file is confirmed: the node is `ready`.
+`upload()` returns once the file is confirmed: the node is `ready`. An exam takes PDF, DICOM, image and video files;
+another type raises `InputError` before anything is encrypted, and can go to the patient without `exam_id`.
 
 > [!TIP]
 > Pass a path or `bytes` when you can. A size must be known before encrypting — the vault signs each upload for an
@@ -61,12 +63,12 @@ You never choose; the vault does, by size:
 
 | Size | How it goes up |
 |---|---|
-| up to 64 MiB | one signed `PUT`, confirmed together with the rest of its batch |
-| above 64 MiB, up to 50 GiB | 32 MiB parts, signed in waves of up to 200 as the upload advances |
+| up to 5 MiB | one signed `PUT`, confirmed together with the rest of its batch |
+| above 5 MiB, up to 50 GiB | 5 MiB parts, signed in waves of up to 200 as the upload advances |
 
 A multipart upload that fails midway is aborted, so the vault releases the reserved space at once; an abandoned
-reservation expires after 6 hours. The body is encrypted in 1 MiB frames as it streams, so memory stays flat
-whatever the file size. [PROTOCOL.md §9](../PROTOCOL.md#9-files-and-folders-nodes) has the byte layout.
+reservation expires after 6 hours. The file is encrypted 5 MiB at a time as it goes, so memory stays flat whatever its
+size. [PROTOCOL.md §9](../PROTOCOL.md#9-files-and-folders-nodes) has the byte layout.
 
 ## Folders
 
@@ -93,7 +95,7 @@ page = vault.drives.list(security_group="sg_oncology", limit=50)  # one page
 `drive.list()`/`iter_all()` walk one group; `vault.drives.list()`/`iter_all()` walk every group this session may
 list, filtered by `security_group`, `exam_id`, `parent_id` or `include_pending`. Rows are `DriveNode`s — metadata
 only. Names stay sealed until you ask: `name_of(node)` opens one, so a page of a thousand files costs no decryption
-you did not want.
+you did not want; `metadata_of(node)` gives the name together with the MIME type.
 
 > [!WARNING]
 > A name is whatever the uploader sealed, and the web app seals a **relative path** there
@@ -114,20 +116,22 @@ with open("copy.dcm", "wb") as out:
 ```
 
 `iter_download` decrypts lazily: the first bytes reach you before the last ones leave storage, and nothing larger
-than one 1 MiB frame is ever held. Every frame is authenticated; a tampered or truncated file raises `CryptoError`
+than one 64 KiB frame is ever held. Every frame is authenticated; a tampered or truncated file raises `CryptoError`
 instead of returning damaged bytes.
 
 ## What the vault sees about a file
 
-The node id, its group, the exam and folder it is linked to, its MIME type, its size (of the encrypted body, which
-the vault measures and bills by) and timestamps. Never its name, never its content. The full list is in the
+The node id, its group, the patient, exam and folder it is linked to, its size (of the encrypted body, which the vault
+measures and bills by) and timestamps; for an exam's file, also whether it is a PDF, a DICOM or an image. Never its
+name or MIME type, never its content. The full list is in the
 [security model](security.md#what-the-vault-sees).
 
 ## What is not here yet
 
 - Delete, move and rename have no external route yet.
-- Thumbnails and web-friendly transcodes (`optimized_variants`) are produced only for files whose key is also escrowed
-  for the vault's media processor, which neither the web app nor the SDK does today.
+- Thumbnails and web-friendly versions of what the SDK uploads: they need a permission a person gives in the web app,
+  exam by exam, and the SDK does not ask for it.
+- Listing the files of one patient: list by group, exam or folder.
 - No per-byte progress callback.
 
-Details and the questions still open on the vault side: [COMPATIBILITY.md](../COMPATIBILITY.md#files-and-folders).
+Details: [COMPATIBILITY.md](../COMPATIBILITY.md#files-and-folders).

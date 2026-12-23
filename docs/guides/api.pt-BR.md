@@ -119,19 +119,11 @@ código de saída `2` e uma mensagem que o nomeia.
 
 ## A subida e a sessão
 
-A API abre a sessão **antes** de aceitar a primeira conexão: uma requisição assinada com o token de conta de serviço,
-sem pessoa nenhuma, a cada subida. Se o cofre perder a sessão depois, a próxima chamada abre outra.
-
-Com o token legado `apikey-` a sessão precisa de um enrollment no lugar: o link de aprovação e o código vão para o
-`stderr` do processo — o log do container — e a subida espera até um admin do workspace aprovar, a menos que o
-[auto-unseal com OpenBao](sessions.pt-BR.md#auto-unseal-com-openbao) restaure uma sessão salva.
-
-```sh
-docker logs -f diagnos-api   # só token legado: o link e o código, numa subida limpa
-```
+A API abre a sessão **antes** de aceitar a primeira conexão: poucas requisições assinadas com o token de conta de
+serviço, sem pessoa nenhuma, a cada subida. Se o cofre perder a sessão depois, a próxima chamada abre outra.
 
 Desligar fecha as conexões da sessão mas não a encerra. O `POST /v1/session/lock` a encerra e apaga as chaves dela; a
-próxima rota de dados abre uma sessão nova (o token legado: faz enrollment de novo).
+próxima rota de dados abre uma sessão nova.
 
 ## Chamando
 
@@ -151,7 +143,7 @@ curl $TLS "$API/v1/session"
 ```json
 {
   "workspace_id": "ws_…",
-  "account_id": "acct_…",
+  "key_id": "svc_…",
   "security_groups": ["sg_oncology", "sg_radiology"],
   "client": { "common_name": "billing-system", "serial": "…" }
 }
@@ -185,11 +177,10 @@ curl $TLS -X POST "$API/v1/patients/PATIENT_ID/archive"
 curl $TLS -X DELETE "$API/v1/patients/PATIENT_ID"
 curl $TLS -X POST "$API/v1/patients/PATIENT_ID/restore"
 
-# um exame precisa do paciente
+# um exame precisa do paciente, e mora no security group dele
 curl $TLS -H 'content-type: application/json' "$API/v1/exams" -d '{
   "record": { "title": "TC de tórax", "modality": "CT", "exam_date": "2026-09-01" },
-  "patient_id": "PATIENT_ID",
-  "security_group": "sg_radiology"
+  "patient_id": "PATIENT_ID"
 }'
 ```
 

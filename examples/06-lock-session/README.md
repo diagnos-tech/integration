@@ -2,7 +2,7 @@
 
 **English** · [Português (Brasil)](README.pt-BR.md)
 
-Unlocks, does some work and ends the session on purpose in a `finally`: `lock()` ends it on the vault (best effort) and always wipes the keys from this process. Leaving a `with` block does not do that — it only closes the HTTP clients, so a restarting worker can resume its session.
+Unlocks, does some work and ends the session on purpose in a `finally`: `lock()` ends it on the vault (best effort) and always wipes the keys from this process. Leaving a `with` block does not do that — it only closes the HTTP clients, and the session stays valid until it expires.
 
 ## Prerequisites
 
@@ -26,4 +26,4 @@ locked: 0 group(s) held after lock()
 
 Exit code: `0`; `1` on a vault error; `2` configuration error.
 
-Sessions, restarts and OpenBao auto-unseal: [Sessions](../../docs/guides/sessions.md).
+Sessions and restarts: [Sessions](../../docs/guides/sessions.md).

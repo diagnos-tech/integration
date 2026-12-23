@@ -104,13 +104,13 @@ substitui. Os arquivos em `.github/` são a exceção à regra bilíngue abaixo:
 - **Extras continuam simples.** Todo `Requires-Dist` de um extra é um marcador `extra == "…"` simples, sobre uma
   distribuição que o `wrappers/py/tests/test_extras.py` permite; uma nova é uma mudança revisada nessa lista.
 - **Decisão pendente é `TODO(gustavo): ...`.** Sem `FIXME`, sem `HACK`.
-- **Segredos nunca vivem em `bytearray` ou `bytes` Python.** Chaves de sessão, DEKs e chaves privadas vivem em
+- **Segredos nunca vivem em `bytearray` ou `bytes` Python.** Chaves de sessão, de grupo e de registro e chaves privadas vivem em
   `diagnos._secure.SecretBox` — memória Rust travada em página (`apps/sdk/native`), zerada ao descartar. A única saída é
-  `reveal()`, reservada para a exportação do auto-unseal no OpenBao.
+  `reveal()`, reservada para o header de SSE-C de que o armazenamento precisa.
 - **`unsafe` em Rust fica confinado.** Vive só em `native/src/locked/` (memória e capabilities),
   `native/src/buffer.rs` e `native/src/process.rs` (rlimit/prctl) — os lugares que de fato tocam memória crua. Todo
   bloco `unsafe` carrega um comentário `SAFETY:` dizendo o invariante que o torna correto.
-- **Rótulos de fio congelados nunca são renomeados.** Os rótulos HKDF/AAD `imgexam-*-v1` (`src/diagnos/crypto/`)
+- **Rótulos de fio congelados nunca são renomeados.** Os rótulos de HKDF, BLAKE2b e AAD (`src/diagnos/crypto/`, `src/diagnos/trust/`)
   e o id de chave de seal estático do OpenBao `imgexam-static-v1` (`apps/api/deploy/`) são constantes criptográficas
   persistidas. Renomear qualquer um tornaria todo ciphertext armazenado, ou uma instalação existente do OpenBao,
   ilegível. Veja [`MIGRATING.pt-BR.md`](MIGRATING.pt-BR.md) para a explicação completa.
@@ -160,7 +160,7 @@ teste de "chave errada precisa levantar `CryptoError`" falha. É a ferramenta de
 
 Commits seguem [Conventional Commits](https://www.conventionalcommits.org/): um tipo, um escopo opcional e um
 resumo no imperativo — por exemplo `fix(sdk): correct clock skew handling`, `test(contracts): add a lock
-interaction`, `docs: expand the OpenBao auto-unseal tradeoff`.
+interaction`, `docs: explain where a server keeps its token`.
 
 Todo commit precisa carregar um sign-off [DCO](https://developercertificate.org/). Use `git commit -s` (ou
 acrescente `Signed-off-by: Seu Nome <voce@exemplo.com>` à mão) em todo commit; ele certifica que você tem o direito de enviar a mudança sob a licença do projeto.

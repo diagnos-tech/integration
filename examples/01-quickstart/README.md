@@ -2,7 +2,7 @@
 
 **English** · [Português (Brasil)](README.pt-BR.md)
 
-Finds the service account token — `DIAGNOS_TOKEN`, or where `diagnos login` kept it — opens a session with one signed request (no approval, no code), then makes the first call: it lists the first page of patients. With only the legacy `DIAGNOS_API_TOKEN` set, it still runs, with a deprecation warning (removal on 2027-04-15).
+Finds the service account token — `DIAGNOS_TOKEN`, or where `diagnos login` kept it — opens a session (no approval, no code), then makes the first call: it lists the first page of patients.
 
 ## Prerequisites
 

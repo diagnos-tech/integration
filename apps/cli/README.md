@@ -34,7 +34,7 @@ history.
 ## A first run
 
 ```sh
-diagnos login                                      # paste the token (dgn_sk1_…) once — hidden input
+diagnos login                                      # paste the token (dgn_sk2_…) once — hidden input
 diagnos whoami                                     # which token, from where, and its groups
 diagnos patients list --group sg_oncology --summary
 diagnos files upload --group sg_oncology --exam EXAM_ID scans/*.dcm
@@ -44,10 +44,8 @@ diagnos logout                                     # forgets the stored token
 
 `login` checks the token's CRC before any network call, proves it against the vault, and keeps it in the system
 keyring — only one that encrypts at rest — else in OpenBao (`OPENBAO_ADDR`), else refuses and says why. **The CLI
-never writes the token to a file.** Every command then opens its own session with one signed request: no link, no
-code, no approval. In CI and containers, set `DIAGNOS_TOKEN` instead; it wins over the stored token. The deprecated
-`apikey-` token still enrolls with an admin's approval — `diagnos session start` approves once and keeps that session
-in a background agent.
+never writes the token to a file.** Every command then opens its own session: no link, no code, no approval. In CI
+and containers, set `DIAGNOS_TOKEN` instead; it wins over the stored token.
 
 ## Guides
 
@@ -56,7 +54,7 @@ in a background agent.
 | [CLI guide](https://github.com/diagnos-tech/integration/blob/main/docs/guides/cli.md) | every command with real examples, JSON output, scripting and cron |
 | [CLI reference](https://github.com/diagnos-tech/integration/blob/main/docs/reference/cli.json) | every command and option, generated from the code — also `diagnos <command> --help` |
 | [Authentication](https://github.com/diagnos-tech/integration/blob/main/docs/guides/authentication.md) | the token, where `diagnos login` keeps it, why classic + post-quantum |
-| [Sessions](https://github.com/diagnos-tech/integration/blob/main/docs/guides/sessions.md) | how a session opens, expires and reopens; OpenBao auto-unseal |
+| [Sessions](https://github.com/diagnos-tech/integration/blob/main/docs/guides/sessions.md) | how a session opens, expires and reopens |
 | [Errors](https://github.com/diagnos-tech/integration/blob/main/docs/guides/errors.md#every-exception) | the exit code of every failure |
 | [Configuration](https://github.com/diagnos-tech/integration/blob/main/docs/guides/configuration.md) | every environment variable |
 

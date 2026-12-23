@@ -1,3 +1,4 @@
+
 # Configuração
 
 [English](configuration.md) · **Português (Brasil)**
@@ -10,8 +11,7 @@ também; elas só acrescentam as próprias flags e variáveis por cima.
 
 | Variável | Padrão | O que faz |
 |---|---|---|
-| `DIAGNOS_TOKEN` | não definida — então o chaveiro do sistema, então o OpenBao | o token da conta de serviço, `dgn_sk1_…`: para CI e containers efêmeros; numa estação de trabalho o `diagnos login` o guarda no chaveiro, num servidor no OpenBao — veja [Autenticação](authentication.pt-BR.md#onde-o-token-mora) |
-| `DIAGNOS_API_TOKEN` | não definida | **obsoleto, deixa de funcionar em 2027-04-15**: o token legado `apikey-<jwt>`, com um `LegacyTokenWarning` — veja o [MIGRATING.pt-BR.md](../../MIGRATING.pt-BR.md#do-token-apikey--para-o-token-de-conta-de-serviço-020) |
+| `DIAGNOS_TOKEN` | não definida — então o chaveiro do sistema, então o OpenBao | o token da conta de serviço, `dgn_sk2_…`: para CI e containers efêmeros; numa estação de trabalho o `diagnos login` o guarda no chaveiro, num servidor no OpenBao — veja [Autenticação](authentication.pt-BR.md#onde-o-token-mora) |
 | `DIAGNOS_VAULT_URL` | `https://api.diagnos.health` | onde o cofre mora; mude só para um cofre de staging ou self-hosted |
 | `DIAGNOS_TIMEOUT_SECONDS` | `30` | o timeout de cada requisição HTTP, em segundos |
 | `DIAGNOS_TIME_PRECISION` | não definida | a precisão de anonimização do workspace — `month`, `day`, `hour`, `minute` ou `second`; as datas são truncadas nela antes de selar ([por quê](patients.pt-BR.md#datas-e-precisão-de-tempo)) |
@@ -25,20 +25,18 @@ construído, antes de qualquer chamada ao cofre, nunca depois, no meio de uma re
 
 ## OpenBao
 
-O OpenBao faz dois trabalhos, com o extra `openbao` (`pip install "diagnos[openbao]"`). É onde um servidor guarda o
-**token** (`<prefixo>/token`, guardado com `diagnos login --store openbao`, lido quando `OPENBAO_ADDR` está definida,
-não há `DIAGNOS_TOKEN` e o chaveiro não tem nenhum). E é onde a sessão é salva para o **auto-unseal**: ligado por
-padrão só para o token legado `apikey-` com `OPENBAO_ADDR` definida, desligado para um token de conta de serviço a
-menos que `Diagnos(auto_unseal=True)` peça — [Sessões](sessions.pt-BR.md#auto-unseal-com-openbao) explica o que isso
-troca.
+O OpenBao é onde um servidor guarda o **token**, com o extra `openbao` (`pip install "diagnos[openbao]"`). Ele mora em
+`<prefixo>/token`, guardado com `diagnos login --store openbao`, e é lido quando `OPENBAO_ADDR` está definida, não há
+`DIAGNOS_TOKEN` e o chaveiro não tem nenhum. Nada além disso é gravado ali: sessões só vivem na memória
+([Sessões](sessions.pt-BR.md#reinícios)).
 
 | Variável | Padrão | O que faz |
 |---|---|---|
-| `OPENBAO_ADDR` | não definida | o servidor OpenBao; defini-la deixa o SDK ler o token ali, e liga o auto-unseal para o token legado |
-| `OPENBAO_TOKEN` | não definida | um token restrito aos paths deste deployment, e nada mais amplo: *leitura* do token, leitura e escrita da sessão salva quando o auto-unseal está ligado (`apps/api/deploy/compose/openbao/policy.hcl`) |
+| `OPENBAO_ADDR` | não definida | o servidor OpenBao; defini-la deixa o SDK ler o token ali |
+| `OPENBAO_TOKEN` | não definida | um token do OpenBao que só *lê* aquele path, e nada mais amplo (`apps/api/deploy/compose/openbao/policy.hcl`) |
 | `OPENBAO_TOKEN_FILE` | não definida | um arquivo com esse token, lido quando `OPENBAO_TOKEN` não está definida — como Kubernetes e Compose montam segredos |
 | `OPENBAO_MOUNT` | `secret` | o mount KV v2 |
-| `OPENBAO_PATH_PREFIX` | `diagnos` | o token mora em `<prefixo>/token`, a sessão salva em `<prefixo>/<workspace_id>/<key_id>` |
+| `OPENBAO_PATH_PREFIX` | `diagnos` | o token mora em `<prefixo>/token` |
 | `OPENBAO_NAMESPACE` | não definida | um namespace do OpenBao, se você os usa |
 
 ## Memória e hardening do processo
@@ -92,10 +90,7 @@ padrão. `Settings.from_env(mapping)` lê as mesmas variáveis de acima de qualq
 
 - A **CLI** aceita `--token` e `--vault-url` em qualquer lugar da linha, sobrescrevendo toda fonte de token e o
   `DIAGNOS_VAULT_URL` para uma invocação; as outras flags globais estão no [guia da CLI](cli.pt-BR.md#opções-globais).
-  Ela também lê `DIAGNOS_GROUP`, o security group sob o qual uma gravação sela quando `--group` não é dado; e, para o
-  agente de sessão do token legado, `DIAGNOS_AGENT` (`off` mantém cada comando no próprio processo) e
-  `DIAGNOS_AGENT_IDLE_MINUTES`, quanto tempo o agente espera sem comando antes de encerrar a sessão (padrão `480`) —
-  veja [O token legado no terminal](cli.pt-BR.md#o-token-legado-no-terminal).
+  Ela também lê `DIAGNOS_GROUP`, o security group sob o qual uma gravação sela quando `--group` não é dado.
 - A **API REST** lê o token como o SDK — do OpenBao num deployment — e acrescenta as próprias variáveis
   `DIAGNOS_API_*` — certificados, host, porta, nomes de cliente permitidos — listadas em
   [Implantação](../../apps/api/deploy/README.pt-BR.md#ambiente).

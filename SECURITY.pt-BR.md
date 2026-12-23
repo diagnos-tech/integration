@@ -33,10 +33,10 @@ No escopo:
 
 - **A criptografia do SDK** (`src/diagnos/crypto/`) — derivação de chave, selagem híbrida, cifragem de
   conteúdo, assinatura de requisição, e qualquer lugar onde um formato de fio de `docs/PROTOCOL.md` é implementado.
-- **O enclave de memória em Rust** (`apps/sdk/native`) — o código responsável por manter chaves de sessão, DEKs e chaves
+- **O enclave de memória em Rust** (`apps/sdk/native`) — o código responsável por manter chaves de sessão, de grupo e de registro e chaves
   privadas fora do swap, de core dumps e de filhos de `fork()`. Veja [`apps/sdk/native/README.md`](apps/sdk/native/README.pt-BR.md)
   para o modelo de ameaça do enclave: o que ele garante, o que explicitamente não garante (root/`CAP_SYS_PTRACE`,
-  código rodando no mesmo processo, a janela de exportação do OpenBao, Windows), e onde ficam os blocos `unsafe`.
+  código rodando no mesmo processo, o header de SSE-C, Windows), e onde ficam os blocos `unsafe`.
 - **A base** (`src/diagnos/_wrapper/`, `src/diagnos/_entry.py`) — o `diagnos setup` roda `uv`, Docker e cosign
   por você; qualquer coisa que rode um programa que o usuário não viu, que o rode de um caminho inesperado, ou que
   verifique uma imagem com menos rigor que o documentado abaixo.

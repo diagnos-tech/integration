@@ -35,7 +35,7 @@ scripts/docs/                 the generators and the checks behind `make docs` a
 - **Every fact lives in one place.** Explain a thing once and link to it; package READMEs are home pages that point
   into the guides, not copies of them. Commands, routes and classes are listed in the generated reference, never
   typed by hand into a table.
-- **Links are relative** (`[Sessions](guides/sessions.md#auto-unseal-with-openbao)`): the site turns a link to a page
+- **Links are relative** (`[Sessions](guides/sessions.md#restarts)`): the site turns a link to a page
   of the manifest into a link to that page, and anything else into a GitHub link at the pinned commit. Package
   READMEs link to files outside their package with absolute GitHub URLs, because PyPI cannot resolve relative ones.
   To point at a reference section, link its JSON file (`reference/sdk.json`).

@@ -1,3 +1,4 @@
+
 # CLI guide
 
 **English** · [Português (Brasil)](cli.pt-BR.md)
@@ -20,7 +21,7 @@ what comes after `--` is left alone.
 |---|---|
 | `--json` | machine-readable output: plain JSON on `stdout`, no tables, panels or spinners |
 | `--quiet`, `-q` | no spinners or progress bars |
-| `--token TOKEN` | the token for this one invocation (a `dgn_sk1_` token, or the deprecated `apikey-` one), overriding every other source; never echoed anywhere. Prefer `diagnos login`: a token on the command line ends up in `ps` and in shell history |
+| `--token TOKEN` | the token for this one invocation (`dgn_sk2_…`), overriding every other source; never echoed anywhere. Prefer `diagnos login`: a token on the command line ends up in `ps` and in shell history |
 | `--vault-url URL` | overrides `DIAGNOS_VAULT_URL` for this invocation |
 | `--no-color` | no ANSI escapes at all — colors, bold and dim (so does the `NO_COLOR` environment variable) |
 | `--version` | prints the CLI version and exits |
@@ -37,7 +38,7 @@ diagnos login
 ```
 
 ```text
-Token (dgn_sk1_…):
+Token (dgn_sk2_…):
 Logged in · Sessão iniciada
   identity · identidade: svc_3f2a…@ws_….diagnos.health
   groups · grupos:       sg_oncology, sg_radiology
@@ -65,7 +66,7 @@ diagnos logout                   # removes the token from the keyring (and OpenB
 ```
 
 `whoami` proves the token against the vault and prints the identity, the workspace, where the token came from and the
-groups of its session. `status` reports the same identity, OpenBao, the memory enclave and the session agent without
+groups of its session. `status` reports the same identity, OpenBao, the memory enclave without
 touching the network; `status --check` also opens a session and lists the groups, and `groups` lists them one per line.
 
 ### `DIAGNOS_TOKEN` in CI and containers
@@ -80,52 +81,6 @@ DIAGNOS_TOKEN="$(cat /run/secrets/diagnos-token)" diagnos --quiet patients list 
 
 No command asks a person for anything: every invocation opens its own session with one signed request, and opens a new
 one if the vault drops it.
-
-## The legacy token in the terminal
-
-The deprecated `apikey-` token (`DIAGNOS_API_TOKEN`, until 2027-04-15) still needs an approved enrollment before it
-can decrypt anything. The first command that needs one shows a panel on `stderr` and waits:
-
-```text
-╭────────────────────── diagnos · enrollment ───────────────────────╮
-│ Open this link and type the code below to approve this session.   │
-│ Abra este link e digite o código abaixo para aprovar esta sessão. │
-│                                                                   │
-│ https://…                                                         │
-│                                                                   │
-│   4  8  2  9  1  5                                                │
-╰───────────────────────────────────────────────────────────────────╯
-⠋ waiting for approval… · aguardando aprovação…
-```
-
-An admin opens the link, checks the machine described there, types the code and picks the groups. To approve once and
-keep that session for the commands that follow, run `diagnos session start`:
-
-```sh
-diagnos session start            # approve once
-diagnos patients list            # reuses the session
-diagnos logout                   # ends it on the vault and wipes the keys
-```
-
-**How it works.** `session start` starts a small background process for your token, the *session agent*, and the
-session is unlocked inside it, in the SDK's Rust enclave: locked RAM, left out of core dumps, wiped on exit. Later
-commands never receive the keys. They hand their arguments to the agent over a private Unix socket; the agent runs the
-command itself and streams back its output, its prompts and its exit code. So `--json`, pipes, relative paths like
-`-o out.dcm`, confirmation prompts and exit codes behave exactly as if the command ran in your shell. Nothing is
-written to disk.
-
-- **It ends** on `diagnos logout`, after `DIAGNOS_AGENT_IDLE_MINUTES` without a command (default `480`, 8 hours), or on
-  `SIGTERM` (a shutdown, say). Every time, the session is revoked on the vault and its keys wiped.
-  `diagnos session lock` revokes the session but keeps the agent: the next command enrolls again.
-- **Only you can use it.** The socket lives in `$XDG_RUNTIME_DIR/diagnos-<uid>/` (else the temp directory), which
-  must be yours with mode `0700` — anything else is refused, never repaired — and on Linux the agent also checks the
-  connecting process's uid. There is one agent per token and vault URL.
-- **Without `session start`**, or with `DIAGNOS_AGENT=off`, each command runs in its own process and enrolls on its
-  own the first time it needs the vault. Windows has no agent yet and always works this way.
-
-For anything that runs unattended with the legacy token, [OpenBao auto-unseal](sessions.md#auto-unseal-with-openbao)
-saves the session after the first approval (`--no-auto-unseal` turns that off for one `session start`). Better:
-switch to the service account token, which needs no approval at all ([MIGRATING.md](../../MIGRATING.md)).
 
 ## Patients
 
@@ -165,8 +120,8 @@ A record comes from `--file` or from the inline flags, never both — mixing the
 `--file -` reads it from stdin, as in `jq '.patient' export.json | diagnos patients create --file -`.
 
 **Which security group a write goes to.** `patients create`, `exams create`, `files upload` and `files mkdir` seal
-under `--group`, else `DIAGNOS_GROUP`, else — for an exam — its patient's group, else the only group this session
-holds (the CLI prints which one it picked). With several groups and none of those, the command stops and lists them:
+under `--group`, else `DIAGNOS_GROUP`, else — for an exam or its files — the patient's group, else the only group this
+session holds (the CLI prints which one it picked). With several groups and none of those, the command stops and lists them:
 it never guesses, since sealing under the wrong group hands the record to the wrong team.
 
 An update writes a complete new version from a file. `--expect-version` makes the vault refuse it if someone saved
@@ -196,9 +151,9 @@ prints the report as plain text (`--json` has the full record, HTML included).
 
 ```sh
 diagnos exams list --group sg_radiology --summary
-diagnos exams create --patient PATIENT_ID --group sg_radiology \
+diagnos exams create --patient PATIENT_ID \
   --title "Chest CT" --modality CT --exam-date 2026-09-01
-diagnos exams create --patient PATIENT_ID --group sg_radiology --file exam.json
+diagnos exams create --patient PATIENT_ID --file exam.json
 diagnos exams get EXAM_ID
 diagnos exams update EXAM_ID --file exam.json --expect-version VERSION_ID
 diagnos exams delete EXAM_ID --yes
@@ -242,14 +197,14 @@ field cannot break a line. The shapes match the REST API's:
 | `files mkdir` | `{"node_id": …}` |
 | `files download` | `{"node_id": …, "saved_to": …}` |
 | `login` | the `whoami` fields, plus `stored_in` and `shadowed_by` (the variables that would win over the stored token) |
-| `whoami` | `identity`, `key_id`, `workspace_id`, `token_kind`, `token_source`, `security_groups`, `session_expires_at` |
-| `logout` | `{"removed_from": […], "agent_stopped": …, "diagnos_token_still_set": …}` |
+| `whoami` | `identity`, `key_id`, `workspace_id`, `token_source`, `security_groups`, `session_expires_at` |
+| `logout` | `{"removed_from": […], "diagnos_token_still_set": …}` |
 | `groups` | `{"security_groups": […]}` |
-| `status` | `workspace_id`, `key_id`, `identity`, `token_source`, `openbao_configured`, `sdk_version`, `memory`, `agent` — and `security_groups` with `--check` |
+| `status` | `workspace_id`, `key_id`, `identity`, `token_source`, `openbao_configured`, `sdk_version`, `memory` — and `security_groups` with `--check` |
 
 ```sh
-diagnos --json patients list --all | jq -r '.items[].index.document_id'
-diagnos --json exams list --all | jq -r '.items[] | select(.index.meta.patient_id == "PATIENT_ID") | .index.document_id'
+diagnos --json patients list --all | jq -r '.items[].index.patient_id'
+diagnos --json exams list --all | jq -r '.items[] | select(.index.patient_id == "PATIENT_ID") | .index.exam_id'
 diagnos --json files list --exam EXAM_ID --all | jq -r '.items[] | "\(.node.node_id)\t\(.name)"'
 ```
 
@@ -258,7 +213,7 @@ Errors never go to `stdout`: they go to `stderr` as one line, and the exit code 
 ### Exit codes
 
 `0` is success; `2` a configuration problem (no token found, a token pasted wrong, no safe place to store it); `3`
-authentication, permission, session or enrollment; `4` not found;
+authentication, permission, session or trust log; `4` not found;
 `5` quota; `6` rate limited; `7` conflict; `1` anything else, a local file problem included. The full mapping from
 each SDK exception is in [Errors](errors.md#every-exception).
 

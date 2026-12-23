@@ -2,83 +2,81 @@
 
 **English** · [Português (Brasil)](MIGRATING.pt-BR.md)
 
-Two migrations, newest first: from the `apikey-` token to the service account token (`0.2.0`), and from the former
-`imgexam` packages to `diagnos` (`0.1.0`).
+Two migrations, newest first: to the `dgn_sk2_` token and the vault behind `api.diagnos.health` (the next release), and
+from the former `imgexam` packages to `diagnos` (`0.1.0`).
 
-## From the `apikey-` token to the service account token (0.2.0)
+## To the `dgn_sk2_` token and the new vault (unreleased)
 
-`0.2.0` authenticates with a **service account token**: one line, `dgn_sk1_…`, holding a 32-byte seed born in the
-browser of whoever creates it. Four keys derive from that seed — Ed25519 and ML-DSA-65 sign every request (HTTP
-Message Signatures, RFC 9421; the vault requires both signatures), X25519 and ML-KEM-768 open the keys the vault hands
-back. The vault keeps only the public keys. Nothing reusable travels: each request carries a fresh signature and
-nonce, and a copied request is refused.
+The next release speaks the vault's new protocol from end to end, and **only that one**: no earlier token opens a
+session, and earlier releases of this SDK do not work against the new vault. Data did not move either: records and files
+sealed by an earlier release stay unreadable to this one, and the other way round.
 
-The biggest change is what disappears: **the enrollment**. No link, no six-digit code, no admin approving each
-process. When the admin creates the token, the browser seals the keys of the chosen security groups to the token, and
-any process holding it opens its session with one signed request. In exchange, the token is a private key: it is shown
-once, `diagnos login` keeps it in the system keyring or in OpenBao — never in a text file — and revoking it cuts it
-off at the next request.
+Four things are new:
 
-The `apikey-` token keeps working until **2027-04-15**. Until then `diagnos` accepts it and emits a
-`LegacyTokenWarning` (a `DeprecationWarning`) pointing at your own line, plus one log line per process; the vault
-answers it with `Deprecation`, `Sunset` and `Link` headers. After that date the vault refuses it.
+- **The token carries your workspace's fingerprint.** `dgn_sk2_…` is one line of about 145 characters. The SDK uses the
+  fingerprint to check a log your admins sign, and accepts a group key only if that log names it.
+- **The signature covers the host.** A request signed for `api.diagnos.health` is refused anywhere else.
+- **Every record has a key of its own, bound to its place.** An exam's key lives under its patient's, so an exam is always
+  in its patient's security group.
+- **The vault's address** is `https://api.diagnos.health`.
 
-### Three steps
+### Four steps
 
-1. **Create the token.** In the web app, open *Settings → Service accounts*, pick the service account (or create one),
-   create a token and choose the security groups it may read. The page shows it **once**.
-2. **Store it, and drop the old variable.**
+1. **Upgrade** the package, the CLI or the image.
+2. **Create a new token.** In the web app, open *Settings → Service accounts*, pick the service account (or create one)
+   and create a token. The page shows it **once**.
+3. **Store it.**
 
    | Where it runs | How |
    |---|---|
-   | a workstation | `diagnos login` — paste it; it is checked, proven against the vault and kept in the system keyring |
+   | a workstation | `diagnos login` — paste it; it is checked, proven against the vault and kept in the system keyring. Do it even if you logged in before: the keyring files a token under the vault's address, and the address changed |
    | a server | OpenBao: `diagnos login --store openbao` with a writer token — the Compose stack has a `login` service for it ([Deploying](apps/api/deploy/README.md)) |
    | CI, an ephemeral container | `DIAGNOS_TOKEN`, straight from the secret store |
 
-   Then **unset `DIAGNOS_API_TOKEN`**: anything set in the environment wins over a stored token, so while it is set
-   the legacy token is still the one in use (`diagnos login` says so when it sees it).
-3. **Revoke the old key.** Back in *Settings → Service accounts*, revoke the `apikey-` key.
+   Unset `DIAGNOS_API_TOKEN`: nothing reads it any more. If you set `DIAGNOS_VAULT_URL` by hand, point it at
+   `https://api.diagnos.health` or remove it.
+4. **Revoke the old key** in *Settings → Service accounts*.
 
-Code that builds `Diagnos()` with no arguments needs no change. Code that passes the token explicitly:
+If a proxy of yours stands between the SDK and the vault, it has to forward the original `Host` header: a request that
+arrives under another name fails with `CredentialSignatureError`.
 
-```python no-run
-# before (deprecated, works until 2027-04-15)
-vault = Diagnos(token=os.environ["DIAGNOS_API_TOKEN"])
+### What changed in your code
 
-# after
-vault = Diagnos()  # DIAGNOS_TOKEN, then the system keyring, then OpenBao
-vault = Diagnos(token=os.environ["MY_TOKEN"])  # a dgn_sk1_ token from anywhere
-vault = Diagnos.from_env()  # the environment (and OpenBao) only, never the keyring — for servers
-```
-
-### What else changed
-
-| Before (`apikey-`) | After (token) |
+| Before | After |
 |---|---|
-| `Authorization: Bearer apikey-<jwt>` on every request | `Signature-Input` + `Signature` (`alg="ed25519+ml-dsa-65"`, + `Content-Digest` with a body); no `Authorization` |
-| an enrollment: link, six-digit code, an admin approving each process | none: `POST /workspaces/{ws}/session`, signed, returns the keys sealed to the token |
-| the groups an admin picked at each approval | the groups chosen when the token was created; a new group is a new token |
-| `vault.account_id` — the account id from the token | `None`: the identity is the key (`vault.identity`, `vault.key_id`); `vault.token_kind` says which token is in use |
-| `diagnos login` enrolled and kept the session in a background agent | `diagnos login` stores the token; every command opens its own session. `diagnos session start` keeps the old enroll-once flow for the legacy token |
-| auto-unseal on whenever `OPENBAO_ADDR` was set, at `<prefix>/<workspace_id>/<account_id>` | off by default — a restart opens a new session with one signed request, and saved group keys would outlive a revocation; `Diagnos(auto_unseal=True)` turns it on, at `<prefix>/<workspace_id>/<key_id>`. The token itself, on a server, lives at `<prefix>/token` |
-| `DIAGNOS_API_TOKEN` in the deployment's `.env` or Kubernetes Secret | the token in OpenBao; the API's OpenBao token may only read it. Run the bootstrap once with `BAO_ROOT_TOKEN_OVERRIDE` to write the new policies and the writer token ([Compose](apps/api/deploy/compose/README.md)) |
-| a revoked or wrong token: `AuthenticationError` | `CredentialRevokedError`, `CredentialUnknownError`, `ClockSkewError`… — all `CredentialError`, each saying what to do |
+| `DIAGNOS_API_TOKEN`, `Diagnos(token="apikey-…")`, `Settings(api_token=…)`, `LegacyTokenWarning` | gone; a token is `dgn_sk2_…`, in `DIAGNOS_TOKEN`, the keyring or OpenBao |
+| the enrollment: `Diagnos(on_prompt=…)`, `EnrollmentPrompt`, `EnrollmentDeniedError`, `EnrollmentExpiredError` | gone; no person approves a session |
+| `Diagnos(auto_unseal=…)` and the session saved in OpenBao | gone; a restart opens a new session, and OpenBao keeps only the token |
+| `vault.account_id`, `vault.name`, `vault.email`, `vault.token_kind` | `vault.identity` and `vault.key_id` |
+| `vault.exams.create(…, security_group=…)`, required | optional, and only a check: the exam goes to its patient's group; a different one raises `InputError` |
+| `index.document_id` in JSON | `index.patient_id`, and `index.exam_id` on an exam. In Python, `index.document_id` still works |
+| `index.meta["patient_id"]`, `index.meta["report_status"]` | `index.patient_id`, `index.report.status` (or `exam.report_status`) |
+| `index.is_archived`, `index.is_deleted` in JSON | `index.lifecycle.is_archived`, `index.lifecycle.is_deleted`. In Python, both names still work |
+| `node.mime_type` | sealed now: `drive.metadata_of(node).mime_type` |
+| any file on an exam | PDF, DICOM, images and videos; another type raises `InputError` (upload it to the patient, without `exam_id`) |
+| updating a published exam | `ConflictError` `DocumentPublished`, unless you pass `revision=True` |
 
-The session HMAC (`X-Signature-*`) and everything end-to-end encrypted are unchanged.
+In the command line, `diagnos session start`, `diagnos session lock`, `DIAGNOS_AGENT` and `DIAGNOS_AGENT_IDLE_MINUTES` are
+gone, and `--json` no longer has `token_kind`, `agent` or `agent_stopped`. In the REST API, `GET /v1/session` returns
+`key_id` instead of `account_id`, and `security_group` is optional when creating an exam.
+
+In a deployment, OpenBao's policy got narrower (the API may only read the token) and `.env` no longer needs
+`DIAGNOS_WORKSPACE_ID` or `DIAGNOS_ACCOUNT_ID` — [Compose](apps/api/deploy/compose/README.md#the-diagnos-token) has the
+upgrade.
 
 ### Errors you may meet while migrating
 
 | Exception | What it means | What to do |
 |---|---|---|
 | `ConfigError` "No diagnos token found" | not in `DIAGNOS_TOKEN`, the keyring or OpenBao | `diagnos login`, or set `DIAGNOS_TOKEN` |
+| `TokenError` "is not a diagnos service account token" | a `dgn_sk1_` or `apikey-` token | create a new token |
 | `TokenError` "truncated or was pasted wrong" | the CRC does not match: part of the token is missing | copy it again, whole |
-| `TokenError` naming `DIAGNOS_API_TOKEN` | an `apikey-` token went where a `dgn_sk1_` one belongs | put it back in `DIAGNOS_API_TOKEN`, or use the new token |
-| `ConfigError` "holds a service account token" | a `dgn_sk1_` token went into `DIAGNOS_API_TOKEN` | move it to `DIAGNOS_TOKEN` |
 | `TokenStoreError` | `diagnos login` found no keyring that encrypts at rest and no OpenBao | use a secure keyring or configure OpenBao; in CI, `DIAGNOS_TOKEN` |
-| `CredentialSignatureError` | a signature does not verify for this key | store the token again, whole |
+| `CredentialSignatureError` | a signature does not verify: another token, or a request that changed on the way | store the token again, whole; look for a proxy that rewrites requests or their `Host` |
+| `CredentialUnknownError` | the vault has no such key | check `DIAGNOS_VAULT_URL` points where the token was created |
+| `TrustError` | the log your admins sign does not lead to this token | create a new token; if it persists, have an admin compare the workspace's fingerprint |
+| `GroupKeyUnavailable` | the token was not granted the group, or its key was not delivered yet | ask an admin |
 | `ClockSkewError` | this machine's clock is more than 60 s off; the message shows by how much | turn on automatic time (NTP) |
-| `CredentialRevokedError` / `CredentialExpiredError` | the token was revoked or expired | create a new token and store it |
-| `ScopeMissingError` | the token lacks a permission (named in the message) | ask a workspace admin for a new token with it |
 
 ## From imgexam (0.1.0)
 

@@ -20,8 +20,8 @@ pacote traz todas as portas de entrada; você instala só as camadas que usa.
 | A linha de comando | `pip install "diagnos[cli]"` | `diagnos login`, `diagnos patients list`, … |
 | A API REST | `pip install "diagnos[api]"` | `diagnos-api` — FastAPI com mTLS obrigatório |
 
-Os extras se combinam (`"diagnos[cli,api]"`). Mais dois ficam por cima: `openbao` (o token e o auto-unseal no
-OpenBao, para servidores) e `dev-certs` (`diagnos-api dev-certs`, certificados locais). Com o [uv](https://docs.astral.sh/uv/):
+Os extras se combinam (`"diagnos[cli,api]"`). Mais dois ficam por cima: `openbao` (o token no OpenBao, para
+servidores) e `dev-certs` (`diagnos-api dev-certs`, certificados locais). Com o [uv](https://docs.astral.sh/uv/):
 `uv add "diagnos[sdk]"` num projeto, `uv tool install "diagnos[cli]"` para a linha de comando. A API REST também sai
 como imagem de container assinada: `ghcr.io/diagnos-tech/diagnos-api`.
 

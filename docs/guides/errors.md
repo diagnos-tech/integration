@@ -14,8 +14,8 @@ classDiagram
     DiagnosError <|-- ConfigError
     ConfigError <|-- TokenError
     ConfigError <|-- TokenStoreError
-    DiagnosError <|-- EnrollmentDeniedError
-    DiagnosError <|-- EnrollmentExpiredError
+    DiagnosError <|-- InputError
+    DiagnosError <|-- TrustError
     DiagnosError <|-- SessionExpiredError
     DiagnosError <|-- GroupKeyUnavailable
     DiagnosError <|-- CryptoError
@@ -50,17 +50,17 @@ refusing the service account token itself; each one is *also* an `Authentication
 
 | Class | Raised when | What to do | CLI exit | API status |
 |---|---|---|---|---|
-| `ConfigError` | no token in `DIAGNOS_TOKEN`, the system keyring or OpenBao (nor the legacy `DIAGNOS_API_TOKEN`); an invalid env var; OpenBao configured without the `openbao` extra, denied or unreachable | fix the configuration; the message says where it looked | `2` | exits `2` at startup |
+| `ConfigError` | no token in `DIAGNOS_TOKEN`, the system keyring or OpenBao; an invalid env var; OpenBao configured without the `openbao` extra, denied or unreachable | fix the configuration; the message says where it looked | `2` | exits `2` at startup |
 | `TokenError` | the text is not a service account token: wrong prefix, cut short or pasted wrong (the CRC does not match), a bad workspace — `reason` says which | copy the token again, whole, from where it was saved | `2` | exits `2` at startup |
 | `TokenStoreError` | `diagnos login` / `save_token` found no safe place: no keyring that encrypts at rest and no OpenBao | use a secure keyring, or configure OpenBao; `DIAGNOS_TOKEN` in CI | `2` | — |
-| `EnrollmentDeniedError` | legacy token only: an admin denied the enrollment | nothing to retry — ask why | `3` | startup fails |
-| `EnrollmentExpiredError` | legacy token only: nobody approved before `expires_at` | run again for a new link and code | `3` | startup fails |
+| `InputError` | what you asked cannot be done as asked, found before anything was encrypted: an exam's `security_group` that is not its patient's, a file type an exam does not take | fix the call; the message says the way out | `1` | `400` `invalid_input` |
+| `TrustError` | the log your workspace's admins sign, or a key it should name, does not check out; nothing was opened with it | do not retry; ask an admin to compare the workspace's fingerprint, and create a new token if it changed | `3` | `502` `trust_error` |
 | `SessionExpiredError` | a signed call with no live session | `unlock()` again (resource calls do it for you) | `3` | `401` `session_expired` |
-| `GroupKeyUnavailable` | the data's security group is not in the token's scope | a new token that includes it | `3` | `403` `group_key_unavailable` |
+| `GroupKeyUnavailable` | the token was not granted the data's security group, or its key was not delivered yet | ask an admin to grant the group or deliver its key | `3` | `403` `group_key_unavailable` |
 | `CryptoError` | an envelope did not open: wrong key or tampered bytes, deliberately indistinguishable | do not retry; report it | `1` | `500` `crypto_error` |
 | `ProtocolError` | the vault answered something the protocol does not allow | do not retry; report it with the SDK version, or upgrade | `1` | `502` `protocol_error` |
 | `ValidationError` | the vault refused the request as invalid (400, 413) | fix the input | `1` | `400` |
-| `AuthenticationError` | token, session or signature rejected (401) | check the token; the legacy token re-enrolls | `3` | `401` |
+| `AuthenticationError` | token, session or signature rejected (401) | check the token | `3` | `401` |
 | `QuotaError` | the workspace has no credit for this (402); nothing was done | buy credit, or wait for the budget | `5` | `402` |
 | `DiagnosPermissionError` | this service account may not do this here (403), incl. another workspace's token or a missing permission | ask an admin | `3` | `403` |
 | `NotFoundError` | no such document, version or file (404) | check the id | `4` | `404` |
@@ -94,8 +94,9 @@ signature each time, and raises only when retrying stopped making sense.
 | `401 SignatureTimestampSkew` | resyncs the clock, retries once | `AuthenticationError` |
 | `401 CredentialClockSkew` | resyncs the clock, retries once | `ClockSkewError` |
 | `401 CredentialReplayed` | nothing: the first copy may have gone through | `CredentialReplayError` |
-| `401 SessionNotFound` | opens a new session with the token and retries once (not with the legacy token) | `AuthenticationError` |
+| `401 SessionNotFound` | opens a new session with the token and retries once | `AuthenticationError` |
 | `409 ReplayDetected` | retries once with a new nonce | `ConflictError` |
+| `409 StaleGroupGeneration` on a creation | an admin rotated the group's key meanwhile: reads the new one, retries once | `ConflictError` |
 | `429` | waits `Retry-After` if sent, else 0.5 s, 1 s, 2 s with jitter — three retries | `RateLimitError` |
 | any `5xx` | one retry after 1 s | `VaultError` |
 | `409 DocumentVersionPending` on a write | another writer holds the slot: retries after 1.5 s and 3 s | `ConflictError` |
@@ -105,7 +106,8 @@ signature each time, and raises only when retrying stopped making sense.
 A conflict is one class with many causes; `code` says which. What is left for you: `ConflictError` with
 `DocumentVersionMismatch` means *someone saved in between* — read again, merge, write again
 ([example](patients.md#safe-concurrent-writes)). `ConflictError` with `UploadIncomplete` means a file's bytes never
-reached storage — upload that file again. `RateLimitError` and `VaultError` are worth one more try after a longer
+reached storage — upload that file again. `ConflictError` with `DocumentPublished` means the exam is published, and
+frozen: pass `revision=True` to `exams.update` to open a correction. `RateLimitError` and `VaultError` are worth one more try after a longer
 pause.
 
 ## Credential failures
@@ -117,7 +119,7 @@ because each is also an `AuthenticationError` or a `DiagnosPermissionError`.
 
 | Class | Vault `code` | Also | Meaning | What to do |
 |---|---|---|---|---|
-| `CredentialSignatureError` | `CredentialSignatureInvalid` | `AuthenticationError` | a signature does not verify | store the token again (`diagnos login`); look for a proxy that changes requests |
+| `CredentialSignatureError` | `CredentialSignatureInvalid` | `AuthenticationError` | a signature does not verify | store the token again (`diagnos login`); look for a proxy that changes requests or their `Host` header |
 | `CredentialReplayError` | `CredentialReplayed` | `AuthenticationError` | the vault already saw this nonce | something resent the request; the SDK does not retry it |
 | `ClockSkewError` | `CredentialClockSkew` | `AuthenticationError` | this clock is outside ±60 s | enable NTP; `skew_seconds` and `server_time` say by how much |
 | `CredentialRevokedError` | `CredentialKeyRevoked` | `AuthenticationError` | an admin revoked this token | create a new token and store it |

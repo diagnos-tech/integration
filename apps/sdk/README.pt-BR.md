@@ -30,7 +30,7 @@ with Diagnos() as vault:
 ```sh
 uv add "diagnos[sdk]"                   # ou: pip install "diagnos[sdk]" — ou deixe o `diagnos setup sdk` fazer
 uv add "diagnos[sdk,openbao]"           # com o OpenBao, onde um servidor guarda o token
-export DIAGNOS_TOKEN="dgn_sk1_…"        # emitido por um admin do workspace — ou `diagnos login`, que o guarda no chaveiro
+export DIAGNOS_TOKEN="dgn_sk2_…"        # emitido por um admin do workspace — ou `diagnos login`, que o guarda no chaveiro
 ```
 
 Sem o extra `sdk`, `import diagnos` continua funcionando (é a instalação base), e `from diagnos import Diagnos` lança
@@ -47,7 +47,7 @@ Sem o extra `sdk`, `import diagnos` continua funcionando (é a instalação base
 from diagnos import Diagnos
 
 vault = Diagnos()  # acha o token (DIAGNOS_TOKEN, o chaveiro, o OpenBao); ainda sem rede
-vault.unlock()  # uma requisição assinada abre a sessão — sem aprovação, sem código
+vault.unlock()  # abre a sessão — sem aprovação, sem código
 
 for row in vault.patients.list():
     print(row.id, row.summary.display_name if row.summary else "—")
@@ -75,7 +75,7 @@ computador quântico um dia — não basta. Você raramente chama `unlock()` à 
 | [Início rápido](https://github.com/diagnos-tech/integration/blob/main/docs/guides/quickstart.pt-BR.md) | do token ao primeiro paciente e arquivo cifrados |
 | [Conceitos](https://github.com/diagnos-tech/integration/blob/main/docs/guides/concepts.pt-BR.md) | workspaces, grupos, chaves, versões, rascunhos, nós |
 | [Autenticação](https://github.com/diagnos-tech/integration/blob/main/docs/guides/authentication.pt-BR.md) | o token, onde ele mora, por que clássico + pós-quântico |
-| [Sessões](https://github.com/diagnos-tech/integration/blob/main/docs/guides/sessions.pt-BR.md) | unlock, lock, expiração, auto-unseal com OpenBao |
+| [Sessões](https://github.com/diagnos-tech/integration/blob/main/docs/guides/sessions.pt-BR.md) | unlock, lock, expiração, reinícios |
 | [Pacientes](https://github.com/diagnos-tech/integration/blob/main/docs/guides/patients.pt-BR.md) · [Exames](https://github.com/diagnos-tech/integration/blob/main/docs/guides/exams.pt-BR.md) · [Arquivos](https://github.com/diagnos-tech/integration/blob/main/docs/guides/files.pt-BR.md) | os três recursos |
 | [Erros](https://github.com/diagnos-tech/integration/blob/main/docs/guides/errors.pt-BR.md) | toda exceção, o que é retentado, diferença de relógio |
 | [Configuração](https://github.com/diagnos-tech/integration/blob/main/docs/guides/configuration.pt-BR.md) | toda variável de ambiente e o `Settings` |

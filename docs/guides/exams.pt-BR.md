@@ -19,14 +19,14 @@ patient = vault.patients.create(
 exam = vault.exams.create(
     ExamRecord(title="TC de tórax", modality="CT", exam_date="2026-09-01", report_html="<p>Sem alterações.</p>"),
     patient_id=patient.id,  # obrigatório, e o único campo enviado em claro
-    security_group="sg_radiology",
 )
 print(exam.id, exam.patient_id, exam.version_id)
 ```
 
 `patient_id` é obrigatório e viaja em claro de propósito: é como o cofre liga um exame ao paciente — para rotear e
-autorizar — sem abrir nenhum dos dois. Todo o resto, a modalidade inclusive, é selado. Como qualquer documento, um
-exame pertence a exatamente um security group.
+autorizar — sem abrir nenhum dos dois. Todo o resto, a modalidade inclusive, é selado. Um exame mora no security group do
+paciente, porque a chave dele é selada sob a do paciente. `security_group=` é aceito como conferência: um grupo que não
+seja o do paciente lança `InputError`.
 
 ### O registro
 
@@ -70,14 +70,14 @@ Rascunhos, versões e o `index` se comportam exatamente como nos [pacientes](pat
 ```python
 for row in vault.exams.iter_all(security_group="sg_radiology"):
     summary = row.summary  # título, modalidade e data, decifrados localmente
-    print(row.id, row.index.meta.get("patient_id"), summary.title if summary else "—")
+    print(row.id, row.index.patient_id, summary.title if summary else "—")
 
-of_patient = [row for row in vault.exams.iter_all() if row.index.meta.get("patient_id") == patient.id]
+of_patient = [row for row in vault.exams.iter_all() if row.index.patient_id == patient.id]
 print(len(of_patient), "exame(s) de", patient.id)
 ```
 
 As listas filtram por `security_group` e `include_deleted`. Não existe filtro por paciente no servidor; o id do
-paciente está no `meta` em claro de cada linha, então filtrar localmente só custa o percurso.
+paciente está no `index` de cada linha, então filtrar localmente só custa o percurso.
 
 ## Atualizar
 
@@ -91,6 +91,10 @@ Como nos pacientes: uma versão nova e completa toda vez, e `expected_latest_ver
 concorrente num `ConflictError` em vez de uma sobrescrita silenciosa — veja [Gravações concorrentes
 seguras](patients.pt-BR.md#gravações-concorrentes-seguras). Exames não têm tags.
 
+Um exame **publicado** fica congelado: `update` lança `ConflictError` com `code` `"DocumentPublished"`. Passe
+`revision=True` para abrir uma retificação de propósito; o exame volta a rascunho e precisa ser publicado de novo no app
+web.
+
 ## Arquivar, apagar, restaurar
 
 ```python
@@ -103,7 +107,7 @@ vault.exams.restore(exam.id)
 ## Arquivos de um exame
 
 Imagens, séries DICOM e PDFs não fazem parte do registro: são [arquivos](files.pt-BR.md) ligados ao exame por
-`exam_id`, cada um sob a própria chave.
+`exam_id`, cada um sob a própria chave. São anexos privados: a plataforma não os processa.
 
 ```python
 drive = vault.drives.drive("sg_radiology")

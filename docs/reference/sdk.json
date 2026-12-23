@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "commit": "202ec0d",
+    "commit": "a9cc1ae",
     "package": "diagnos",
     "version": "0.2.0"
   },
@@ -16,8 +16,8 @@
             "VaultError"
           ],
           "doc": {
-            "en": "401 — token, session or signature rejected; usually re-enroll.",
-            "pt-br": "401 — token, sessão ou assinatura recusados; em geral, refaça o enrollment."
+            "en": "401 — token, session or signature rejected.",
+            "pt-br": "401 — token, sessão ou assinatura recusados."
           },
           "kind": "exception",
           "members": [],
@@ -198,8 +198,8 @@
             },
             {
               "doc": {
-                "en": "Ids of every security group this session holds a DEK for; `[]` before `unlock()`.",
-                "pt-br": "Ids de todo security group para o qual esta sessão tem uma DEK; `[]` antes de `unlock()`."
+                "en": "Ids of every security group this session holds a key for; `[]` before `unlock()`.",
+                "pt-br": "Ids de todo security group cuja chave esta sessão tem; `[]` antes de `unlock()`."
               },
               "kind": "property",
               "name": "security_groups",
@@ -234,8 +234,8 @@
             },
             {
               "doc": {
-                "en": "Opens a session with the token (or restores it from OpenBao) and returns the live `Keyring`.",
-                "pt-br": "Abre uma sessão com o token (ou a restaura do OpenBao) e devolve o `Keyring` vivo."
+                "en": "Opens a session with the token, unless one is live, and returns the `Keyring`.",
+                "pt-br": "Abre uma sessão com o token, a menos que haja uma viva, e devolve o `Keyring`."
               },
               "kind": "method",
               "name": "unlock",
@@ -261,7 +261,7 @@
             }
           ],
           "name": "Diagnos",
-          "signature": "(settings: Settings | None = None, *, token: TokenLike | None = None, on_prompt: PromptCallback | None = None, auto_unseal: bool | None = None, transport: VaultTransport | None = None, session: SessionManager | None = None)"
+          "signature": "(settings: Settings | None = None, *, token: TokenLike | None = None, transport: VaultTransport | None = None, session: SessionManager | None = None)"
         },
         {
           "bases": [
@@ -283,15 +283,6 @@
           },
           "kind": "class",
           "members": [
-            {
-              "doc": {
-                "en": "Every request carries a `created` timestamp.",
-                "pt-br": "Toda requisição leva um timestamp `created`."
-              },
-              "kind": "attribute",
-              "name": "signs_requests",
-              "signature": ": Final"
-            },
             {
               "doc": {
                 "en": "Check the prefix and CRC, then derive the keys — a `TokenError` before any network call otherwise.",
@@ -326,6 +317,15 @@
               },
               "kind": "property",
               "name": "workspace_id",
+              "signature": ": str"
+            },
+            {
+              "doc": {
+                "en": "The workspace's fingerprint when the token was made; the trust log must start from it.",
+                "pt-br": "A impressão digital do workspace quando o token foi feito; o log de confiança tem de partir dela."
+              },
+              "kind": "property",
+              "name": "identity_digest",
               "signature": ": str"
             },
             {
@@ -402,7 +402,7 @@
             }
           ],
           "name": "DiagnosToken",
-          "signature": "(key_id: str, workspace_id: str, keys: token_keys.TokenKeys, *, source: str)"
+          "signature": "(key_id: str, workspace_id: str, keys: token_keys.TokenKeys, *, identity_digest: str, source: str)"
         },
         {
           "bases": [
@@ -433,7 +433,7 @@
                 "pt-br": ""
               },
               "kind": "attribute",
-              "name": "rev",
+              "name": "revision",
               "signature": ": int"
             },
             {
@@ -442,7 +442,7 @@
                 "pt-br": ""
               },
               "kind": "attribute",
-              "name": "size",
+              "name": "size_bytes",
               "signature": ": int"
             },
             {
@@ -465,27 +465,18 @@
             }
           ],
           "name": "DocumentDraft",
-          "signature": "(*, rev: int, size: int, updated_at: str, updated_by: str)"
+          "signature": "(*, revision: int, size_bytes: int, updated_at: str, updated_by: str)"
         },
         {
           "bases": [
             "BaseModel"
           ],
           "doc": {
-            "en": "What the vault knows about a patient/exam/template (`docs/PROTOCOL.md §8`): keys, streams, clear metadata.\n\nEvery field here is something the vault itself reads to route and\nauthorize. The clinical content never appears on this model: it lives in\nthe sealed object of each version, and a short sealed summary (name,\ntitle) lives in `encrypted_index`, which only a DEK holder opens.\n\nExactly one `security_group_id` per document: sharing a patient with\nanother team means copying it, never sharing its key.",
-            "pt-br": "O que o cofre sabe sobre um paciente/exame/modelo (`docs/PROTOCOL.md §8`): chaves, fluxos, metadado em claro.\n\nTodo campo aqui é algo que o próprio cofre lê para rotear e autorizar. O\nconteúdo clínico nunca aparece neste modelo: ele vive no objeto selado de\ncada versão, e um resumo selado curto (nome, título) vive em\n`encrypted_index`, que só quem tem a DEK abre.\n\nExatamente um `security_group_id` por documento: compartilhar um\npaciente com outra equipe é copiá-lo, nunca compartilhar a chave."
+            "en": "What the vault knows about a patient/exam (`docs/PROTOCOL.md §8`): wrapped keys, streams, clear metadata.\n\nEvery field here is something the vault itself reads to route and\nauthorize. The clinical content never appears on this model: it lives in\nthe sealed object of each version, and a short sealed summary (name,\ntitle) lives in `encrypted_summary`, which only a holder of the record's\nkey opens. A patient's key is wrapped under its group's key\n(`wrapped_patient_key`, at `key_generation`); an exam's, under its\npatient's (`wrapped_document_key`).",
+            "pt-br": "O que o cofre sabe de um paciente/exame (`docs/PROTOCOL.md §8`): chaves embrulhadas, fluxos, metadado em claro.\n\nTodo campo aqui é algo que o próprio cofre lê para rotear e autorizar. O\nconteúdo clínico nunca aparece neste modelo: ele vive no objeto selado de\ncada versão, e um resumo selado curto (nome, título) vive em\n`encrypted_summary`, que só quem tem a chave do registro abre. A chave de\num paciente vem embrulhada pela do grupo (`wrapped_patient_key`, na\n`key_generation`); a de um exame, pela do paciente dele\n(`wrapped_document_key`)."
           },
           "kind": "class",
           "members": [
-            {
-              "doc": {
-                "en": "",
-                "pt-br": ""
-              },
-              "kind": "attribute",
-              "name": "document_id",
-              "signature": ": str"
-            },
             {
               "doc": {
                 "en": "",
@@ -502,7 +493,7 @@
               },
               "kind": "attribute",
               "name": "resource",
-              "signature": ": Literal['patients', 'exams', 'templates']"
+              "signature": ": Literal['patients', 'exams']"
             },
             {
               "doc": {
@@ -519,8 +510,8 @@
                 "pt-br": ""
               },
               "kind": "attribute",
-              "name": "encrypted_keys",
-              "signature": ": dict[str, EncryptedPayload]"
+              "name": "patient_id",
+              "signature": ": str"
             },
             {
               "doc": {
@@ -528,8 +519,62 @@
                 "pt-br": ""
               },
               "kind": "attribute",
-              "name": "encrypted_index",
-              "signature": ": EncryptedPayload | None = None"
+              "name": "exam_id",
+              "signature": ": str | None = None"
+            },
+            {
+              "doc": {
+                "en": "",
+                "pt-br": ""
+              },
+              "kind": "attribute",
+              "name": "wrapped_patient_key",
+              "signature": ": AeadEnvelope | None = None"
+            },
+            {
+              "doc": {
+                "en": "",
+                "pt-br": ""
+              },
+              "kind": "attribute",
+              "name": "key_generation",
+              "signature": ": int | None = None"
+            },
+            {
+              "doc": {
+                "en": "",
+                "pt-br": ""
+              },
+              "kind": "attribute",
+              "name": "wrapped_document_key",
+              "signature": ": AeadEnvelope | None = None"
+            },
+            {
+              "doc": {
+                "en": "",
+                "pt-br": ""
+              },
+              "kind": "attribute",
+              "name": "wrapped_media_output_key",
+              "signature": ": AeadEnvelope | None = None"
+            },
+            {
+              "doc": {
+                "en": "",
+                "pt-br": ""
+              },
+              "kind": "attribute",
+              "name": "encrypted_summary",
+              "signature": ": AeadEnvelope"
+            },
+            {
+              "doc": {
+                "en": "",
+                "pt-br": ""
+              },
+              "kind": "attribute",
+              "name": "security_context",
+              "signature": ": SecurityContext"
             },
             {
               "doc": {
@@ -546,8 +591,26 @@
                 "pt-br": ""
               },
               "kind": "attribute",
-              "name": "meta",
-              "signature": ": dict[str, Any] = {}"
+              "name": "lifecycle",
+              "signature": ": DocumentLifecycle = …"
+            },
+            {
+              "doc": {
+                "en": "",
+                "pt-br": ""
+              },
+              "kind": "attribute",
+              "name": "report",
+              "signature": ": DocumentReport | None = None"
+            },
+            {
+              "doc": {
+                "en": "",
+                "pt-br": ""
+              },
+              "kind": "attribute",
+              "name": "assigned_specialist_ids",
+              "signature": ": list[str] = []"
             },
             {
               "doc": {
@@ -587,21 +650,30 @@
             },
             {
               "doc": {
-                "en": "",
-                "pt-br": ""
+                "en": "The record's own id: the exam's, or the patient's.",
+                "pt-br": "O id do exame, ou o do paciente."
               },
-              "kind": "attribute",
-              "name": "is_archived",
-              "signature": ": bool = False"
+              "kind": "property",
+              "name": "document_id",
+              "signature": ": str"
             },
             {
               "doc": {
-                "en": "",
-                "pt-br": ""
+                "en": "Shorthand for `lifecycle.is_archived`.",
+                "pt-br": "Atalho para `lifecycle.is_archived`."
               },
-              "kind": "attribute",
+              "kind": "property",
+              "name": "is_archived",
+              "signature": ": bool"
+            },
+            {
+              "doc": {
+                "en": "Shorthand for `lifecycle.is_deleted`.",
+                "pt-br": "Atalho para `lifecycle.is_deleted`."
+              },
+              "kind": "property",
               "name": "is_deleted",
-              "signature": ": bool = False"
+              "signature": ": bool"
             },
             {
               "doc": {
@@ -641,15 +713,15 @@
             }
           ],
           "name": "DocumentIndex",
-          "signature": "(*, document_id: str, workspace_id: str, resource: Literal['patients', 'exams', 'templates'], security_group_id: str, encrypted_keys: dict[str, EncryptedPayload], encrypted_index: EncryptedPayload | None = None, streams: dict[Literal['data', 'file'], DocumentStream] = {}, meta: dict[str, Any] = {}, created_at: str, created_by: str, updated_at: str, updated_by: str | None = None, is_archived: bool = False, is_deleted: bool = False)"
+          "signature": "(*, workspace_id: str, resource: Literal['patients', 'exams'], security_group_id: str, patient_id: str, exam_id: str | None = None, wrapped_patient_key: AeadEnvelope | None = None, key_generation: int | None = None, wrapped_document_key: AeadEnvelope | None = None, wrapped_media_output_key: AeadEnvelope | None = None, encrypted_summary: AeadEnvelope, security_context: SecurityContext, streams: dict[Literal['data', 'file'], DocumentStream] = {}, lifecycle: DocumentLifecycle = …, report: DocumentReport | None = None, assigned_specialist_ids: list[str] = [], created_at: str, created_by: str, updated_at: str, updated_by: str | None = None)"
         },
         {
           "bases": [
             "BaseModel"
           ],
           "doc": {
-            "en": "One row of a list: the index plus its decrypted summary — no version downloaded.\n\n`summary` is `None` when the document predates `encrypted_index` or\nbelongs to a security group this session holds no key for.",
-            "pt-br": "Uma linha de lista: o índice mais o resumo decifrado — nenhuma versão baixada.\n\n`summary` é `None` quando o documento é anterior ao `encrypted_index` ou\npertence a um security group para o qual esta sessão não tem chave."
+            "en": "One row of a list: the index plus its decrypted summary — no version downloaded.\n\n`summary` is `None` when the document belongs to a security group this\nsession holds no key for.",
+            "pt-br": "Uma linha de lista: o índice mais o resumo decifrado — nenhuma versão baixada.\n\n`summary` é `None` quando o documento pertence a um security group cuja\nchave esta sessão não tem."
           },
           "kind": "class",
           "members": [
@@ -689,8 +761,8 @@
             "BaseModel"
           ],
           "doc": {
-            "en": "One independent line of versions inside a document (`docs/PROTOCOL.md §8`).\n\nExams and templates have a single stream, `data`. Patients have two:\n`data` (the structured record this SDK reads and writes) and `file` (the\nweb editor's rich document, not exposed by the SDK yet).",
-            "pt-br": "Uma linha independente de versões dentro de um documento (`docs/PROTOCOL.md §8`).\n\nExames e modelos têm um fluxo só, `data`. Pacientes têm dois: `data` (o\nregistro estruturado que este SDK lê e grava) e `file` (o documento rico\ndo editor web, ainda não exposto pelo SDK)."
+            "en": "One independent line of versions inside a document (`docs/PROTOCOL.md §8`).\n\nExams have a single stream, `data`. Patients have two:\n`data` (the structured record this SDK reads and writes) and `file` (the\nweb editor's rich document, not exposed by the SDK yet).",
+            "pt-br": "Uma linha independente de versões dentro de um documento (`docs/PROTOCOL.md §8`).\n\nExames têm um fluxo só, `data`. Pacientes têm dois: `data` (o\nregistro estruturado que este SDK lê e grava) e `file` (o documento rico\ndo editor web, ainda não exposto pelo SDK)."
           },
           "kind": "class",
           "members": [
@@ -777,7 +849,7 @@
                 "pt-br": ""
               },
               "kind": "attribute",
-              "name": "size",
+              "name": "size_bytes",
               "signature": ": int"
             },
             {
@@ -800,7 +872,7 @@
             }
           ],
           "name": "DocumentVersion",
-          "signature": "(*, version_id: str, size: int, created_at: str, created_by: str)"
+          "signature": "(*, version_id: str, size_bytes: int, created_at: str, created_by: str)"
         },
         {
           "bases": [],
@@ -839,30 +911,30 @@
             },
             {
               "doc": {
-                "en": "Uploads one file; `name` defaults to the path's file name, `mime_type` to a guess from it.",
-                "pt-br": "Sobe um arquivo; `name` é, por padrão, o nome do arquivo do path, e `mime_type` um palpite por ele."
+                "en": "Uploads one file; `name` defaults to the path's file name, `mime_type` to a guess from it.\n\n`patient_id` makes it that patient's file; `exam_id`, an attachment\nof that exam (PDF, DICOM, image or video) and so of its patient.\nWithout either it belongs to the group.",
+                "pt-br": "Sobe um arquivo; `name` é, por padrão, o nome do arquivo do path, e `mime_type` um palpite por ele.\n\n`patient_id` faz dele um arquivo desse paciente; `exam_id`, um anexo\ndesse exame (PDF, DICOM, imagem ou vídeo) e portanto do paciente dele.\nSem nenhum dos dois ele é do grupo."
               },
               "kind": "method",
               "name": "upload",
-              "signature": "(source: str | os.PathLike[str] | bytes | BinaryIO, *, name: str | None = None, mime_type: str | None = None, exam_id: str | None = None, parent_id: str | None = None) -> DriveNode"
+              "signature": "(source: str | os.PathLike[str] | bytes | BinaryIO, *, name: str | None = None, mime_type: str | None = None, patient_id: str | None = None, exam_id: str | None = None, parent_id: str | None = None) -> DriveNode"
             },
             {
               "doc": {
-                "en": "Uploads a batch (reserved 100 at a time), optionally linked to an exam or placed in a folder.",
-                "pt-br": "Sobe um lote (reservado de 100 em 100), opcionalmente ligado a um exame ou dentro de uma pasta."
+                "en": "Uploads a batch (reserved 100 at a time) to one place: see `upload` for what each argument means.",
+                "pt-br": "Sobe um lote (reservado de 100 em 100) para um lugar só: ver `upload` para o que cada argumento significa."
               },
               "kind": "method",
               "name": "upload_many",
-              "signature": "(sources: Iterable[UploadInput], *, exam_id: str | None = None, parent_id: str | None = None) -> list[DriveNode]"
+              "signature": "(sources: Iterable[UploadInput], *, patient_id: str | None = None, exam_id: str | None = None, parent_id: str | None = None) -> list[DriveNode]"
             },
             {
               "doc": {
-                "en": "Creates a folder and returns its node id — pass it as `parent_id` to upload into it.\n\nThe vault cannot tell two folder names apart (it only sees\nciphertext), so calling this twice creates two folders.",
-                "pt-br": "Cria uma pasta e devolve o id do nó — passe-o como `parent_id` para subir dentro dela.\n\nO cofre não distingue dois nomes de pasta (só vê ciphertext), então\nchamar isto duas vezes cria duas pastas."
+                "en": "Creates a folder and returns its node id — pass it as `parent_id` to upload into it.\n\nA folder and what goes in it share one owner: pass the same\n`patient_id` to both.\n\nThe vault cannot tell two folder names apart (it only sees\nciphertext), so calling this twice creates two folders.",
+                "pt-br": "Cria uma pasta e devolve o id do nó — passe-o como `parent_id` para subir dentro dela.\n\nUma pasta e o que vai dentro dela têm um dono só: passe o mesmo\n`patient_id` para os dois.\n\nO cofre não distingue dois nomes de pasta (só vê ciphertext), então\nchamar isto duas vezes cria duas pastas."
               },
               "kind": "method",
               "name": "create_folder",
-              "signature": "(name: str, *, parent_id: str | None = None) -> str"
+              "signature": "(name: str, *, patient_id: str | None = None, parent_id: str | None = None) -> str"
             },
             {
               "doc": {
@@ -881,6 +953,15 @@
               "kind": "method",
               "name": "name_of",
               "signature": "(node: DriveNode) -> str"
+            },
+            {
+              "doc": {
+                "en": "Opens the node's sealed name and MIME type.",
+                "pt-br": "Abre o nome e o tipo MIME selados do nó."
+              },
+              "kind": "method",
+              "name": "metadata_of",
+              "signature": "(node: DriveNode) -> FileMetadata"
             },
             {
               "doc": {
@@ -909,8 +990,8 @@
             "BaseModel"
           ],
           "doc": {
-            "en": "One file or folder of a workspace (`docs/PROTOCOL.md §9`) — the vault's index of it, never its content.\n\nEvery node has its own DEK, wrapped for its security group in\n`encrypted_keys`; the name stays sealed in `encrypted_name` until\n`name_of` opens it on demand (doing it eagerly for a whole page would\nmean an AES-GCM per row nobody asked for). A folder has no content and\nno upload fields; a file's `size` is what the vault measured, never just\nwhat was declared.",
-            "pt-br": "Um arquivo ou pasta de um workspace (`docs/PROTOCOL.md §9`) — o índice que o cofre tem dele, nunca o conteúdo.\n\nTodo nó tem a própria DEK, embrulhada para o security group em\n`encrypted_keys`; o nome fica selado em `encrypted_name` até `name_of`\nabri-lo sob demanda (fazer isso para uma página inteira significaria um\nAES-GCM por linha que ninguém pediu). Uma pasta não tem conteúdo nem\ncampos de upload; o `size` de um arquivo é o que o cofre mediu, nunca só\no declarado."
+            "en": "One file or folder of a workspace (`docs/PROTOCOL.md §9`) — the vault's index of it, never its content.\n\nEvery node has its own key, wrapped under its owner's: the patient's when\n`patient_id` is set, else its group's at `key_generation`. Name and MIME\ntype stay sealed in `encrypted_metadata` until `name_of` opens them on\ndemand. A folder has no content; a file's size is what the vault\nmeasured (`size`), never just what was declared.",
+            "pt-br": "Um arquivo ou pasta de um workspace (`docs/PROTOCOL.md §9`) — o índice que o cofre tem dele, nunca o conteúdo.\n\nTodo nó tem a própria chave, embrulhada pela do dono: a do paciente quando\nhá `patient_id`, senão a do grupo na `key_generation`. Nome e tipo MIME\nficam selados em `encrypted_metadata` até `name_of` abri-los sob demanda.\nUma pasta não tem conteúdo; o tamanho de um arquivo é o que o cofre mediu\n(`size`), nunca só o declarado."
           },
           "kind": "class",
           "members": [
@@ -956,8 +1037,8 @@
                 "pt-br": ""
               },
               "kind": "attribute",
-              "name": "status",
-              "signature": ": Literal['pending', 'ready', 'failed']"
+              "name": "patient_id",
+              "signature": ": str | None = None"
             },
             {
               "doc": {
@@ -983,17 +1064,8 @@
                 "pt-br": ""
               },
               "kind": "attribute",
-              "name": "mode",
-              "signature": ": Literal['single', 'multipart'] | None = None"
-            },
-            {
-              "doc": {
-                "en": "",
-                "pt-br": ""
-              },
-              "kind": "attribute",
               "name": "media_kind",
-              "signature": ": Literal['image', 'video', 'dicom', 'other'] | None = None"
+              "signature": ": Literal['image', 'video', 'dicom', 'pdf'] | None = None"
             },
             {
               "doc": {
@@ -1001,7 +1073,16 @@
                 "pt-br": ""
               },
               "kind": "attribute",
-              "name": "declared_size",
+              "name": "wrapped_file_key",
+              "signature": ": AeadEnvelope"
+            },
+            {
+              "doc": {
+                "en": "",
+                "pt-br": ""
+              },
+              "kind": "attribute",
+              "name": "key_generation",
               "signature": ": int | None = None"
             },
             {
@@ -1010,8 +1091,8 @@
                 "pt-br": ""
               },
               "kind": "attribute",
-              "name": "size",
-              "signature": ": int | None = None"
+              "name": "encrypted_metadata",
+              "signature": ": AeadEnvelope"
             },
             {
               "doc": {
@@ -1019,8 +1100,8 @@
                 "pt-br": ""
               },
               "kind": "attribute",
-              "name": "mime_type",
-              "signature": ": str | None = None"
+              "name": "upload",
+              "signature": ": DriveUpload"
             },
             {
               "doc": {
@@ -1028,8 +1109,8 @@
                 "pt-br": ""
               },
               "kind": "attribute",
-              "name": "encrypted_name",
-              "signature": ": EncryptedPayload"
+              "name": "storage",
+              "signature": ": DriveStorage | None = None"
             },
             {
               "doc": {
@@ -1037,8 +1118,8 @@
                 "pt-br": ""
               },
               "kind": "attribute",
-              "name": "encrypted_keys",
-              "signature": ": dict[str, EncryptedPayload]"
+              "name": "media_processing",
+              "signature": ": dict[str, Any] = {}"
             },
             {
               "doc": {
@@ -1046,44 +1127,8 @@
                 "pt-br": ""
               },
               "kind": "attribute",
-              "name": "storage_path",
-              "signature": ": str | None = None"
-            },
-            {
-              "doc": {
-                "en": "",
-                "pt-br": ""
-              },
-              "kind": "attribute",
-              "name": "optimized_variants",
-              "signature": ": list[OptimizedVariant] = []"
-            },
-            {
-              "doc": {
-                "en": "",
-                "pt-br": ""
-              },
-              "kind": "attribute",
-              "name": "processing_status",
-              "signature": ": str | None = None"
-            },
-            {
-              "doc": {
-                "en": "",
-                "pt-br": ""
-              },
-              "kind": "attribute",
-              "name": "processing_error",
-              "signature": ": str | None = None"
-            },
-            {
-              "doc": {
-                "en": "",
-                "pt-br": ""
-              },
-              "kind": "attribute",
-              "name": "total_size",
-              "signature": ": int | None = None"
+              "name": "lifecycle",
+              "signature": ": DriveLifecycle = …"
             },
             {
               "doc": {
@@ -1105,25 +1150,25 @@
             },
             {
               "doc": {
-                "en": "",
-                "pt-br": ""
+                "en": "Shorthand for `upload.status`.",
+                "pt-br": "Atalho para `upload.status`."
               },
-              "kind": "attribute",
-              "name": "completed_at",
-              "signature": ": str | None = None"
+              "kind": "property",
+              "name": "status",
+              "signature": ": DriveNodeStatus"
             },
             {
               "doc": {
-                "en": "",
-                "pt-br": ""
+                "en": "The sealed object's size as the vault measured it.",
+                "pt-br": "O tamanho do objeto selado, medido pelo cofre."
               },
-              "kind": "attribute",
-              "name": "is_deleted",
-              "signature": ": bool = False"
+              "kind": "property",
+              "name": "size",
+              "signature": ": int | None"
             }
           ],
           "name": "DriveNode",
-          "signature": "(*, node_id: str, workspace_id: str, security_group_id: str, kind: Literal['file', 'folder'] = 'file', status: Literal['pending', 'ready', 'failed'], exam_id: str | None = None, parent_id: str | None = None, mode: Literal['single', 'multipart'] | None = None, media_kind: Literal['image', 'video', 'dicom', 'other'] | None = None, declared_size: int | None = None, size: int | None = None, mime_type: str | None = None, encrypted_name: EncryptedPayload, encrypted_keys: dict[str, EncryptedPayload], storage_path: str | None = None, optimized_variants: list[OptimizedVariant] = [], processing_status: str | None = None, processing_error: str | None = None, total_size: int | None = None, created_by: str, created_at: str, completed_at: str | None = None, is_deleted: bool = False)"
+          "signature": "(*, node_id: str, workspace_id: str, security_group_id: str, kind: Literal['file', 'folder'] = 'file', patient_id: str | None = None, exam_id: str | None = None, parent_id: str | None = None, media_kind: Literal['image', 'video', 'dicom', 'pdf'] | None = None, wrapped_file_key: AeadEnvelope, key_generation: int | None = None, encrypted_metadata: AeadEnvelope, upload: DriveUpload, storage: DriveStorage | None = None, media_processing: dict[str, Any] = {}, lifecycle: DriveLifecycle = …, created_by: str, created_at: str)"
         },
         {
           "bases": [],
@@ -1180,6 +1225,15 @@
             },
             {
               "doc": {
+                "en": "Opens the node's sealed name and MIME type.",
+                "pt-br": "Abre o nome e o tipo MIME selados do nó."
+              },
+              "kind": "method",
+              "name": "metadata_of",
+              "signature": "(node: DriveNode) -> FileMetadata"
+            },
+            {
+              "doc": {
                 "en": "Downloads and decrypts one file lazily, a chunk at a time.",
                 "pt-br": "Baixa e decifra um arquivo aos pedaços."
               },
@@ -1198,79 +1252,7 @@
             }
           ],
           "name": "Drives",
-          "signature": "(transport: VaultTransport, keyring_provider: Callable[[], Keyring], entropy: EntropyMixer, *, workspace_id: str)"
-        },
-        {
-          "bases": [
-            "DiagnosError"
-          ],
-          "doc": {
-            "en": "A person denied this SDK session in the web app (legacy `apikey-` token only).",
-            "pt-br": "Uma pessoa negou esta sessão de SDK no app web (só o token legado `apikey-`)."
-          },
-          "kind": "exception",
-          "members": [],
-          "name": "EnrollmentDeniedError"
-        },
-        {
-          "bases": [
-            "DiagnosError"
-          ],
-          "doc": {
-            "en": "Nobody approved within the window; start again (legacy `apikey-` token only).",
-            "pt-br": "Ninguém aprovou dentro do prazo; comece de novo (só o token legado `apikey-`)."
-          },
-          "kind": "exception",
-          "members": [],
-          "name": "EnrollmentExpiredError"
-        },
-        {
-          "bases": [],
-          "doc": {
-            "en": "What a human needs to see: the link to open and the code to type.",
-            "pt-br": "O que uma pessoa precisa ver: o link para abrir e o código para digitar."
-          },
-          "kind": "class",
-          "members": [
-            {
-              "doc": {
-                "en": "",
-                "pt-br": ""
-              },
-              "kind": "attribute",
-              "name": "enrollment_id",
-              "signature": ": str"
-            },
-            {
-              "doc": {
-                "en": "",
-                "pt-br": ""
-              },
-              "kind": "attribute",
-              "name": "approval_url",
-              "signature": ": str"
-            },
-            {
-              "doc": {
-                "en": "",
-                "pt-br": ""
-              },
-              "kind": "attribute",
-              "name": "code",
-              "signature": ": str"
-            },
-            {
-              "doc": {
-                "en": "",
-                "pt-br": ""
-              },
-              "kind": "attribute",
-              "name": "expires_at",
-              "signature": ": int"
-            }
-          ],
-          "name": "EnrollmentPrompt",
-          "signature": "(enrollment_id: str, approval_url: str, code: str, expires_at: int)"
+          "signature": "(transport: VaultTransport, keys: KeyChain, entropy: EntropyMixer)"
         },
         {
           "bases": [
@@ -1329,17 +1311,17 @@
             },
             {
               "doc": {
-                "en": "The exam's patient, read from clear `meta` (`docs/PROTOCOL.md §8`) — never guessed from content.",
-                "pt-br": "O paciente do exame, lido do `meta` em claro (`docs/PROTOCOL.md §8`) — nunca adivinhado do conteúdo."
+                "en": "The exam's patient (`docs/PROTOCOL.md §8`); the exam's key only opens under that patient's.",
+                "pt-br": "O paciente do exame (`docs/PROTOCOL.md §8`); a chave do exame só abre sob a desse paciente."
               },
               "kind": "property",
               "name": "patient_id",
-              "signature": ": str | None"
+              "signature": ": str"
             },
             {
               "doc": {
-                "en": "`draft` or `published`, from clear `meta`; `None` when never set.",
-                "pt-br": "`draft` ou `published`, do `meta` em claro; `None` quando nunca definido."
+                "en": "`draft` or `published` (`index.report`).",
+                "pt-br": "`draft` ou `published` (`index.report`)."
               },
               "kind": "property",
               "name": "report_status",
@@ -1471,8 +1453,8 @@
             "BaseModel"
           ],
           "doc": {
-            "en": "The plaintext of an exam's `encrypted_index`: title, modality and date, derived from the record.",
-            "pt-br": "O texto claro do `encrypted_index` de um exame: título, modalidade e data, derivados do registro."
+            "en": "The plaintext of an exam's `encrypted_summary`: title, modality and date, derived from the record.",
+            "pt-br": "O texto claro do `encrypted_summary` de um exame: título, modalidade e data, derivados do registro."
           },
           "kind": "class",
           "members": [
@@ -1517,6 +1499,47 @@
           "signature": "(*, title: str | None = None, modality: str | None = None, exam_date: str | None = None)"
         },
         {
+          "bases": [
+            "BaseModel"
+          ],
+          "doc": {
+            "en": "The plaintext of `encrypted_metadata`. `mime_type` is empty when the sender did not know it.",
+            "pt-br": "O texto claro de `encrypted_metadata`. `mime_type` é vazio quando quem enviou não o conhecia."
+          },
+          "kind": "class",
+          "members": [
+            {
+              "doc": {
+                "en": "",
+                "pt-br": ""
+              },
+              "kind": "attribute",
+              "name": "name",
+              "signature": ": str"
+            },
+            {
+              "doc": {
+                "en": "",
+                "pt-br": ""
+              },
+              "kind": "attribute",
+              "name": "mime_type",
+              "signature": ": str = ''"
+            },
+            {
+              "doc": {
+                "en": "",
+                "pt-br": ""
+              },
+              "kind": "attribute",
+              "name": "exam_id",
+              "signature": ": str | None = None"
+            }
+          ],
+          "name": "FileMetadata",
+          "signature": "(*, name: str, mime_type: str = '', exam_id: str | None = None)"
+        },
+        {
           "bases": [],
           "doc": {
             "en": "`vault.exams` — list, read, create, update, archive/unarchive, delete/restore.",
@@ -1553,8 +1576,8 @@
             },
             {
               "doc": {
-                "en": "The exam's metadata — group, versions, flags, clear `meta` — without opening the record.",
-                "pt-br": "O metadado do exame — grupo, versões, flags, `meta` em claro — sem abrir o registro."
+                "en": "The exam's metadata — group, versions, flags, whether it is published — without opening the record.",
+                "pt-br": "O metadado do exame — grupo, versões, flags, se está publicado — sem abrir o registro."
               },
               "kind": "method",
               "name": "index",
@@ -1562,21 +1585,21 @@
             },
             {
               "doc": {
-                "en": "Seals `record`, links it to `patient_id` in clear `meta`, and creates the exam.\n\n`patient_id` is required and clear on purpose — it is the axis the\nvault itself uses to route and authorize an exam without ever\nopening its encrypted content. Everything else, modality included,\nstays sealed.",
-                "pt-br": "Sela `record`, liga ao `patient_id` no `meta` em claro, e cria o exame.\n\n`patient_id` é obrigatório e em claro de propósito — é o eixo que o\npróprio cofre usa para rotear e autorizar um exame sem nunca abrir o\nconteúdo cifrado. Todo o resto, modalidade inclusive, fica selado."
+                "en": "Seals `record` under a new key of `patient_id` and creates the exam with its first version.\n\nAn exam always lives in its patient's security group, so\n`security_group` is optional: when given, it must be that one, and a\ndifferent group is an `InputError` before anything is encrypted.\nEverything but the patient link stays sealed, modality included.",
+                "pt-br": "Sela `record` sob uma chave nova de `patient_id` e cria o exame com a primeira versão.\n\nUm exame sempre mora no security group do paciente dele, então\n`security_group` é opcional: quando dado, precisa ser esse mesmo, e um\ngrupo diferente é um `InputError` antes de qualquer coisa ser cifrada.\nTudo menos o vínculo com o paciente fica selado, modalidade inclusive."
               },
               "kind": "method",
               "name": "create",
-              "signature": "(record: ExamRecord | Mapping[str, Any], *, patient_id: str, security_group: str) -> Exam"
+              "signature": "(record: ExamRecord | Mapping[str, Any], *, patient_id: str, security_group: str | None = None) -> Exam"
             },
             {
               "doc": {
-                "en": "Seals a new complete version of `record` (see `Patients.update` for the conflict guard).",
-                "pt-br": "Sela uma versão nova e completa de `record` (ver `Patients.update` para a trava de conflito)."
+                "en": "Seals a new complete version of `record` (see `Patients.update` for the conflict guard).\n\nA published exam is frozen: the vault refuses new content with a\n`ConflictError` whose `code` is `\"DocumentPublished\"`. Pass\n`revision=True` to open a correction on purpose; the exam goes back\nto draft and must be published again.",
+                "pt-br": "Sela uma versão nova e completa de `record` (ver `Patients.update` para a trava de conflito).\n\nUm exame publicado fica congelado: o cofre recusa conteúdo novo com um\n`ConflictError` cujo `code` é `\"DocumentPublished\"`. Passe\n`revision=True` para abrir uma retificação de propósito; o exame volta\na rascunho e precisa ser publicado de novo."
               },
               "kind": "method",
               "name": "update",
-              "signature": "(exam_id: str, record: ExamRecord | Mapping[str, Any], *, expected_latest_version_id: str | None = None) -> Exam"
+              "signature": "(exam_id: str, record: ExamRecord | Mapping[str, Any], *, expected_latest_version_id: str | None = None, revision: bool = False) -> Exam"
             },
             {
               "doc": {
@@ -1616,15 +1639,15 @@
             }
           ],
           "name": "Exams",
-          "signature": "(documents: VersionedDocuments[ExamRecord, ExamSummary], *, time_precision: TimePrecision | None = None)"
+          "signature": "(documents: VersionedDocuments[ExamRecord, ExamSummary], keys: KeyChain, entropy: EntropyMixer, *, time_precision: TimePrecision | None = None)"
         },
         {
           "bases": [
             "DiagnosError"
           ],
           "doc": {
-            "en": "The SDK was never handed the DEK of this security group.\n\nThis happens when an admin approves an enrollment for a narrower set of\ngroups than the document being opened needs — a permissions gap, not a\ncrypto failure, so it is its own exception rather than `CryptoError`.",
-            "pt-br": "O SDK nunca recebeu a DEK deste security group.\n\nAcontece quando um admin aprova um enrollment para um conjunto de grupos\nmais estreito do que o documento que está sendo aberto precisa — uma\nlacuna de permissão, não uma falha de cripto, por isso é exceção própria\nem vez de `CryptoError`."
+            "en": "The SDK holds no key for this security group, or not the generation a record needs.\n\nThe token was not granted the group, an admin has not delivered the key\nto it yet, or the sealed key did not check out — a gap to be closed in the\npanel, not a crypto failure of the record, so it is its own exception\nrather than `CryptoError`.",
+            "pt-br": "O SDK não tem chave deste security group, ou não a geração de que um registro precisa.\n\nO token não recebeu o grupo, um admin ainda não entregou a chave a ele, ou\na chave selada não conferiu — uma lacuna a fechar no painel, não uma falha\nde cripto do registro, por isso é exceção própria em vez de `CryptoError`."
           },
           "kind": "exception",
           "members": [],
@@ -1632,15 +1655,16 @@
         },
         {
           "bases": [
-            "DeprecationWarning"
+            "DiagnosError",
+            "ValueError"
           ],
           "doc": {
-            "en": "The `apikey-` token is deprecated; the vault stops accepting it on 2027-04-15.",
-            "pt-br": "O token `apikey-` está obsoleto; o cofre deixa de aceitá-lo em 2027-04-15."
+            "en": "What was asked cannot be done as asked, found before anything was encrypted; the message says the way out.\n\nA patient of another group, a file type an exam does not take.",
+            "pt-br": "O que foi pedido não dá para fazer assim, notado antes de cifrar qualquer coisa; a mensagem diz a saída.\n\nUm paciente de outro grupo, um tipo de arquivo que um exame não aceita."
           },
           "kind": "exception",
           "members": [],
-          "name": "LegacyTokenWarning"
+          "name": "InputError"
         },
         {
           "bases": [
@@ -2051,8 +2075,8 @@
             "BaseModel"
           ],
           "doc": {
-            "en": "The plaintext of a patient's `encrypted_index`: what a list shows without opening any version.\n\nThe SDK derives it from the record on every write (plus `tags`, which\nare not a record field); it never carries identity documents, because\nopening the summary is not audited.",
-            "pt-br": "O texto claro do `encrypted_index` de um paciente: o que uma lista mostra sem abrir nenhuma versão.\n\nO SDK o deriva do registro a cada gravação (mais `tags`, que não são\ncampo do registro); ele nunca carrega documento de identidade, porque\nabrir o resumo não é auditado."
+            "en": "The plaintext of a patient's `encrypted_summary`: what a list shows without opening any version.\n\nThe SDK derives it from the record on every write (plus `tags`, which\nare not a record field): what a list shows and what the advanced search\nfilters by. It never carries identity documents, contact or address.",
+            "pt-br": "O texto claro do `encrypted_summary` de um paciente: o que uma lista mostra sem abrir nenhuma versão.\n\nO SDK o deriva do registro a cada gravação (mais `tags`, que não são\ncampo do registro): o que uma lista mostra e o que a busca avançada\nfiltra. Ele nunca carrega documento de identidade, contato nem endereço."
           },
           "kind": "class",
           "members": [
@@ -2098,6 +2122,33 @@
                 "pt-br": ""
               },
               "kind": "attribute",
+              "name": "biological_sex",
+              "signature": ": str | None = None"
+            },
+            {
+              "doc": {
+                "en": "",
+                "pt-br": ""
+              },
+              "kind": "attribute",
+              "name": "gender_identity",
+              "signature": ": str | None = None"
+            },
+            {
+              "doc": {
+                "en": "",
+                "pt-br": ""
+              },
+              "kind": "attribute",
+              "name": "race_identity",
+              "signature": ": str | None = None"
+            },
+            {
+              "doc": {
+                "en": "",
+                "pt-br": ""
+              },
+              "kind": "attribute",
               "name": "tags",
               "signature": ": list[str] = []"
             },
@@ -2112,7 +2163,7 @@
             }
           ],
           "name": "PatientSummary",
-          "signature": "(*, display_name: str | None = None, legal_name: str | None = None, external_id: str | None = None, birth_date: str | None = None, tags: list[str] = [])"
+          "signature": "(*, display_name: str | None = None, legal_name: str | None = None, external_id: str | None = None, birth_date: str | None = None, biological_sex: str | None = None, gender_identity: str | None = None, race_identity: str | None = None, tags: list[str] = [])"
         },
         {
           "bases": [],
@@ -2160,8 +2211,8 @@
             },
             {
               "doc": {
-                "en": "Seals `record` under `security_group` and creates the patient with its first version.\n\n`tags` are list/search labels (\"diabetes\"); they are sealed inside\nthe summary, never sent in clear. `specialist_ids` go to clear\n`meta` — the only patient metadata the vault itself reads.",
-                "pt-br": "Sela `record` sob `security_group` e cria o paciente com a primeira versão.\n\n`tags` são rótulos de lista/busca (\"diabetes\"); ficam selados dentro\ndo resumo, nunca vão em claro. `specialist_ids` vão no `meta` em\nclaro — o único metadado de paciente que o próprio cofre lê."
+                "en": "Seals `record` under `security_group` and creates the patient with its first version.\n\n`tags` are list/search labels (\"diabetes\"); they are sealed inside\nthe summary, never sent in clear. `specialist_ids` (who is\nresponsible for the patient) go in clear: the vault itself reads them.",
+                "pt-br": "Sela `record` sob `security_group` e cria o paciente com a primeira versão.\n\n`tags` são rótulos de lista/busca (\"diabetes\"); ficam selados dentro\ndo resumo, nunca vão em claro. `specialist_ids` (quem responde pelo\npaciente) vão em claro: o próprio cofre os lê."
               },
               "kind": "method",
               "name": "create",
@@ -2214,15 +2265,15 @@
             }
           ],
           "name": "Patients",
-          "signature": "(documents: VersionedDocuments[PatientRecord, PatientSummary], *, time_precision: TimePrecision | None = None)"
+          "signature": "(documents: VersionedDocuments[PatientRecord, PatientSummary], keys: KeyChain, entropy: EntropyMixer, *, time_precision: TimePrecision | None = None)"
         },
         {
           "bases": [
             "BaseModel"
           ],
           "doc": {
-            "en": "An identity document (CPF, RG, passport…) whose `value` is sealed by the vault, not by this SDK.\n\nOpening one is audited server-side, which is why the value is\n`secret:v1:…` sealed material rather than plain text. The external API\nhas no route to seal a new one yet: records read from the vault carry\nthem through untouched, and a caller-built record must already hold\nsealed values. For a plain id from another system, use\n`PatientRecord.external_id`.",
-            "pt-br": "Um documento de identidade (CPF, RG, passaporte…) cujo `value` é selado pelo cofre, não por este SDK.\n\nAbrir um é auditado no servidor, por isso o valor é material selado\n`secret:v1:…` e não texto claro. A API externa ainda não tem rota para\nselar um novo: registros lidos do cofre os carregam intactos, e um\nregistro montado por quem chama já precisa trazer valores selados. Para\num id simples de outro sistema, use `PatientRecord.external_id`."
+            "en": "An identity document (CPF, RG, passport…): a free label and its value, sealed with the rest of the record.\n\nThe value is the document itself, in text: the whole record is encrypted\nunder the patient's key, which the vault never has, so there is no second\nseal. It never goes into the summary. For an id from another system, use\n`PatientRecord.external_id`.",
+            "pt-br": "Um documento de identidade (CPF, RG, passaporte…): um rótulo livre e o valor, selado com o resto da ficha.\n\nO valor é o próprio documento, em texto: a ficha inteira é cifrada sob a\nchave do paciente, que o cofre nunca tem, então não há segundo selo. Ele\nnunca entra no resumo. Para um id de outro sistema, use\n`PatientRecord.external_id`."
           },
           "kind": "class",
           "members": [
@@ -2243,10 +2294,28 @@
               "kind": "attribute",
               "name": "value",
               "signature": ": str"
+            },
+            {
+              "doc": {
+                "en": "The document's role, whatever its local name.",
+                "pt-br": "O papel do documento, qualquer que seja a sigla."
+              },
+              "kind": "attribute",
+              "name": "category",
+              "signature": ": Literal['national_id', 'tax_id', 'health_id', 'drivers_license', 'passport', 'professional_registry'] | None = None"
+            },
+            {
+              "doc": {
+                "en": "Issuing country, ISO 3166-1 alpha-2.",
+                "pt-br": "País emissor, ISO 3166-1 alfa-2."
+              },
+              "kind": "attribute",
+              "name": "country",
+              "signature": ": str | None = None"
             }
           ],
           "name": "PersonalIdentifier",
-          "signature": "(*, name: str, value: str)"
+          "signature": "(*, name: str, value: str, category: Literal['national_id', 'tax_id', 'health_id', 'drivers_license', 'passport', 'professional_registry'] | None = None, country: str | None = None)"
         },
         {
           "bases": [
@@ -2354,17 +2423,8 @@
                 "pt-br": ""
               },
               "kind": "attribute",
-              "name": "api_token",
-              "signature": ": str | None = None"
-            },
-            {
-              "doc": {
-                "en": "",
-                "pt-br": ""
-              },
-              "kind": "attribute",
               "name": "vault_url",
-              "signature": ": str = 'https://vault.diagnos.health'"
+              "signature": ": str = 'https://api.diagnos.health'"
             },
             {
               "doc": {
@@ -2458,8 +2518,8 @@
             },
             {
               "doc": {
-                "en": "Read the environment variables documented in `docs/PROTOCOL.md §11`, then find the token.\n\n`env` defaults to `os.environ` but accepts an explicit mapping so\ntests never have to monkeypatch process-global state. An explicit\n`token` (a `DiagnosToken`, or its text, or a legacy `apikey-` text)\nreplaces discovery; otherwise `token_sources.py` decides. `keyring`\nsays whether to look in the system keyring — by default only when\nreading the real environment, so an explicit mapping stays hermetic.",
-                "pt-br": "Lê as variáveis de ambiente documentadas em `docs/PROTOCOL.md §11`, depois acha o token.\n\n`env` usa `os.environ` por padrão, mas aceita um mapeamento explícito\npara os testes nunca precisarem de monkeypatch em estado global do\nprocesso. Um `token` explícito (um `DiagnosToken`, o texto dele, ou um\ntexto legado `apikey-`) substitui a descoberta; senão o\n`token_sources.py` decide. `keyring` diz se procura no chaveiro do\nsistema — por padrão só ao ler o ambiente real, para um mapeamento\nexplícito continuar hermético."
+                "en": "Read the environment variables documented in `docs/PROTOCOL.md §11`, then find the token.\n\n`env` defaults to `os.environ` but accepts an explicit mapping so\ntests never have to monkeypatch process-global state. An explicit\n`token` (a `DiagnosToken`, or its text) replaces discovery; otherwise `token_sources.py` decides. `keyring`\nsays whether to look in the system keyring — by default only when\nreading the real environment, so an explicit mapping stays hermetic.",
+                "pt-br": "Lê as variáveis de ambiente documentadas em `docs/PROTOCOL.md §11`, depois acha o token.\n\n`env` usa `os.environ` por padrão, mas aceita um mapeamento explícito\npara os testes nunca precisarem de monkeypatch em estado global do\nprocesso. Um `token` explícito (um `DiagnosToken`, ou o texto dele)\nsubstitui a descoberta; senão o\n`token_sources.py` decide. `keyring` diz se procura no chaveiro do\nsistema — por padrão só ao ler o ambiente real, para um mapeamento\nexplícito continuar hermético."
               },
               "kind": "method",
               "name": "from_env",
@@ -2476,7 +2536,7 @@
             }
           ],
           "name": "Settings",
-          "signature": "(api_token: str | None = None, vault_url: str = 'https://vault.diagnos.health', timeout_seconds: float = 30.0, openbao_addr: str | None = None, openbao_token: str | None = None, openbao_mount: str = 'secret', openbao_path_prefix: str = 'diagnos', openbao_namespace: str | None = None, harden_process: bool = True, time_precision: TimePrecision | None = None, storage_hosts: tuple[str, ...] = ('diagnosusercontent.com', 'r2.cloudflarestorage.com'), token: DiagnosToken | None = None)"
+          "signature": "(vault_url: str = 'https://api.diagnos.health', timeout_seconds: float = 30.0, openbao_addr: str | None = None, openbao_token: str | None = None, openbao_mount: str = 'secret', openbao_path_prefix: str = 'diagnos', openbao_namespace: str | None = None, harden_process: bool = True, time_precision: TimePrecision | None = None, storage_hosts: tuple[str, ...] = ('diagnosusercontent.com', 'r2.cloudflarestorage.com'), token: DiagnosToken | None = None)"
         },
         {
           "doc": {
@@ -2492,8 +2552,8 @@
             "ConfigError"
           ],
           "doc": {
-            "en": "The text given as the service account token is not one; the message says how to fix it.\n\nRaised before any network call, from the token's own CRC and format\n(spec §2): a token cut short or pasted with a character wrong says\nexactly that. Neither the message nor any attribute carries a byte of\nthe text.",
-            "pt-br": "O texto dado como token de conta de serviço não é um; a mensagem diz como corrigir.\n\nLançado antes de qualquer chamada de rede, pelo próprio CRC e formato do\ntoken (spec §2): um token cortado ou colado com um caractere errado diz\nexatamente isso. Nem a mensagem nem atributo algum carrega um byte do\ntexto."
+            "en": "The text given as the service account token is not one; the message says how to fix it.\n\nRaised before any network call, from the token's CRC and format: a token\ncut short or pasted with a character wrong says exactly that. Neither the\nmessage nor any attribute carries a byte of the text.",
+            "pt-br": "O texto dado como token de conta de serviço não é um; a mensagem diz como corrigir.\n\nLançado antes de qualquer chamada de rede, pelo CRC e formato do token: um\ntoken cortado ou colado com um caractere errado diz exatamente isso. Nem a\nmensagem nem atributo algum carrega um byte do texto."
           },
           "kind": "exception",
           "members": [
@@ -2530,6 +2590,18 @@
           "kind": "exception",
           "members": [],
           "name": "TokenStoreError"
+        },
+        {
+          "bases": [
+            "DiagnosError"
+          ],
+          "doc": {
+            "en": "The vault's trust log, roster or a sealed key does not check out; the SDK opened nothing with it.\n\nThe workspace's admins sign the log, so this is never a network glitch:\nthe token was made for another workspace identity, or someone altered\nwhat the vault relays. Do not retry; an admin compares the fingerprint.",
+            "pt-br": "O log de confiança, o rol ou uma chave selada do cofre não confere; o SDK não abriu nada com ele.\n\nOs admins do workspace assinam o log, então isto nunca é soluço de rede: o\ntoken foi feito para outra identidade do workspace, ou alguém alterou o\nque o cofre repassa. Não retente; um admin compara a impressão digital."
+          },
+          "kind": "exception",
+          "members": [],
+          "name": "TrustError"
         },
         {
           "bases": [],
@@ -2679,12 +2751,12 @@
           "members": [
             {
               "doc": {
-                "en": "`svc_<hex>@<workspace_id>.diagnos.health`; `None` with the legacy token.",
-                "pt-br": "`None` com o token legado."
+                "en": "`svc_<hex>@<workspace_id>.diagnos.health`, as the panel shows it.",
+                "pt-br": "Como o painel mostra."
               },
               "kind": "attribute",
               "name": "identity",
-              "signature": ": str | None"
+              "signature": ": str"
             },
             {
               "doc": {
@@ -2703,15 +2775,6 @@
               "kind": "attribute",
               "name": "workspace_id",
               "signature": ": str"
-            },
-            {
-              "doc": {
-                "en": "`hybrid` (`dgn_sk1_…`) or the deprecated `legacy_apikey`.",
-                "pt-br": "`hybrid` ou o obsoleto `legacy_apikey`."
-              },
-              "kind": "attribute",
-              "name": "token_kind",
-              "signature": ": Literal['hybrid', 'legacy_apikey']"
             },
             {
               "doc": {
@@ -2742,7 +2805,7 @@
             }
           ],
           "name": "Whoami",
-          "signature": "(identity: str | None, key_id: str, workspace_id: str, token_kind: Literal['hybrid', 'legacy_apikey'], token_source: str, security_groups: list[str] = <factory>, session_expires_at: int = 0)"
+          "signature": "(identity: str, key_id: str, workspace_id: str, token_source: str, security_groups: list[str] = <factory>, session_expires_at: int = 0)"
         },
         {
           "bases": [

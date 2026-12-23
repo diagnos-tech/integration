@@ -11,7 +11,7 @@ ciphertext.
 | You need | Where it comes from |
 |---|---|
 | Python 3.11, 3.12 or 3.13 | [python.org](https://www.python.org/downloads/) or your package manager |
-| A service account token (`dgn_sk1_…`) | A workspace admin creates it in the diagnos web app (*Settings → Service accounts*), choosing its security groups, and copies it once |
+| A service account token (`dgn_sk2_…`) | A workspace admin creates it in the diagnos web app (*Settings → Service accounts*), choosing its security groups, and copies it once |
 
 > [!NOTE]
 > The token is the identity *and* the key: there is no approval step, no link, no code. That is why it is shown once
@@ -37,13 +37,12 @@ diagnos login                     # paste it once: checked, proven, kept in the 
 Without the CLI — in CI, or a container — put it in the environment, straight from your secret store:
 
 ```sh
-export DIAGNOS_TOKEN="dgn_sk1_…"
+export DIAGNOS_TOKEN="dgn_sk2_…"
 ```
 
 The SDK finds it in either place, checks its CRC (a token cut short fails right here, saying so), and moves the seed
 into the Rust enclave, where every key is derived and every request is signed. Nothing ever prints it back: every
-`repr` in the SDK shows only the identity. The old `DIAGNOS_API_TOKEN` still works until 2027-04-15, with a warning —
-see [Authentication](authentication.md#the-legacy-apikey--token).
+`repr` in the SDK shows only the identity. [Authentication](authentication.md) covers the token in full.
 
 ## 3. Open a session and write your first patient
 
@@ -89,7 +88,7 @@ with Diagnos() as vault:
 with Diagnos() as vault:
     drive = vault.drives.drive(vault.security_groups[0])
     node = drive.upload("scans/IM-0001.dcm")  # its own key; name and content sealed
-    print(node.node_id, drive.name_of(node), node.mime_type, node.size)
+    print(node.node_id, drive.name_of(node), node.size)
 
     data = vault.drives.download(node.node_id)  # bytes in RAM, decrypted
     vault.drives.download(node.node_id, "copy-of-IM-0001.dcm")  # or straight to a file

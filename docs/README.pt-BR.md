@@ -35,7 +35,7 @@ scripts/docs/                 os geradores e as checagens por trás de `make doc
 - **Cada fato mora num lugar só.** Explique uma coisa uma vez e aponte para ela; os READMEs dos pacotes são páginas
   iniciais que apontam para os guias, não cópias deles. Comandos, rotas e classes estão na referência gerada, nunca
   digitados à mão numa tabela.
-- **Links são relativos** (`[Sessões](guides/sessions.pt-BR.md#auto-unseal-com-openbao)`): o site transforma um link
+- **Links são relativos** (`[Sessões](guides/sessions.pt-BR.md#reinícios)`): o site transforma um link
   para uma página do manifesto num link para essa página, e qualquer outro num link para o GitHub no commit fixado. Os
   READMEs dos pacotes apontam para arquivos fora do pacote com URLs absolutas do GitHub, porque o PyPI não resolve
   links relativos. Para apontar para uma seção de referência, faça link para o JSON dela (`reference/sdk.json`).

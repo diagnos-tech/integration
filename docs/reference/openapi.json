@@ -193,7 +193,7 @@
             }
           },
           "502": {
-            "description": "🇺🇸 The vault failed, or answered outside the protocol (`protocol_error`). 🇧🇷 O cofre falhou, ou respondeu fora do protocolo (`protocol_error`).",
+            "description": "🇺🇸 The vault failed, answered outside the protocol (`protocol_error`), or relayed what its trust log denies (`trust_error`). 🇧🇷 O cofre falhou, respondeu fora do protocolo (`protocol_error`), ou repassou o que o log de confiança nega (`trust_error`).",
             "content": {
               "application/json": {
                 "schema": {
@@ -323,7 +323,7 @@
             }
           },
           "502": {
-            "description": "🇺🇸 The vault failed, or answered outside the protocol (`protocol_error`). 🇧🇷 O cofre falhou, ou respondeu fora do protocolo (`protocol_error`).",
+            "description": "🇺🇸 The vault failed, answered outside the protocol (`protocol_error`), or relayed what its trust log denies (`trust_error`). 🇧🇷 O cofre falhou, respondeu fora do protocolo (`protocol_error`), ou repassou o que o log de confiança nega (`trust_error`).",
             "content": {
               "application/json": {
                 "schema": {
@@ -488,7 +488,7 @@
             }
           },
           "502": {
-            "description": "🇺🇸 The vault failed, or answered outside the protocol (`protocol_error`). 🇧🇷 O cofre falhou, ou respondeu fora do protocolo (`protocol_error`).",
+            "description": "🇺🇸 The vault failed, answered outside the protocol (`protocol_error`), or relayed what its trust log denies (`trust_error`). 🇧🇷 O cofre falhou, respondeu fora do protocolo (`protocol_error`), ou repassou o que o log de confiança nega (`trust_error`).",
             "content": {
               "application/json": {
                 "schema": {
@@ -504,7 +504,7 @@
           "patients"
         ],
         "summary": "🇺🇸 Update a patient 🇧🇷 Atualiza um paciente",
-        "description": "🇺🇸 Seals a complete new version of `record`, reusing the patient's DEK. 🇧🇷 Sela uma versão nova e completa de `record`, reusando a DEK do paciente.",
+        "description": "🇺🇸 Seals a complete new version of `record`, reusing the patient's key. 🇧🇷 Sela uma versão nova e completa de `record`, reusando a chave do paciente.",
         "operationId": "update_patient",
         "parameters": [
           {
@@ -631,7 +631,7 @@
             }
           },
           "502": {
-            "description": "🇺🇸 The vault failed, or answered outside the protocol (`protocol_error`). 🇧🇷 O cofre falhou, ou respondeu fora do protocolo (`protocol_error`).",
+            "description": "🇺🇸 The vault failed, answered outside the protocol (`protocol_error`), or relayed what its trust log denies (`trust_error`). 🇧🇷 O cofre falhou, respondeu fora do protocolo (`protocol_error`), ou repassou o que o log de confiança nega (`trust_error`).",
             "content": {
               "application/json": {
                 "schema": {
@@ -764,7 +764,7 @@
             }
           },
           "502": {
-            "description": "🇺🇸 The vault failed, or answered outside the protocol (`protocol_error`). 🇧🇷 O cofre falhou, ou respondeu fora do protocolo (`protocol_error`).",
+            "description": "🇺🇸 The vault failed, answered outside the protocol (`protocol_error`), or relayed what its trust log denies (`trust_error`). 🇧🇷 O cofre falhou, respondeu fora do protocolo (`protocol_error`), ou repassou o que o log de confiança nega (`trust_error`).",
             "content": {
               "application/json": {
                 "schema": {
@@ -899,7 +899,7 @@
             }
           },
           "502": {
-            "description": "🇺🇸 The vault failed, or answered outside the protocol (`protocol_error`). 🇧🇷 O cofre falhou, ou respondeu fora do protocolo (`protocol_error`).",
+            "description": "🇺🇸 The vault failed, answered outside the protocol (`protocol_error`), or relayed what its trust log denies (`trust_error`). 🇧🇷 O cofre falhou, respondeu fora do protocolo (`protocol_error`), ou repassou o que o log de confiança nega (`trust_error`).",
             "content": {
               "application/json": {
                 "schema": {
@@ -1034,7 +1034,7 @@
             }
           },
           "502": {
-            "description": "🇺🇸 The vault failed, or answered outside the protocol (`protocol_error`). 🇧🇷 O cofre falhou, ou respondeu fora do protocolo (`protocol_error`).",
+            "description": "🇺🇸 The vault failed, answered outside the protocol (`protocol_error`), or relayed what its trust log denies (`trust_error`). 🇧🇷 O cofre falhou, respondeu fora do protocolo (`protocol_error`), ou repassou o que o log de confiança nega (`trust_error`).",
             "content": {
               "application/json": {
                 "schema": {
@@ -1169,7 +1169,7 @@
             }
           },
           "502": {
-            "description": "🇺🇸 The vault failed, or answered outside the protocol (`protocol_error`). 🇧🇷 O cofre falhou, ou respondeu fora do protocolo (`protocol_error`).",
+            "description": "🇺🇸 The vault failed, answered outside the protocol (`protocol_error`), or relayed what its trust log denies (`trust_error`). 🇧🇷 O cofre falhou, respondeu fora do protocolo (`protocol_error`), ou repassou o que o log de confiança nega (`trust_error`).",
             "content": {
               "application/json": {
                 "schema": {
@@ -1367,7 +1367,7 @@
             }
           },
           "502": {
-            "description": "🇺🇸 The vault failed, or answered outside the protocol (`protocol_error`). 🇧🇷 O cofre falhou, ou respondeu fora do protocolo (`protocol_error`).",
+            "description": "🇺🇸 The vault failed, answered outside the protocol (`protocol_error`), or relayed what its trust log denies (`trust_error`). 🇧🇷 O cofre falhou, respondeu fora do protocolo (`protocol_error`), ou repassou o que o log de confiança nega (`trust_error`).",
             "content": {
               "application/json": {
                 "schema": {
@@ -1383,7 +1383,7 @@
           "exams"
         ],
         "summary": "🇺🇸 Create an exam 🇧🇷 Cria um exame",
-        "description": "🇺🇸 Seals `record`, links it to `patient_id` in clear `meta`, and creates the exam. 🇧🇷 Sela `record`, liga ao `patient_id` no `meta` em claro, e cria o exame.",
+        "description": "🇺🇸 Seals `record`, under the key of `patient_id`, in that patient's group, and creates the exam. 🇧🇷 Sela `record`, liga ao `patient_id` no grupo dele, e cria o exame.",
         "operationId": "create_exam",
         "requestBody": {
           "required": true,
@@ -1497,7 +1497,7 @@
             }
           },
           "502": {
-            "description": "🇺🇸 The vault failed, or answered outside the protocol (`protocol_error`). 🇧🇷 O cofre falhou, ou respondeu fora do protocolo (`protocol_error`).",
+            "description": "🇺🇸 The vault failed, answered outside the protocol (`protocol_error`), or relayed what its trust log denies (`trust_error`). 🇧🇷 O cofre falhou, respondeu fora do protocolo (`protocol_error`), ou repassou o que o log de confiança nega (`trust_error`).",
             "content": {
               "application/json": {
                 "schema": {
@@ -1662,7 +1662,7 @@
             }
           },
           "502": {
-            "description": "🇺🇸 The vault failed, or answered outside the protocol (`protocol_error`). 🇧🇷 O cofre falhou, ou respondeu fora do protocolo (`protocol_error`).",
+            "description": "🇺🇸 The vault failed, answered outside the protocol (`protocol_error`), or relayed what its trust log denies (`trust_error`). 🇧🇷 O cofre falhou, respondeu fora do protocolo (`protocol_error`), ou repassou o que o log de confiança nega (`trust_error`).",
             "content": {
               "application/json": {
                 "schema": {
@@ -1678,7 +1678,7 @@
           "exams"
         ],
         "summary": "🇺🇸 Update an exam 🇧🇷 Atualiza um exame",
-        "description": "🇺🇸 Seals a complete new version of `record`, reusing the exam's DEK. 🇧🇷 Sela uma versão nova e completa de `record`, reusando a DEK do exame.",
+        "description": "🇺🇸 Seals a complete new version of `record`, reusing the exam's key. 🇧🇷 Sela uma versão nova e completa de `record`, reusando a chave do exame.",
         "operationId": "update_exam",
         "parameters": [
           {
@@ -1805,7 +1805,7 @@
             }
           },
           "502": {
-            "description": "🇺🇸 The vault failed, or answered outside the protocol (`protocol_error`). 🇧🇷 O cofre falhou, ou respondeu fora do protocolo (`protocol_error`).",
+            "description": "🇺🇸 The vault failed, answered outside the protocol (`protocol_error`), or relayed what its trust log denies (`trust_error`). 🇧🇷 O cofre falhou, respondeu fora do protocolo (`protocol_error`), ou repassou o que o log de confiança nega (`trust_error`).",
             "content": {
               "application/json": {
                 "schema": {
@@ -1938,7 +1938,7 @@
             }
           },
           "502": {
-            "description": "🇺🇸 The vault failed, or answered outside the protocol (`protocol_error`). 🇧🇷 O cofre falhou, ou respondeu fora do protocolo (`protocol_error`).",
+            "description": "🇺🇸 The vault failed, answered outside the protocol (`protocol_error`), or relayed what its trust log denies (`trust_error`). 🇧🇷 O cofre falhou, respondeu fora do protocolo (`protocol_error`), ou repassou o que o log de confiança nega (`trust_error`).",
             "content": {
               "application/json": {
                 "schema": {
@@ -2073,7 +2073,7 @@
             }
           },
           "502": {
-            "description": "🇺🇸 The vault failed, or answered outside the protocol (`protocol_error`). 🇧🇷 O cofre falhou, ou respondeu fora do protocolo (`protocol_error`).",
+            "description": "🇺🇸 The vault failed, answered outside the protocol (`protocol_error`), or relayed what its trust log denies (`trust_error`). 🇧🇷 O cofre falhou, respondeu fora do protocolo (`protocol_error`), ou repassou o que o log de confiança nega (`trust_error`).",
             "content": {
               "application/json": {
                 "schema": {
@@ -2208,7 +2208,7 @@
             }
           },
           "502": {
-            "description": "🇺🇸 The vault failed, or answered outside the protocol (`protocol_error`). 🇧🇷 O cofre falhou, ou respondeu fora do protocolo (`protocol_error`).",
+            "description": "🇺🇸 The vault failed, answered outside the protocol (`protocol_error`), or relayed what its trust log denies (`trust_error`). 🇧🇷 O cofre falhou, respondeu fora do protocolo (`protocol_error`), ou repassou o que o log de confiança nega (`trust_error`).",
             "content": {
               "application/json": {
                 "schema": {
@@ -2343,7 +2343,7 @@
             }
           },
           "502": {
-            "description": "🇺🇸 The vault failed, or answered outside the protocol (`protocol_error`). 🇧🇷 O cofre falhou, ou respondeu fora do protocolo (`protocol_error`).",
+            "description": "🇺🇸 The vault failed, answered outside the protocol (`protocol_error`), or relayed what its trust log denies (`trust_error`). 🇧🇷 O cofre falhou, respondeu fora do protocolo (`protocol_error`), ou repassou o que o log de confiança nega (`trust_error`).",
             "content": {
               "application/json": {
                 "schema": {
@@ -2558,7 +2558,7 @@
             }
           },
           "502": {
-            "description": "🇺🇸 The vault failed, or answered outside the protocol (`protocol_error`). 🇧🇷 O cofre falhou, ou respondeu fora do protocolo (`protocol_error`).",
+            "description": "🇺🇸 The vault failed, answered outside the protocol (`protocol_error`), or relayed what its trust log denies (`trust_error`). 🇧🇷 O cofre falhou, respondeu fora do protocolo (`protocol_error`), ou repassou o que o log de confiança nega (`trust_error`).",
             "content": {
               "application/json": {
                 "schema": {
@@ -2574,7 +2574,7 @@
           "drives"
         ],
         "summary": "🇺🇸 Upload a file 🇧🇷 Sobe um arquivo",
-        "description": "🇺🇸 Encrypts and uploads `file` into security group `sg`, optionally inside folder `parent_id` and linked to `exam_id`; single `PUT` or multipart is chosen by the SDK from its size. The whole multipart body is buffered (`python-multipart`'s `SpooledTemporaryFile`, 1 MiB in RAM before it spills to disk) before this handler even runs, so request size is what bounds memory, not this endpoint's own logic. 🇧🇷 Cifra e sobe `file` no security group `sg`, opcionalmente dentro da pasta `parent_id` e ligado a `exam_id`; `PUT` único ou multipart é escolhido pelo SDK a partir do tamanho. O corpo multipart inteiro é bufferizado (`SpooledTemporaryFile` do `python-multipart`, 1 MiB em RAM antes de derramar em disco) antes deste handler sequer rodar, então é o tamanho da requisição que limita a memória, não a lógica deste endpoint.",
+        "description": "🇺🇸 Encrypts and uploads `file` into security group `sg`, optionally inside folder `parent_id`, as a file of `patient_id` or an attachment of `exam_id`; single `PUT` or multipart is chosen by the SDK from its size. The whole multipart body is buffered (`python-multipart`'s `SpooledTemporaryFile`, 1 MiB in RAM before it spills to disk) before this handler even runs, so request size is what bounds memory, not this endpoint's own logic. 🇧🇷 Cifra e sobe `file` no security group `sg`, opcionalmente dentro da pasta `parent_id`, como arquivo de `patient_id` ou anexo de `exam_id`; `PUT` único ou multipart é escolhido pelo SDK a partir do tamanho. O corpo multipart inteiro é bufferizado (`SpooledTemporaryFile` do `python-multipart`, 1 MiB em RAM antes de derramar em disco) antes deste handler sequer rodar, então é o tamanho da requisição que limita a memória, não a lógica deste endpoint.",
         "operationId": "upload_node",
         "parameters": [
           {
@@ -2701,7 +2701,7 @@
             }
           },
           "502": {
-            "description": "🇺🇸 The vault failed, or answered outside the protocol (`protocol_error`). 🇧🇷 O cofre falhou, ou respondeu fora do protocolo (`protocol_error`).",
+            "description": "🇺🇸 The vault failed, answered outside the protocol (`protocol_error`), or relayed what its trust log denies (`trust_error`). 🇧🇷 O cofre falhou, respondeu fora do protocolo (`protocol_error`), ou repassou o que o log de confiança nega (`trust_error`).",
             "content": {
               "application/json": {
                 "schema": {
@@ -2847,7 +2847,7 @@
             }
           },
           "502": {
-            "description": "🇺🇸 The vault failed, or answered outside the protocol (`protocol_error`). 🇧🇷 O cofre falhou, ou respondeu fora do protocolo (`protocol_error`).",
+            "description": "🇺🇸 The vault failed, answered outside the protocol (`protocol_error`), or relayed what its trust log denies (`trust_error`). 🇧🇷 O cofre falhou, respondeu fora do protocolo (`protocol_error`), ou repassou o que o log de confiança nega (`trust_error`).",
             "content": {
               "application/json": {
                 "schema": {
@@ -2992,7 +2992,7 @@
             }
           },
           "502": {
-            "description": "🇺🇸 The vault failed, or answered outside the protocol (`protocol_error`). 🇧🇷 O cofre falhou, ou respondeu fora do protocolo (`protocol_error`).",
+            "description": "🇺🇸 The vault failed, answered outside the protocol (`protocol_error`), or relayed what its trust log denies (`trust_error`). 🇧🇷 O cofre falhou, respondeu fora do protocolo (`protocol_error`), ou repassou o que o log de confiança nega (`trust_error`).",
             "content": {
               "application/json": {
                 "schema": {
@@ -3136,7 +3136,7 @@
             }
           },
           "502": {
-            "description": "🇺🇸 The vault failed, or answered outside the protocol (`protocol_error`). 🇧🇷 O cofre falhou, ou respondeu fora do protocolo (`protocol_error`).",
+            "description": "🇺🇸 The vault failed, answered outside the protocol (`protocol_error`), or relayed what its trust log denies (`trust_error`). 🇧🇷 O cofre falhou, respondeu fora do protocolo (`protocol_error`), ou repassou o que o log de confiança nega (`trust_error`).",
             "content": {
               "application/json": {
                 "schema": {
@@ -3154,7 +3154,7 @@
           "session"
         ],
         "summary": "🇺🇸 Describe this session 🇧🇷 Descreve esta sessão",
-        "description": "🇺🇸 This process's workspace/account and unlocked security groups, plus the caller's own mTLS identity. 🇧🇷 O workspace/conta deste processo e os security groups desbloqueados, mais a identidade mTLS de quem chamou.",
+        "description": "🇺🇸 This process's workspace, token key and unlocked security groups, plus the caller's own mTLS identity. 🇧🇷 O workspace e a chave do token deste processo e os security groups desbloqueados, mais a identidade mTLS de quem chamou.",
         "operationId": "get_session",
         "responses": {
           "200": {
@@ -3196,7 +3196,7 @@
           "session"
         ],
         "summary": "🇺🇸 Lock this session 🇧🇷 Trava esta sessão",
-        "description": "🇺🇸 Ends the SDK session (best-effort server-side, always locally) and wipes its key material. It does not open a new one: with a service account token the next data route does, with one signed request; with the legacy `apikey-` token the next data route enrolls again and waits for an approval. 🇧🇷 Encerra a sessão do SDK (best-effort do lado do servidor, sempre localmente) e apaga o material de chave dela. Não abre outra: com um token de conta de serviço a próxima rota de dados abre, com uma requisição assinada; com o token legado `apikey-` a próxima rota de dados refaz o enrollment e espera uma aprovação.",
+        "description": "🇺🇸 Ends the SDK session (best-effort server-side, always locally) and wipes its key material. It does not open a new one: the next data route does, with a few signed requests. 🇧🇷 Encerra a sessão do SDK (best-effort do lado do servidor, sempre localmente) e apaga o material de chave dela. Não abre outra: a próxima rota de dados abre, com algumas requisições assinadas.",
         "operationId": "lock_session",
         "responses": {
           "202": {
@@ -3285,12 +3285,42 @@
   },
   "components": {
     "schemas": {
+      "AeadEnvelope": {
+        "properties": {
+          "nonce": {
+            "type": "string",
+            "title": "Nonce"
+          },
+          "ciphertext": {
+            "type": "string",
+            "title": "Ciphertext"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nonce",
+          "ciphertext"
+        ],
+        "title": "AeadEnvelope",
+        "description": "🇺🇸 `{version: 1, nonce, ciphertext}` (base64url), the JSON form that crosses the wire.\n\n🇧🇷 `{version: 1, nonce, ciphertext}` (base64url), a forma JSON que atravessa a rede."
+      },
       "Body_upload_node": {
         "properties": {
           "file": {
             "type": "string",
             "contentMediaType": "application/octet-stream",
             "title": "File"
+          },
+          "patient_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Patient Id"
           },
           "exam_id": {
             "anyOf": [
@@ -3353,13 +3383,13 @@
       },
       "DocumentDraft": {
         "properties": {
-          "rev": {
+          "revision": {
             "type": "integer",
-            "title": "Rev"
+            "title": "Revision"
           },
-          "size": {
+          "size_bytes": {
             "type": "integer",
-            "title": "Size"
+            "title": "Size Bytes"
           },
           "updated_at": {
             "type": "string",
@@ -3372,8 +3402,8 @@
         },
         "type": "object",
         "required": [
-          "rev",
-          "size",
+          "revision",
+          "size_bytes",
           "updated_at",
           "updated_by"
         ],
@@ -3382,10 +3412,6 @@
       },
       "DocumentIndex": {
         "properties": {
-          "document_id": {
-            "type": "string",
-            "title": "Document Id"
-          },
           "workspace_id": {
             "type": "string",
             "title": "Workspace Id"
@@ -3394,8 +3420,7 @@
             "type": "string",
             "enum": [
               "patients",
-              "exams",
-              "templates"
+              "exams"
             ],
             "title": "Resource"
           },
@@ -3403,22 +3428,71 @@
             "type": "string",
             "title": "Security Group Id"
           },
-          "encrypted_keys": {
-            "additionalProperties": {
-              "$ref": "#/components/schemas/EncryptedPayload"
-            },
-            "type": "object",
-            "title": "Encrypted Keys"
+          "patient_id": {
+            "type": "string",
+            "title": "Patient Id"
           },
-          "encrypted_index": {
+          "exam_id": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/EncryptedPayload"
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exam Id"
+          },
+          "wrapped_patient_key": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
               },
               {
                 "type": "null"
               }
             ]
+          },
+          "key_generation": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key Generation"
+          },
+          "wrapped_document_key": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "wrapped_media_output_key": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "encrypted_summary": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "security_context": {
+            "$ref": "#/components/schemas/SecurityContext"
           },
           "streams": {
             "additionalProperties": {
@@ -3433,10 +3507,25 @@
             "type": "object",
             "title": "Streams"
           },
-          "meta": {
-            "additionalProperties": true,
-            "type": "object",
-            "title": "Meta"
+          "lifecycle": {
+            "$ref": "#/components/schemas/DocumentLifecycle"
+          },
+          "report": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DocumentReport"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "assigned_specialist_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Assigned Specialist Ids"
           },
           "created_at": {
             "type": "string",
@@ -3461,6 +3550,45 @@
             ],
             "title": "Updated By"
           },
+          "document_id": {
+            "type": "string",
+            "title": "Document Id",
+            "description": "🇺🇸 The record's own id: the exam's, or the patient's. 🇧🇷 O id do exame, ou o do paciente.",
+            "readOnly": true
+          },
+          "is_archived": {
+            "type": "boolean",
+            "title": "Is Archived",
+            "description": "🇺🇸 Shorthand for `lifecycle.is_archived`. 🇧🇷 Atalho para `lifecycle.is_archived`.",
+            "readOnly": true
+          },
+          "is_deleted": {
+            "type": "boolean",
+            "title": "Is Deleted",
+            "description": "🇺🇸 Shorthand for `lifecycle.is_deleted`. 🇧🇷 Atalho para `lifecycle.is_deleted`.",
+            "readOnly": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "workspace_id",
+          "resource",
+          "security_group_id",
+          "patient_id",
+          "encrypted_summary",
+          "security_context",
+          "created_at",
+          "created_by",
+          "updated_at",
+          "document_id",
+          "is_archived",
+          "is_deleted"
+        ],
+        "title": "DocumentIndex",
+        "description": "🇺🇸 What the vault knows about a patient/exam (`docs/PROTOCOL.md §8`): wrapped keys, streams, clear metadata.\n\nEvery field here is something the vault itself reads to route and\nauthorize. The clinical content never appears on this model: it lives in\nthe sealed object of each version, and a short sealed summary (name,\ntitle) lives in `encrypted_summary`, which only a holder of the record's\nkey opens. A patient's key is wrapped under its group's key\n(`wrapped_patient_key`, at `key_generation`); an exam's, under its\npatient's (`wrapped_document_key`).\n\n🇧🇷 O que o cofre sabe de um paciente/exame (`docs/PROTOCOL.md §8`): chaves embrulhadas, fluxos, metadado em claro.\n\nTodo campo aqui é algo que o próprio cofre lê para rotear e autorizar. O\nconteúdo clínico nunca aparece neste modelo: ele vive no objeto selado de\ncada versão, e um resumo selado curto (nome, título) vive em\n`encrypted_summary`, que só quem tem a chave do registro abre. A chave de\num paciente vem embrulhada pela do grupo (`wrapped_patient_key`, na\n`key_generation`); a de um exame, pela do paciente dele\n(`wrapped_document_key`)."
+      },
+      "DocumentLifecycle": {
+        "properties": {
           "is_archived": {
             "type": "boolean",
             "title": "Is Archived",
@@ -3470,21 +3598,33 @@
             "type": "boolean",
             "title": "Is Deleted",
             "default": false
+          },
+          "archived_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archived At"
+          },
+          "deleted_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deleted At"
           }
         },
         "type": "object",
-        "required": [
-          "document_id",
-          "workspace_id",
-          "resource",
-          "security_group_id",
-          "encrypted_keys",
-          "created_at",
-          "created_by",
-          "updated_at"
-        ],
-        "title": "DocumentIndex",
-        "description": "🇺🇸 What the vault knows about a patient/exam/template (`docs/PROTOCOL.md §8`): keys, streams, clear metadata.\n\nEvery field here is something the vault itself reads to route and\nauthorize. The clinical content never appears on this model: it lives in\nthe sealed object of each version, and a short sealed summary (name,\ntitle) lives in `encrypted_index`, which only a DEK holder opens.\n\nExactly one `security_group_id` per document: sharing a patient with\nanother team means copying it, never sharing its key.\n\n🇧🇷 O que o cofre sabe sobre um paciente/exame/modelo (`docs/PROTOCOL.md §8`): chaves, fluxos, metadado em claro.\n\nTodo campo aqui é algo que o próprio cofre lê para rotear e autorizar. O\nconteúdo clínico nunca aparece neste modelo: ele vive no objeto selado de\ncada versão, e um resumo selado curto (nome, título) vive em\n`encrypted_index`, que só quem tem a DEK abre.\n\nExatamente um `security_group_id` por documento: compartilhar um\npaciente com outra equipe é copiá-lo, nunca compartilhar a chave."
+        "title": "DocumentLifecycle",
+        "description": "🇺🇸 Whether the document is archived or in the trash, and since when.\n\n🇧🇷 Se o documento está arquivado ou na lixeira, e desde quando."
       },
       "DocumentListItem_ExamSummary_": {
         "properties": {
@@ -3530,6 +3670,57 @@
         ],
         "title": "DocumentListItem[PatientSummary]"
       },
+      "DocumentReport": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "published"
+            ],
+            "title": "Status"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "published_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published By"
+          },
+          "published_version_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published Version Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "DocumentReport",
+        "description": "🇺🇸 Whether an exam's report is published, and which version was. 🇧🇷 Se o laudo está publicado, e que versão."
+      },
       "DocumentStream": {
         "properties": {
           "latest_version_id": {
@@ -3574,7 +3765,7 @@
         },
         "type": "object",
         "title": "DocumentStream",
-        "description": "🇺🇸 One independent line of versions inside a document (`docs/PROTOCOL.md §8`).\n\nExams and templates have a single stream, `data`. Patients have two:\n`data` (the structured record this SDK reads and writes) and `file` (the\nweb editor's rich document, not exposed by the SDK yet).\n\n🇧🇷 Uma linha independente de versões dentro de um documento (`docs/PROTOCOL.md §8`).\n\nExames e modelos têm um fluxo só, `data`. Pacientes têm dois: `data` (o\nregistro estruturado que este SDK lê e grava) e `file` (o documento rico\ndo editor web, ainda não exposto pelo SDK)."
+        "description": "🇺🇸 One independent line of versions inside a document (`docs/PROTOCOL.md §8`).\n\nExams have a single stream, `data`. Patients have two:\n`data` (the structured record this SDK reads and writes) and `file` (the\nweb editor's rich document, not exposed by the SDK yet).\n\n🇧🇷 Uma linha independente de versões dentro de um documento (`docs/PROTOCOL.md §8`).\n\nExames têm um fluxo só, `data`. Pacientes têm dois: `data` (o\nregistro estruturado que este SDK lê e grava) e `file` (o documento rico\ndo editor web, ainda não exposto pelo SDK)."
       },
       "DocumentVersion": {
         "properties": {
@@ -3582,9 +3773,9 @@
             "type": "string",
             "title": "Version Id"
           },
-          "size": {
+          "size_bytes": {
             "type": "integer",
-            "title": "Size"
+            "title": "Size Bytes"
           },
           "created_at": {
             "type": "string",
@@ -3598,12 +3789,35 @@
         "type": "object",
         "required": [
           "version_id",
-          "size",
+          "size_bytes",
           "created_at",
           "created_by"
         ],
         "title": "DocumentVersion",
         "description": "🇺🇸 One committed version of a stream (`docs/PROTOCOL.md §8`) — metadata only, never content.\n\n🇧🇷 Uma versão confirmada de um fluxo (`docs/PROTOCOL.md §8`) — só metadado, nunca conteúdo."
+      },
+      "DriveLifecycle": {
+        "properties": {
+          "is_deleted": {
+            "type": "boolean",
+            "title": "Is Deleted",
+            "default": false
+          },
+          "deleted_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deleted At"
+          }
+        },
+        "type": "object",
+        "title": "DriveLifecycle",
+        "description": "🇺🇸 Whether the node is in the trash. 🇧🇷 Se o nó está na lixeira."
       },
       "DriveNode": {
         "properties": {
@@ -3628,14 +3842,16 @@
             "title": "Kind",
             "default": "file"
           },
-          "status": {
-            "type": "string",
-            "enum": [
-              "pending",
-              "ready",
-              "failed"
+          "patient_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
             ],
-            "title": "Status"
+            "title": "Patient Id"
           },
           "exam_id": {
             "anyOf": [
@@ -3659,6 +3875,184 @@
             ],
             "title": "Parent Id"
           },
+          "media_kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "image",
+                  "video",
+                  "dicom",
+                  "pdf"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Media Kind"
+          },
+          "wrapped_file_key": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "key_generation": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key Generation"
+          },
+          "encrypted_metadata": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "upload": {
+            "$ref": "#/components/schemas/DriveUpload"
+          },
+          "storage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DriveStorage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "media_processing": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Media Processing"
+          },
+          "lifecycle": {
+            "$ref": "#/components/schemas/DriveLifecycle"
+          },
+          "created_by": {
+            "type": "string",
+            "title": "Created By"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "ready",
+              "failed"
+            ],
+            "title": "Status",
+            "description": "🇺🇸 Shorthand for `upload.status`. 🇧🇷 Atalho para `upload.status`.",
+            "readOnly": true
+          },
+          "size": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size",
+            "description": "🇺🇸 The sealed object's size as the vault measured it. 🇧🇷 O tamanho do objeto selado, medido pelo cofre.",
+            "readOnly": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "node_id",
+          "workspace_id",
+          "security_group_id",
+          "wrapped_file_key",
+          "encrypted_metadata",
+          "upload",
+          "created_by",
+          "created_at",
+          "status",
+          "size"
+        ],
+        "title": "DriveNode",
+        "description": "🇺🇸 One file or folder of a workspace (`docs/PROTOCOL.md §9`) — the vault's index of it, never its content.\n\nEvery node has its own key, wrapped under its owner's: the patient's when\n`patient_id` is set, else its group's at `key_generation`. Name and MIME\ntype stay sealed in `encrypted_metadata` until `name_of` opens them on\ndemand. A folder has no content; a file's size is what the vault\nmeasured (`size`), never just what was declared.\n\n🇧🇷 Um arquivo ou pasta de um workspace (`docs/PROTOCOL.md §9`) — o índice que o cofre tem dele, nunca o conteúdo.\n\nTodo nó tem a própria chave, embrulhada pela do dono: a do paciente quando\nhá `patient_id`, senão a do grupo na `key_generation`. Nome e tipo MIME\nficam selados em `encrypted_metadata` até `name_of` abri-los sob demanda.\nUma pasta não tem conteúdo; o tamanho de um arquivo é o que o cofre mediu\n(`size`), nunca só o declarado."
+      },
+      "DriveStorage": {
+        "properties": {
+          "size_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size Bytes"
+          },
+          "declared_size_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Declared Size Bytes"
+          },
+          "total_size_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Size Bytes"
+          },
+          "security_context": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SecurityContext"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "replacement_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replacement Id"
+          }
+        },
+        "type": "object",
+        "title": "DriveStorage",
+        "description": "🇺🇸 The file's object: how big it is, and what it was sealed for. Absent on a folder.\n\n🇧🇷 O objeto do arquivo: quanto pesa, e para o que foi selado. Ausente em pasta."
+      },
+      "DriveUpload": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "ready",
+              "failed"
+            ],
+            "title": "Status"
+          },
           "mode": {
             "anyOf": [
               {
@@ -3674,125 +4068,6 @@
             ],
             "title": "Mode"
           },
-          "media_kind": {
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "image",
-                  "video",
-                  "dicom",
-                  "other"
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Media Kind"
-          },
-          "declared_size": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Declared Size"
-          },
-          "size": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Size"
-          },
-          "mime_type": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Mime Type"
-          },
-          "encrypted_name": {
-            "$ref": "#/components/schemas/EncryptedPayload"
-          },
-          "encrypted_keys": {
-            "additionalProperties": {
-              "$ref": "#/components/schemas/EncryptedPayload"
-            },
-            "type": "object",
-            "title": "Encrypted Keys"
-          },
-          "storage_path": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Storage Path"
-          },
-          "optimized_variants": {
-            "items": {
-              "$ref": "#/components/schemas/OptimizedVariant"
-            },
-            "type": "array",
-            "title": "Optimized Variants"
-          },
-          "processing_status": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Processing Status"
-          },
-          "processing_error": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Processing Error"
-          },
-          "total_size": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Total Size"
-          },
-          "created_by": {
-            "type": "string",
-            "title": "Created By"
-          },
-          "created_at": {
-            "type": "string",
-            "title": "Created At"
-          },
           "completed_at": {
             "anyOf": [
               {
@@ -3803,50 +4078,14 @@
               }
             ],
             "title": "Completed At"
-          },
-          "is_deleted": {
-            "type": "boolean",
-            "title": "Is Deleted",
-            "default": false
           }
         },
         "type": "object",
         "required": [
-          "node_id",
-          "workspace_id",
-          "security_group_id",
-          "status",
-          "encrypted_name",
-          "encrypted_keys",
-          "created_by",
-          "created_at"
+          "status"
         ],
-        "title": "DriveNode",
-        "description": "🇺🇸 One file or folder of a workspace (`docs/PROTOCOL.md §9`) — the vault's index of it, never its content.\n\nEvery node has its own DEK, wrapped for its security group in\n`encrypted_keys`; the name stays sealed in `encrypted_name` until\n`name_of` opens it on demand (doing it eagerly for a whole page would\nmean an AES-GCM per row nobody asked for). A folder has no content and\nno upload fields; a file's `size` is what the vault measured, never just\nwhat was declared.\n\n🇧🇷 Um arquivo ou pasta de um workspace (`docs/PROTOCOL.md §9`) — o índice que o cofre tem dele, nunca o conteúdo.\n\nTodo nó tem a própria DEK, embrulhada para o security group em\n`encrypted_keys`; o nome fica selado em `encrypted_name` até `name_of`\nabri-lo sob demanda (fazer isso para uma página inteira significaria um\nAES-GCM por linha que ninguém pediu). Uma pasta não tem conteúdo nem\ncampos de upload; o `size` de um arquivo é o que o cofre mediu, nunca só\no declarado."
-      },
-      "EncryptedPayload": {
-        "properties": {
-          "salt": {
-            "type": "string",
-            "title": "Salt"
-          },
-          "nonce": {
-            "type": "string",
-            "title": "Nonce"
-          },
-          "ciphertext": {
-            "type": "string",
-            "title": "Ciphertext"
-          }
-        },
-        "type": "object",
-        "required": [
-          "salt",
-          "nonce",
-          "ciphertext"
-        ],
-        "title": "EncryptedPayload",
-        "description": "🇺🇸 The `{salt, nonce, ciphertext}` shape (all b64url) that crosses the wire.\n\nThis is the only envelope shape in the protocol — a `HybridSeal` (§6)\nreuses these same three field names even though its `salt` carries a KEM\nencapsulation instead of an HKDF salt, so the wire JSON of both looks\nidentical to anything that doesn't know the difference.\n\n🇧🇷 O formato `{salt, nonce, ciphertext}` (tudo b64url) que atravessa a rede.\n\nÉ o único formato de envelope do protocolo — um `HybridSeal` (§6) reusa\nos mesmos três nomes de campo mesmo com o `salt` carregando um\nencapsulamento KEM em vez de um salt de HKDF, então o JSON de ambos é\nidêntico para quem não sabe da diferença."
+        "title": "DriveUpload",
+        "description": "🇺🇸 Where a node's upload stands; a folder is `ready` from birth. 🇧🇷 Em que pé está o upload de um nó."
       },
       "ErrorDetail": {
         "properties": {
@@ -3954,17 +4193,23 @@
             "title": "Patient Id"
           },
           "security_group": {
-            "type": "string",
-            "minLength": 1,
-            "title": "Security Group"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Security Group",
+            "description": "🇺🇸 Refuse unless the patient is in this group; an exam always lives in its patient's. 🇧🇷 Recusa se o paciente não for deste grupo; um exame sempre mora no do paciente dele."
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
           "record",
-          "patient_id",
-          "security_group"
+          "patient_id"
         ],
         "title": "ExamCreateRequest",
         "description": "🇺🇸 Body of `POST /v1/exams`. 🇧🇷 Corpo de `POST /v1/exams`."
@@ -4083,12 +4328,18 @@
         "additionalProperties": true,
         "type": "object",
         "title": "ExamSummary",
-        "description": "🇺🇸 The plaintext of an exam's `encrypted_index`: title, modality and date, derived from the record.\n\n🇧🇷 O texto claro do `encrypted_index` de um exame: título, modalidade e data, derivados do registro."
+        "description": "🇺🇸 The plaintext of an exam's `encrypted_summary`: title, modality and date, derived from the record.\n\n🇧🇷 O texto claro do `encrypted_summary` de um exame: título, modalidade e data, derivados do registro."
       },
       "ExamUpdateRequest": {
         "properties": {
           "record": {
             "$ref": "#/components/schemas/ExamRecord"
+          },
+          "revision": {
+            "type": "boolean",
+            "title": "Revision",
+            "description": "🇺🇸 Correct a published exam: it goes back to draft. 🇧🇷 Retifica um publicado: volta a rascunho.",
+            "default": false
           },
           "expected_latest_version_id": {
             "anyOf": [
@@ -4118,6 +4369,18 @@
             "minLength": 1,
             "title": "Name",
             "description": "🇺🇸 Sealed before it leaves. 🇧🇷 Selado antes de sair."
+          },
+          "patient_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Patient Id",
+            "description": "🇺🇸 A folder of this patient. 🇧🇷 Pasta deste paciente."
           },
           "parent_id": {
             "anyOf": [
@@ -4177,45 +4440,6 @@
         ],
         "title": "NodeView",
         "description": "🇺🇸 One drive node plus its decrypted name — `DriveNode` alone keeps the name sealed.\n\n🇧🇷 Um nó de drive mais seu nome decifrado — `DriveNode` sozinho mantém o nome selado."
-      },
-      "OptimizedVariant": {
-        "properties": {
-          "kind": {
-            "type": "string",
-            "title": "Kind"
-          },
-          "storage_bucket": {
-            "type": "string",
-            "title": "Storage Bucket"
-          },
-          "storage_path": {
-            "type": "string",
-            "title": "Storage Path"
-          },
-          "storage_size": {
-            "type": "integer",
-            "title": "Storage Size"
-          },
-          "storage_mime_type": {
-            "type": "string",
-            "title": "Storage Mime Type"
-          },
-          "created_at": {
-            "type": "string",
-            "title": "Created At"
-          }
-        },
-        "type": "object",
-        "required": [
-          "kind",
-          "storage_bucket",
-          "storage_path",
-          "storage_size",
-          "storage_mime_type",
-          "created_at"
-        ],
-        "title": "OptimizedVariant",
-        "description": "🇺🇸 A derived rendition the vault's processor made from a node (thumbnail, WebP, DICOM instance, stream).\n\n🇧🇷 Uma derivação que o processador do cofre fez a partir de um nó (miniatura, WebP, instância DICOM, stream)."
       },
       "Page_DocumentListItem_ExamSummary__": {
         "properties": {
@@ -4704,6 +4928,39 @@
             ],
             "title": "Birth Date"
           },
+          "biological_sex": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Biological Sex"
+          },
+          "gender_identity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gender Identity"
+          },
+          "race_identity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Race Identity"
+          },
           "tags": {
             "items": {
               "type": "string"
@@ -4715,7 +4972,7 @@
         "additionalProperties": true,
         "type": "object",
         "title": "PatientSummary",
-        "description": "🇺🇸 The plaintext of a patient's `encrypted_index`: what a list shows without opening any version.\n\nThe SDK derives it from the record on every write (plus `tags`, which\nare not a record field); it never carries identity documents, because\nopening the summary is not audited.\n\n🇧🇷 O texto claro do `encrypted_index` de um paciente: o que uma lista mostra sem abrir nenhuma versão.\n\nO SDK o deriva do registro a cada gravação (mais `tags`, que não são\ncampo do registro); ele nunca carrega documento de identidade, porque\nabrir o resumo não é auditado."
+        "description": "🇺🇸 The plaintext of a patient's `encrypted_summary`: what a list shows without opening any version.\n\nThe SDK derives it from the record on every write (plus `tags`, which\nare not a record field): what a list shows and what the advanced search\nfilters by. It never carries identity documents, contact or address.\n\n🇧🇷 O texto claro do `encrypted_summary` de um paciente: o que uma lista mostra sem abrir nenhuma versão.\n\nO SDK o deriva do registro a cada gravação (mais `tags`, que não são\ncampo do registro): o que uma lista mostra e o que a busca avançada\nfiltra. Ele nunca carrega documento de identidade, contato nem endereço."
       },
       "PatientUpdateRequest": {
         "properties": {
@@ -4781,7 +5038,38 @@
           },
           "value": {
             "type": "string",
+            "minLength": 1,
             "title": "Value"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "national_id",
+                  "tax_id",
+                  "health_id",
+                  "drivers_license",
+                  "passport",
+                  "professional_registry"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "country": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country"
           }
         },
         "additionalProperties": true,
@@ -4791,7 +5079,26 @@
           "value"
         ],
         "title": "PersonalIdentifier",
-        "description": "🇺🇸 An identity document (CPF, RG, passport…) whose `value` is sealed by the vault, not by this SDK.\n\nOpening one is audited server-side, which is why the value is\n`secret:v1:…` sealed material rather than plain text. The external API\nhas no route to seal a new one yet: records read from the vault carry\nthem through untouched, and a caller-built record must already hold\nsealed values. For a plain id from another system, use\n`PatientRecord.external_id`.\n\n🇧🇷 Um documento de identidade (CPF, RG, passaporte…) cujo `value` é selado pelo cofre, não por este SDK.\n\nAbrir um é auditado no servidor, por isso o valor é material selado\n`secret:v1:…` e não texto claro. A API externa ainda não tem rota para\nselar um novo: registros lidos do cofre os carregam intactos, e um\nregistro montado por quem chama já precisa trazer valores selados. Para\num id simples de outro sistema, use `PatientRecord.external_id`."
+        "description": "🇺🇸 An identity document (CPF, RG, passport…): a free label and its value, sealed with the rest of the record.\n\nThe value is the document itself, in text: the whole record is encrypted\nunder the patient's key, which the vault never has, so there is no second\nseal. It never goes into the summary. For an id from another system, use\n`PatientRecord.external_id`.\n\n🇧🇷 Um documento de identidade (CPF, RG, passaporte…): um rótulo livre e o valor, selado com o resto da ficha.\n\nO valor é o próprio documento, em texto: a ficha inteira é cifrada sob a\nchave do paciente, que o cofre nunca tem, então não há segundo selo. Ele\nnunca entra no resumo. Para um id de outro sistema, use\n`PatientRecord.external_id`."
+      },
+      "SecurityContext": {
+        "properties": {
+          "value": {
+            "type": "string",
+            "title": "Value"
+          },
+          "kid": {
+            "type": "string",
+            "title": "Kid"
+          }
+        },
+        "type": "object",
+        "required": [
+          "value",
+          "kid"
+        ],
+        "title": "SecurityContext",
+        "description": "🇺🇸 The opaque value the vault issues for a record or object; it is the last id of everything sealed for it.\n\n🇧🇷 O valor opaco que o cofre emite para um registro ou objeto; é o último id de tudo que é selado para ele."
       },
       "SessionInfo": {
         "properties": {
@@ -4799,16 +5106,10 @@
             "type": "string",
             "title": "Workspace Id"
           },
-          "account_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Account Id"
+          "key_id": {
+            "type": "string",
+            "title": "Key Id",
+            "description": "🇺🇸 The key an admin rotates or revokes. 🇧🇷 A chave que um admin gira ou revoga."
           },
           "security_groups": {
             "items": {
@@ -4824,7 +5125,7 @@
         "type": "object",
         "required": [
           "workspace_id",
-          "account_id",
+          "key_id",
           "security_groups",
           "client"
         ],

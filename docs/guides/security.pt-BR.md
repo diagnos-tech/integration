@@ -13,7 +13,7 @@ vulnerabilidade, siga o [SECURITY.pt-BR.md](../../SECURITY.pt-BR.md) — nunca u
 flowchart LR
     subgraph trusted["Confiável: você roda"]
         P["Seu processo<br/>SDK · CLI · API<br/>chaves em memória travada"]
-        B[("OpenBao<br/>só se você optar")]
+        B[("OpenBao<br/>o token, num servidor")]
     end
     subgraph honest["Vê metadado, nunca conteúdo"]
         V["api.diagnos.health"]
@@ -25,7 +25,7 @@ flowchart LR
 
     P <-- "requisições assinadas: ids, tamanhos, metadado em claro" --> V
     P <-- "bytes selados por URLs pré-assinadas" --> R2
-    P -. "sessão salva" .-> B
+    B -. "o token, na subida" .-> P
     W <-- "o mesmo protocolo" --> V
 ```
 
@@ -37,25 +37,24 @@ disponibilidade.
 
 | O cofre vê | O cofre nunca vê |
 |---|---|
-| a service account e a chave por trás de cada requisição (e, com o token legado, o runtime que ela descreveu no enrollment: SO, hostname, usuário, container, cloud) | o conteúdo de nenhum registro — nomes, datas de nascimento, endereços, notas, laudos |
+| a service account e a chave por trás de cada requisição | o conteúdo de nenhum registro — nomes, datas de nascimento, endereços, notas, laudos |
 | ids de documento, o security group, o tipo de recurso, ids de versão, tamanhos, horários e quem criou cada uma | os resumos selados — nomes, tags, ids externos, títulos e modalidades de exame |
-| metadado em claro: o `patient_id` de um exame, os `specialist_ids` de um paciente, `report_status`, as flags de arquivado e apagado | nomes e conteúdo de arquivo |
-| ids de nó de arquivo, o grupo, exame e pasta, tipo MIME, tamanhos, status e horários | chaves de grupo, de documento, de arquivo, a semente do token, e as chaves privadas do seu processo |
+| metadado em claro: o `patient_id` de um exame, os especialistas atribuídos a um paciente, se um laudo está publicado, as flags de arquivado e apagado | nomes, tipos e conteúdo de arquivo |
+| ids de nó de arquivo, o grupo, paciente, exame e pasta, tamanhos, status e horários, e se o arquivo de um exame é PDF, DICOM ou imagem | chaves de grupo, de paciente, de exame, de arquivo, a semente do token, e as chaves privadas do seu processo |
 | chaves embrulhadas que ele não consegue desembrulhar, e quais ids você lê e grava, quando | nada do que o seu processo decifra |
 
 Duas nuances importam. **Documentos de identidade** (`identifiers`, como um CPF) são selados pela rota de dado
 sensível do próprio cofre, então o cofre *consegue* abri-los — cada abertura é auditada, e o SDK nunca grava um novo.
-**Chaves de sessão** são compartilhadas com o cofre por desenho: assinam requisições e selam a entropia com que o
-cofre contribui; nunca cifram dado.
+**Chaves de sessão** são compartilhadas com o cofre por desenho: assinam requisições; nunca cifram dado.
 
-O armazenamento de objetos recebe, por arquivo, uma chave de cifragem do lado do servidor derivada da chave do próprio
-arquivo (SSE-C) — uma segunda camada que o app web também usa. É defesa em profundidade, não a proteção: por baixo
+O armazenamento de objetos recebe, por objeto, uma chave de cifragem do lado do servidor derivada da chave do próprio
+registro ou arquivo (SSE-C) — uma segunda camada que o app web também usa. É defesa em profundidade, não a proteção: por baixo
 dela os bytes já estão cifrados ponta a ponta.
 
 ## O que o seu processo protege
 
 - **Chaves nunca viram objetos Python.** A semente do token e as chaves derivadas dela, as chaves de sessão e as
-  chaves de grupo e de documento vivem num enclave Rust: travadas na RAM (nunca vão para o swap), cercadas por guard pages, fora de core dumps,
+  chaves de grupo, de paciente, de exame e de arquivo vivem num enclave Rust: travadas na RAM (nunca vão para o swap), cercadas por guard pages, fora de core dumps,
   zeradas num filho de `fork()` e zeradas no instante em que são descartadas. Assinar, selar e abrir acontecem todos
   lá dentro. [O enclave](../../apps/sdk/native/README.pt-BR.md) lista todo mecanismo.
 - **O processo se endurece no unlock**: core dumps desligados e attach de debugger negado, no instante em que começa
@@ -64,8 +63,15 @@ dela os bytes já estão cifrados ponta a ponta.
   requisição quando as duas verificam; as chaves chegam ao processo seladas para X25519 *e* ML-KEM-768, e um selo só
   abre com os dois segredos. Quebrar um algoritmo — um defeito achado amanhã, ou um computador quântico um dia — não
   basta, e uma gravação do tráfego de hoje continua segura contra um adversário quântico no futuro.
-- **Toda requisição é assinada** — HMAC-SHA512 sobre o método, o path, a query, um horário, um nonce de uso único e o
-  corpo — então uma requisição não pode ser alterada nem repetida.
+- **Toda requisição é assinada** pelo token sobre o método, o host, o path, a query e o corpo, com um horário e um
+  nonce de uso único, e de novo pela sessão. Ela não pode ser alterada, repetida nem levada a outro host: o que um
+  servidor que se passa pelo cofre captura não vale nada no cofre.
+- **O cofre não consegue infiltrar uma chave.** As chaves de cada grupo são nomeadas num log que os admins do seu
+  workspace assinam, e o SDK o confere a partir da impressão digital do workspace dentro do token. Uma chave que o log
+  não nomeia, um log mais velho, ou um assinado por quem não é admin lança `TrustError` antes de qualquer coisa ser
+  aberta ou gravada.
+- **Um cifrado só abre no próprio lugar.** Cada um fica preso ao workspace, paciente, versão ou arquivo dele: levado
+  para qualquer outro, não abre.
 - **Todo ciphertext é autenticado.** Uma chave errada e um byte adulterado lançam o mesmo `CryptoError`, de propósito:
   distingui-los daria um oráculo a quem estiver sondando.
 - **Nada sensível é impresso.** Todo `repr` de token, objeto de configuração, chave ou cliente é redigido, um token se
@@ -73,9 +79,8 @@ dela os bytes já estão cifrados ponta a ponta.
   ou um nome de arquivo.
 - **O token nunca é gravado num arquivo de texto.** O `diagnos login` o guarda num chaveiro do sistema que cifra em
   repouso, ou no OpenBao, e recusa quando não há nenhum dos dois.
-- **A aleatoriedade não pode ser enfraquecida de fora.** O cofre contribui com uma semente nova a cada resposta,
-  misturada à aleatoriedade do sistema operacional — nunca a substituindo — então mesmo uma semente toda de zeros deixa
-  a aleatoriedade comum do SO.
+- **A aleatoriedade vem do sistema operacional**, sorteada dentro do enclave. Nada que o cofre responda consegue
+  enfraquecê-la.
 
 ## Contra o que não protege
 
@@ -88,8 +93,7 @@ dela os bytes já estão cifrados ponta a ponta.
   `bytes` o copia antes para um arquivo temporário — veja [Arquivos](files.pt-BR.md#subir).)
 - **Um token roubado.** Quem tem o token tem o acesso que ele dá, como uma chave privada: ninguém aprova uma sessão.
   Guarde-o no chaveiro ou no OpenBao, dê a ele os menos grupos que funcionam, e revogue-o no app web no instante em
-  que ele pode ter vazado — a próxima requisição com ele falha. (Com o token legado, o risco equivalente é um admin
-  aprovar um enrollment que não reconhece.)
+  que ele pode ter vazado — a próxima requisição com ele falha.
 - **Metadado e padrões de acesso.** O cofre vê o que a coluna da esquerda acima lista, inclusive quais documentos você
   toca e quando.
 - **As primitivas mais fracas do Windows.** Só memória travada e zerar ao descartar: sem guard pages, sem semântica de
@@ -100,7 +104,7 @@ dela os bytes já estão cifrados ponta a ponta.
 | Escolha | O que muda |
 |---|---|
 | o token no `DIAGNOS_TOKEN` | o que consegue ler o ambiente do processo (`/proc/<pid>/environ`, `docker inspect`) consegue ler o token — serve para CI e containers efêmeros; prefira o chaveiro ou o OpenBao |
-| [auto-unseal com OpenBao](sessions.pt-BR.md#a-troca) (ligado por padrão só para o token legado; `auto_unseal=True` com o token de conta de serviço) | as chaves de grupo também moram no OpenBao: quem lê aquele path decifra o que o processo decifra, mesmo depois de o token ser revogado |
+| [o token no OpenBao](configuration.pt-BR.md#openbao) | quem consegue ler aquele path tem o token: restrinja o token do próprio OpenBao a ele, e a nada mais amplo |
 | `DIAGNOS_MEMORY_LOCK=best-effort` (o padrão) | se o SO recusa travar memória, chaves podem ir para o swap; você recebe um `MemoryLockWarning` — `require` se recusa a rodar |
 | `DIAGNOS_HARDEN_PROCESS=0` | core dumps e debuggers conseguem ler chaves do processo |
 | rodar a API REST | texto claro atravessa a sua rede entre quem chama e a API, dentro do TLS mútuo — veja abaixo |

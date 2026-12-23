@@ -33,7 +33,7 @@ na saída, nem no `--json`. Prefira o `diagnos login`: um token na linha de coma
 ## Uma primeira execução
 
 ```sh
-diagnos login                                      # cole o token (dgn_sk1_…) uma vez — entrada oculta
+diagnos login                                      # cole o token (dgn_sk2_…) uma vez — entrada oculta
 diagnos whoami                                     # qual token, de onde, e os grupos dele
 diagnos patients list --group sg_oncology --summary
 diagnos files upload --group sg_oncology --exam EXAM_ID scans/*.dcm
@@ -43,10 +43,8 @@ diagnos logout                                     # esquece o token guardado
 
 O `login` confere o CRC do token antes de qualquer chamada de rede, prova-o contra o cofre e o guarda no chaveiro do
 sistema — só um que cifra em repouso — senão no OpenBao (`OPENBAO_ADDR`), senão recusa e diz por quê. **A CLI nunca
-grava o token num arquivo.** Todo comando então abre a própria sessão com uma requisição assinada: sem link, sem
-código, sem aprovação. Em CI e containers, defina `DIAGNOS_TOKEN` no lugar; ele vence o token guardado. O token
-obsoleto `apikey-` ainda faz enrollment com a aprovação de um admin — o `diagnos session start` aprova uma vez e
-mantém essa sessão num agente em segundo plano.
+grava o token num arquivo.** Todo comando então abre a própria sessão: sem link, sem código, sem aprovação. Em CI e
+containers, defina `DIAGNOS_TOKEN` no lugar; ele vence o token guardado.
 
 ## Guias
 
@@ -55,7 +53,7 @@ mantém essa sessão num agente em segundo plano.
 | [Guia da CLI](https://github.com/diagnos-tech/integration/blob/main/docs/guides/cli.pt-BR.md) | todo comando com exemplos reais, saída JSON, scripts e cron |
 | [Referência da CLI](https://github.com/diagnos-tech/integration/blob/main/docs/reference/cli.json) | todo comando e opção, gerados a partir do código — também `diagnos <comando> --help` |
 | [Autenticação](https://github.com/diagnos-tech/integration/blob/main/docs/guides/authentication.pt-BR.md) | o token, onde o `diagnos login` o guarda, por que clássico + pós-quântico |
-| [Sessões](https://github.com/diagnos-tech/integration/blob/main/docs/guides/sessions.pt-BR.md) | como uma sessão abre, expira e reabre; o auto-unseal com OpenBao |
+| [Sessões](https://github.com/diagnos-tech/integration/blob/main/docs/guides/sessions.pt-BR.md) | como uma sessão abre, expira e reabre |
 | [Erros](https://github.com/diagnos-tech/integration/blob/main/docs/guides/errors.pt-BR.md#toda-exceção) | o código de saída de toda falha |
 | [Configuração](https://github.com/diagnos-tech/integration/blob/main/docs/guides/configuration.pt-BR.md) | toda variável de ambiente |
 

@@ -55,8 +55,8 @@
           "id": "authentication",
           "source": "docs/guides/authentication.md",
           "description": {
-            "en": "How a diagnos process earns access: the Ed25519 service account credential, the enrollment link and code, and the admin approval that grants groups.",
-            "pt-br": "Como um processo diagnos ganha acesso: a credencial Ed25519 da service account, o link e o código de enrollment e a aprovação que concede grupos."
+            "en": "How a diagnos process earns access: the service account token, its two signatures, the host it signs for and the log that proves its keys.",
+            "pt-br": "Como um processo diagnos ganha acesso: o token de conta de serviço, as duas assinaturas, o host que ele assina e o log que prova as chaves."
           }
         }
       ]
@@ -79,8 +79,8 @@
           "id": "sessions",
           "source": "docs/guides/sessions.md",
           "description": {
-            "en": "Unlock, lock and session expiry in the diagnos SDK, and OpenBao auto-unseal for servers that restart without a human.",
-            "pt-br": "Unlock, lock e expiração de sessão no SDK diagnos, e auto-unseal com OpenBao para servidores que reiniciam sem uma pessoa."
+            "en": "Unlock, lock and session expiry in the diagnos SDK, and how a server restarts without a human.",
+            "pt-br": "Unlock, lock e expiração de sessão no SDK diagnos, e como um servidor reinicia sem uma pessoa."
           }
         },
         {
@@ -287,16 +287,16 @@
           "id": "protocol",
           "source": "docs/PROTOCOL.md",
           "description": {
-            "en": "The normative wire contract between the diagnos SDK and the vault: identity, clock, signatures, enrollment, envelopes and errors.",
-            "pt-br": "O contrato de fio normativo entre o SDK diagnos e o cofre: identidade, relógio, assinaturas, enrollment, envelopes e erros."
+            "en": "The normative wire contract between the diagnos SDK and the vault: identity, clock, signatures, trust log, envelopes and errors.",
+            "pt-br": "O contrato de fio normativo entre o SDK diagnos e o cofre: identidade, relógio, assinaturas, log de confiança, envelopes e erros."
           }
         },
         {
           "id": "enclave",
           "source": "apps/sdk/native/README.md",
           "description": {
-            "en": "diagnos._secure, the Rust memory enclave: how session keys and DEKs stay out of swap, core dumps and fork children, and its limits.",
-            "pt-br": "diagnos._secure, o enclave de memória em Rust: como chaves de sessão e DEKs ficam fora de swap, core dumps e filhos de fork, e seus limites."
+            "en": "diagnos._secure, the Rust memory enclave: how every key stays out of swap, core dumps and fork children, and its limits.",
+            "pt-br": "diagnos._secure, o enclave de memória em Rust: como toda chave fica fora de swap, core dumps e filhos de fork, e seus limites."
           }
         },
         {
@@ -343,8 +343,8 @@
           "id": "migrating",
           "source": "MIGRATING.md",
           "description": {
-            "en": "From the apikey- token to a service account credential (0.2.0), and from the imgexam packages to diagnos (0.1.0): what changed and how to move.",
-            "pt-br": "Do token apikey- para uma credencial de conta de serviço (0.2.0), e dos pacotes imgexam para o diagnos (0.1.0): o que mudou e como migrar."
+            "en": "To the dgn_sk2_ token and the new vault, and from the imgexam packages to diagnos (0.1.0): what changed and how to move.",
+            "pt-br": "Para o token dgn_sk2_ e o cofre novo, e dos pacotes imgexam para o diagnos (0.1.0): o que mudou e como migrar."
           }
         },
         {

@@ -2,7 +2,7 @@
 
 [English](README.md) · **Português (Brasil)**
 
-Acha o token de conta de serviço — `DIAGNOS_TOKEN`, ou onde o `diagnos login` o guardou — abre uma sessão com uma requisição assinada (sem aprovação, sem código) e dá a primeira chamada: lista a primeira página de pacientes. Com só o `DIAGNOS_API_TOKEN` legado definido, ainda roda, com aviso de depreciação (remoção em 2027-04-15).
+Acha o token de conta de serviço — `DIAGNOS_TOKEN`, ou onde o `diagnos login` o guardou — abre uma sessão (sem aprovação, sem código) e dá a primeira chamada: lista a primeira página de pacientes.
 
 ## Pré-requisitos
 

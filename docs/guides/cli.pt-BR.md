@@ -1,3 +1,4 @@
+
 # Guia da CLI
 
 [English](cli.md) · **Português (Brasil)**
@@ -20,7 +21,7 @@ Só o que vem depois de `--` fica intocado.
 |---|---|
 | `--json` | saída para máquina: JSON puro em `stdout`, sem tabelas, painéis ou spinners |
 | `--quiet`, `-q` | sem spinners nem barras de progresso |
-| `--token TOKEN` | o token desta única invocação (um token `dgn_sk1_`, ou o `apikey-` obsoleto), sobrescrevendo toda outra fonte; nunca é ecoado em lugar nenhum. Prefira o `diagnos login`: um token na linha de comando vai parar no `ps` e no histórico do shell |
+| `--token TOKEN` | o token desta única invocação (`dgn_sk2_…`), sobrescrevendo toda outra fonte; nunca é ecoado em lugar nenhum. Prefira o `diagnos login`: um token na linha de comando vai parar no `ps` e no histórico do shell |
 | `--vault-url URL` | sobrescreve `DIAGNOS_VAULT_URL` nesta invocação |
 | `--no-color` | sem nenhum escape ANSI — cores, negrito e esmaecido (a variável de ambiente `NO_COLOR` também) |
 | `--version` | imprime a versão da CLI e sai |
@@ -37,7 +38,7 @@ diagnos login
 ```
 
 ```text
-Token (dgn_sk1_…):
+Token (dgn_sk2_…):
 Logged in · Sessão iniciada
   identity · identidade: svc_3f2a…@ws_….diagnos.health
   groups · grupos:       sg_oncology, sg_radiology
@@ -65,7 +66,7 @@ diagnos logout                   # remove o token do chaveiro (e do OpenBao, qua
 ```
 
 O `whoami` prova o token contra o cofre e imprime a identidade, o workspace, de onde o token veio e os grupos da
-sessão. O `status` informa a mesma identidade, o OpenBao, o enclave de memória e o agente de sessão sem tocar a rede;
+sessão. O `status` informa a mesma identidade, o OpenBao e o enclave de memória sem tocar a rede;
 o `status --check` também abre uma sessão e lista os grupos, e o `groups` os lista um por linha.
 
 ### `DIAGNOS_TOKEN` em CI e containers
@@ -80,53 +81,6 @@ DIAGNOS_TOKEN="$(cat /run/secrets/diagnos-token)" diagnos --quiet patients list 
 
 Nenhum comando pede nada a uma pessoa: toda invocação abre a própria sessão com uma requisição assinada, e abre outra
 se o cofre a perder.
-
-## O token legado no terminal
-
-O token `apikey-` obsoleto (`DIAGNOS_API_TOKEN`, até 2027-04-15) ainda precisa de um enrollment aprovado antes de
-decifrar qualquer coisa. O primeiro comando que precisa de um mostra um painel na `stderr` e espera:
-
-```text
-╭────────────────────── diagnos · enrollment ───────────────────────╮
-│ Open this link and type the code below to approve this session.   │
-│ Abra este link e digite o código abaixo para aprovar esta sessão. │
-│                                                                   │
-│ https://…                                                         │
-│                                                                   │
-│   4  8  2  9  1  5                                                │
-╰───────────────────────────────────────────────────────────────────╯
-⠋ waiting for approval… · aguardando aprovação…
-```
-
-Um admin abre o link, confere a máquina descrita ali, digita o código e escolhe os grupos. Para aprovar uma vez e
-manter essa sessão para os comandos seguintes, rode `diagnos session start`:
-
-```sh
-diagnos session start            # aprova uma vez
-diagnos patients list            # reaproveita a sessão
-diagnos logout                   # encerra no cofre e apaga as chaves
-```
-
-**Como funciona.** O `session start` sobe um pequeno processo em segundo plano para o seu token, o *agente de
-sessão*, e a sessão é destravada dentro dele, no enclave em Rust do SDK: RAM travada, fora de core dumps, apagada na
-saída. Os comandos seguintes nunca recebem as chaves. Eles entregam os argumentos ao agente por um socket Unix
-privado; o agente roda o comando ele mesmo e devolve a saída, os prompts e o código de saída. Então `--json`, pipes,
-caminhos relativos como `-o out.dcm`, prompts de confirmação e códigos de saída se comportam exatamente como se o
-comando rodasse no seu shell. Nada é gravado em disco.
-
-- **Ele termina** no `diagnos logout`, depois de `DIAGNOS_AGENT_IDLE_MINUTES` sem comando (padrão `480`, 8 horas), ou
-  num `SIGTERM` (um desligamento, digamos). Em todo caso, a sessão é revogada no cofre e as chaves apagadas. O
-  `diagnos session lock` revoga a sessão mas mantém o agente: o próximo comando faz enrollment de novo.
-- **Só você o usa.** O socket mora em `$XDG_RUNTIME_DIR/diagnos-<uid>/` (senão no diretório temporário), que precisa
-  ser seu com modo `0700` — qualquer outra coisa é recusada, nunca consertada — e no Linux o agente também confere o
-  uid do processo que conecta. Há um agente por token e URL do cofre.
-- **Sem o `session start`**, ou com `DIAGNOS_AGENT=off`, cada comando roda no próprio processo e faz enrollment
-  sozinho na primeira vez que precisa do cofre. O Windows ainda não tem agente e sempre funciona assim.
-
-Para algo que roda sem ninguém olhando com o token legado, o
-[auto-unseal com OpenBao](sessions.pt-BR.md#auto-unseal-com-openbao) salva a sessão depois da primeira aprovação
-(`--no-auto-unseal` desliga isso num `session start`). Melhor: troque para o token de conta de serviço, que não precisa
-de aprovação nenhuma ([MIGRATING.pt-BR.md](../../MIGRATING.pt-BR.md)).
 
 ## Pacientes
 
@@ -166,7 +120,7 @@ Um registro vem de `--file` ou das flags inline, nunca dos dois — misturar é 
 `--file -` o lê do stdin, como em `jq '.patient' export.json | diagnos patients create --file -`.
 
 **Para qual security group uma gravação vai.** `patients create`, `exams create`, `files upload` e `files mkdir`
-selam sob `--group`, senão `DIAGNOS_GROUP`, senão — num exame — o grupo do paciente, senão o único grupo que esta
+selam sob `--group`, senão `DIAGNOS_GROUP`, senão — num exame ou nos arquivos dele — o grupo do paciente, senão o único grupo que esta
 sessão tem (a CLI diz qual escolheu). Com vários grupos e nada disso, o comando para e lista as opções: nunca chuta,
 porque selar sob o grupo errado entrega o registro à equipe errada.
 
@@ -198,9 +152,9 @@ o laudo como texto puro (`--json` traz o registro completo, com o HTML).
 
 ```sh
 diagnos exams list --group sg_radiology --summary
-diagnos exams create --patient PATIENT_ID --group sg_radiology \
+diagnos exams create --patient PATIENT_ID \
   --title "TC de tórax" --modality CT --exam-date 2026-09-01
-diagnos exams create --patient PATIENT_ID --group sg_radiology --file exam.json
+diagnos exams create --patient PATIENT_ID --file exam.json
 diagnos exams get EXAM_ID
 diagnos exams update EXAM_ID --file exam.json --expect-version VERSION_ID
 diagnos exams delete EXAM_ID --yes
@@ -244,14 +198,14 @@ então um campo longo não quebra linha. As formas batem com as da API REST:
 | `files mkdir` | `{"node_id": …}` |
 | `files download` | `{"node_id": …, "saved_to": …}` |
 | `login` | os campos do `whoami`, mais `stored_in` e `shadowed_by` (as variáveis que venceriam o token guardado) |
-| `whoami` | `identity`, `key_id`, `workspace_id`, `token_kind`, `token_source`, `security_groups`, `session_expires_at` |
-| `logout` | `{"removed_from": […], "agent_stopped": …, "diagnos_token_still_set": …}` |
+| `whoami` | `identity`, `key_id`, `workspace_id`, `token_source`, `security_groups`, `session_expires_at` |
+| `logout` | `{"removed_from": […], "diagnos_token_still_set": …}` |
 | `groups` | `{"security_groups": […]}` |
-| `status` | `workspace_id`, `key_id`, `identity`, `token_source`, `openbao_configured`, `sdk_version`, `memory`, `agent` — e `security_groups` com `--check` |
+| `status` | `workspace_id`, `key_id`, `identity`, `token_source`, `openbao_configured`, `sdk_version`, `memory` — e `security_groups` com `--check` |
 
 ```sh
-diagnos --json patients list --all | jq -r '.items[].index.document_id'
-diagnos --json exams list --all | jq -r '.items[] | select(.index.meta.patient_id == "PATIENT_ID") | .index.document_id'
+diagnos --json patients list --all | jq -r '.items[].index.patient_id'
+diagnos --json exams list --all | jq -r '.items[] | select(.index.patient_id == "PATIENT_ID") | .index.exam_id'
 diagnos --json files list --exam EXAM_ID --all | jq -r '.items[] | "\(.node.node_id)\t\(.name)"'
 ```
 
@@ -260,7 +214,7 @@ Erros nunca vão para o `stdout`: vão para o `stderr` numa linha, e o código d
 ### Códigos de saída
 
 `0` é sucesso; `2` um problema de configuração (nenhum token achado, um token colado errado, nenhum lugar seguro para
-guardá-lo); `3` autenticação, permissão, sessão ou enrollment; `4` não encontrado;
+guardá-lo); `3` autenticação, permissão, sessão ou log de confiança; `4` não encontrado;
 `5` cota; `6` limite de taxa; `7` conflito; `1` qualquer outra coisa, um problema de arquivo local inclusive. O
 mapeamento completo de cada exceção do SDK está em [Erros](errors.pt-BR.md#toda-exceção).
 

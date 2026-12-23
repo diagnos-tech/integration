@@ -3,8 +3,8 @@
 **English** · [Português (Brasil)](README.pt-BR.md)
 
 A small Rust crate, built into the `diagnos` wheel by maturin, that holds
-every secret the SDK ever has — session keys, group DEKs, document keys, the
-SDK's own X25519 + ML-KEM-768 identity, the service account token's seed
+every secret the SDK ever has — session keys, group keys, the keys of patients,
+exams and files, the service account token's seed
 and the four keys derived from it, the entropy pool — and performs every
 operation that needs one. Python only ever holds a handle, `SecretBox`. The
 same guarantees reach the command line and the REST API (`diagnos[cli]`,
@@ -34,12 +34,11 @@ None of that is expressible from Python.
 | Overflow from a neighbouring allocation | `PROT_NONE` guard page before and after the data | `locked/unix.rs` |
 | Key material surviving in freed memory | `zeroize` (volatile) on drop, on `wipe()`, and on every transient Rust copy (`Zeroizing`) | everywhere |
 | Accidental disclosure from Python | no `bytes()`, no buffer protocol, no indexing, redacted `repr`, unhashable, `pickle`/`copy` refused, constant-time `==` | `secret_box.rs` |
-| Cloned VM / container RNG | the vault's per-response seed, opened *inside* the enclave and mixed into every DEK and nonce | `entropy.rs`, `secret_box.rs` |
+| Weak randomness for a new key | drawn from the OS CSPRNG straight into a locked page, hashed with a counter; `mix()` accepts a seed from outside, which nothing sends today | `entropy.rs`, `rng.rs` |
 
-The last row deserves a sentence: nothing the vault sends as a secret is
-ever parsed in Python. The sealed session JSON and the `random_seed` JSON
-(carried in the response envelope, not a header) are decrypted, parsed and
-base64-decoded in Rust, straight into locked boxes.
+Nothing the vault sends as a secret is ever parsed in Python. The sealed
+session JSON is decrypted, parsed and base64-decoded in Rust, and a sealed
+group key or a wrapped record key opens straight into a locked box.
 
 ## What is not
 
@@ -49,17 +48,17 @@ base64-decoded in Rust, straight into locked boxes.
 - **Code running inside the same process.** A malicious dependency shares
   the address space; Rust cannot hide a page from it. What it gains is that
   the secret is never a Python object it can find by walking the heap.
-- **The OpenBao export window.** `session/unseal.py` must serialize the
-  keys to JSON to save them: `SecretBox.reveal()` exists only for that, the
-  `bytearray`s are zeroed immediately, and the immutable base64 text lives
-  until the collector frees it. Milliseconds, opt-in, documented.
+- **The SSE-C keys.** Object storage needs its own key as a header on every
+  transfer, so that derived key leaves through `SecretBox.reveal()`: the
+  `bytearray` is zeroed immediately, and the base64 text of the header lives
+  until the collector frees it. It opens only the storage's outer layer, never
+  the record beneath it.
 - **Plaintext content, and the token's text before it is parsed.**
   Decrypted records and file bytes are the product and go back to the
   caller. The token's text comes from wherever the caller keeps it — the
   environment (`DIAGNOS_TOKEN`), the system keyring, OpenBao — and is a
   Python `str` until `decode_token` moves its seed in; the SDK keeps no copy
-  of it afterwards. The legacy `DIAGNOS_API_TOKEN` is a bearer credential
-  that stays in the environment.
+  of it afterwards.
 - **Windows.** `VirtualLock` + zero-on-drop only: no guard pages, no
   fork semantics, no dump advisory. `memory_status()` reports it honestly.
 
@@ -102,8 +101,9 @@ native/
 │   ├── buffer.rs       Python buffers in, zeroizing Rust memory out; writable sources are zeroed
 │   ├── kdf.rs           HMAC-SHA512, HKDF-SHA256
 │   ├── aead.rs          AES-256-GCM
-│   ├── token/           the service account token: codec.rs (dgn_sk1_ text, CRC-32), keys.rs (HKDF → Ed25519,
-│   │                    ML-DSA-65, X25519, ML-KEM-768; the hybrid request signature), python.rs (TokenKeys, decode_token)
+│   ├── vault.rs         the vault's data envelope: keyed BLAKE2b derivation and XChaCha20-Poly1305 with padding
+│   ├── token/           the service account token: codec.rs (dgn_sk2_ text, CRC-32), keys.rs (HKDF → Ed25519,
+│   │                    ML-DSA-65, X25519, ML-KEM-768; the hybrid signature), python.rs (TokenKeys, decode_token)
 │   ├── hybrid/          X25519 + ML-KEM-768 seal/open, HybridKeyPair, sealed-session parsing
 │   ├── secretstream.rs  libsodium crypto_secretstream_xchacha20poly1305, bit-exact, over a locked 44-byte state
 │   ├── stream.rs        SecretStreamPush / SecretStreamPull (GIL released per chunk)
