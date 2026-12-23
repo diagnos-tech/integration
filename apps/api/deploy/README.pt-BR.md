@@ -2,7 +2,7 @@
 
 [English](README.md) · **Português (Brasil)**
 
-A API é uma casca fina sobre o SDK. Precisa de três coisas: o token da service account (`dgn_sk1_…`), um par de
+A API é uma casca fina sobre o SDK. Precisa de três coisas: o token da service account (`dgn_sk2_…`), um par de
 certificados para servir HTTPS, e a CA que assina os certificados de **cliente** — mTLS é a única autenticação aceita,
 então uma requisição sem certificado de cliente válido nunca chega ao código da aplicação. Num deployment o token mora
 no OpenBao, nunca num arquivo de ambiente nem num Secret do Kubernetes: o `diagnos login --store openbao` o guarda uma
@@ -30,7 +30,7 @@ e informa a saúde pela porta 8443 aceitar conexões (`HEALTHCHECK`; o mTLS recu
 | Variável | Obrigatória | Significado |
 |---|---|---|
 | `OPENBAO_ADDR` + `OPENBAO_TOKEN` ou `OPENBAO_TOKEN_FILE` | sim | Onde está o token da service account (`secret/diagnos/token`, guardado com `diagnos login --store openbao`), e um token do OpenBao que pode lê-lo — a política `diagnos-sdk`. |
-| `DIAGNOS_TOKEN` | não | O próprio token (`dgn_sk1_…`), só para CI e containers efêmeros; quando definida, vence o OpenBao. |
+| `DIAGNOS_TOKEN` | não | O próprio token (`dgn_sk2_…`), só para CI e containers efêmeros; quando definida, vence o OpenBao. |
 | `DIAGNOS_API_MTLS_CA_FILE` | sim | Bundle PEM da(s) CA(s) autorizada(s) a assinar certificados de cliente. |
 | `DIAGNOS_API_TLS_CERT_FILE` / `DIAGNOS_API_TLS_KEY_FILE` | sim | Certificado e chave do servidor (PEM). |
 | `DIAGNOS_API_HOST` / `DIAGNOS_API_PORT` | não | Padrão `0.0.0.0` / `8443`. |
@@ -58,23 +58,23 @@ pré-existente:
 
 ```sh
 cd deploy/compose
-cp .env.example .env   # preencha o workspace e o key id do token (svc_…) — o `diagnos whoami` imprime os dois
+cp .env.example .env   # os padrões servem como estão
 # certs/ precisa de clients-ca.pem/server.pem/server-key.pem — veja a receita de openssl deste mesmo arquivo, abaixo
 docker compose --profile login run --rm login   # cole o token: ele vai para o OpenBao, não para o .env
 docker compose up
 ```
 
 Um serviço `openbao-bootstrap` de execução única inicializa o OpenBao (ou retoma, em execuções seguintes), habilita
-o mount KV v2, escreve as políticas `diagnos-sdk` e `diagnos-token-writer`, e emite dois tokens: o que a API lê (leitura do token do diagnos, e
-a sessão salva dela quando o auto-unseal está ligado — nunca por padrão com o token de conta de serviço) e o token de escrita que só o serviço `login` monta —
+o mount KV v2, escreve as políticas `diagnos-sdk` e `diagnos-token-writer`, e emite dois
+tokens: o que a API lê (só leitura do token do diagnos) e o token de escrita que só o serviço `login` monta —
 `diagnos-api` só sobe depois que isso termina com sucesso. [`deploy/compose/README.pt-BR.md`](compose/README.pt-BR.md) tem o passo a passo
 completo.
 
 > [!WARNING]
 > **Só para staging, leia antes de usar.** O `OPENBAO_SEAL=shamir` padrão mantém as chaves de unseal do OpenBao num
 > volume Docker local para o serviço de bootstrap poder desselar de novo a cada reinício sem humano — uma
-> conveniência deliberada para um ambiente descartável, e um alargamento de verdade de quem consegue ler toda sessão
-> salva se esta configuração algum dia rodar em algo que importe. O `deploy/compose/.env.example` documenta as
+> conveniência deliberada para um ambiente descartável, e um alargamento de verdade de quem consegue ler o token
+> do diagnos se esta configuração algum dia rodar em algo que importe. O `deploy/compose/.env.example` documenta as
 > alternativas `aws`/`gcp`/`azure`/`transit`, compartilhando exatamente os mesmos arquivos `seal.hcl` dos overlays de
 > Kubernetes abaixo.
 
@@ -109,7 +109,7 @@ rodando, e depois guarde o token do diagnos com `diagnos login --store openbao` 
 
 ## Travamento de memória
 
-O SDK chama `mlock()` em chaves de sessão e DEKs de grupo para o kernel nunca paginar isso para o swap — a garantia
+O SDK chama `mlock()` em chaves de sessão, de grupo e de registro para o kernel nunca paginar isso para o swap — a garantia
 "nunca envia uma chave ao cofre" de [`docs/PROTOCOL.pt-BR.md`](../../../docs/PROTOCOL.pt-BR.md) não significaria muito se a chave
 pudesse ainda assim acabar num bloco de disco. Três coisas precisam se alinhar para essa chamada funcionar num
 container:

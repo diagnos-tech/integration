@@ -16,8 +16,6 @@
 # to `/state/admin`:
 #
 #   kubectl exec -n openbao -it openbao-0 -- env \
-#     DIAGNOS_WORKSPACE_ID=<from `diagnos whoami`> \
-#     DIAGNOS_ACCOUNT_ID=<the token's key id, svc_…, from `diagnos whoami`> \
 #     OPENBAO_ADMIN_DIR=/state/admin \
 #     sh /bootstrap/bootstrap.sh
 #   kubectl exec -n openbao openbao-0 -- cat /state/openbao-token
@@ -62,8 +60,6 @@
 # vai para `/state/admin`:
 #
 #   kubectl exec -n openbao -it openbao-0 -- env \
-#     DIAGNOS_WORKSPACE_ID=<do `diagnos whoami`> \
-#     DIAGNOS_ACCOUNT_ID=<o key id do token, svc_…, do `diagnos whoami`> \
 #     OPENBAO_ADMIN_DIR=/state/admin \
 #     sh /bootstrap/bootstrap.sh
 #   kubectl exec -n openbao openbao-0 -- cat /state/openbao-token
@@ -100,7 +96,7 @@ data:
     # 🇺🇸 One-shot bootstrap for the Compose OpenBao: initialise (or resume),
     # unseal when the seal is Shamir, enable KV v2, and issue two scoped tokens:
     # the one `diagnos-api` reads via `OPENBAO_TOKEN_FILE` (policy `diagnos-sdk`:
-    # its saved session, and *read* on the diagnos token), and the writer token
+    # *read* on the diagnos token, nothing else), and the writer token
     # `diagnos login --store openbao` uses to store that token (policy
     # `diagnos-token-writer`, in the `openbao-admin` volume the API never
     # mounts). The diagnos token itself never passes through here. Runs once per `docker
@@ -120,8 +116,7 @@ data:
     # 🇧🇷 Bootstrap de execução única para o OpenBao do Compose: inicializa (ou
     # retoma), dessela quando o seal é Shamir, habilita o KV v2 e emite dois
     # tokens restritos: o que o `diagnos-api` lê via `OPENBAO_TOKEN_FILE`
-    # (política `diagnos-sdk`: a sessão salva dele, e *leitura* do token do
-    # diagnos), e o token de escrita que o `diagnos login --store openbao` usa
+    # (política `diagnos-sdk`: *leitura* do token do diagnos, e nada mais), e o token de escrita que o `diagnos login --store openbao` usa
     # para guardar esse token (política `diagnos-token-writer`, no volume
     # `openbao-admin` que a API nunca monta). O token do diagnos em si nunca
     # passa por aqui. Roda uma vez por
@@ -139,7 +134,7 @@ data:
     # mantenha as chaves de recovery fora de qualquer máquina que também guarde
     # os dados cifrados.
     set -eu
-    
+
     BAO_ADDR="${OPENBAO_ADDR:-http://openbao:8200}"
     export BAO_ADDR
     STATE_DIR="/state"
@@ -147,7 +142,6 @@ data:
     TOKEN_FILE="$STATE_DIR/openbao-token"
     POLICY_NAME="diagnos-sdk"
     POLICY_SRC="/bootstrap/policy.hcl"
-    POLICY_RENDERED="/tmp/diagnos-sdk-policy.hcl"
     # 🇺🇸 `/admin` in Compose (the `openbao-admin` volume, never mounted by `api`);
     # Kubernetes passes `OPENBAO_ADMIN_DIR=/state/admin`, since that pod has no
     # `/admin` (`../../k8s/openbao/bootstrap-configmap.yaml`).
@@ -165,7 +159,7 @@ data:
     # `token_store/openbao.py` do SDK: `<OPENBAO_PATH_PREFIX>/token` sob o mount
     # `secret`) — o caminho literal que as duas políticas citam.
     DIAGNOS_TOKEN_PATH="diagnos/token"
-    
+
     log() {
       # 🇺🇸 Every line bilingual, like every other file here — this is the one
       # place an operator actually reads this container's output.
@@ -173,7 +167,7 @@ data:
       # onde um operador de fato lê a saída deste container.
       printf '[openbao-bootstrap] %s\n' "$1"
     }
-    
+
     # 🇺🇸 Pulls one `"key": "value"` scalar out of a `-format=json` blob with
     # grep+sed instead of jq (not present in this image). Assumes the CLI's own
     # pretty-printer, which puts each scalar field on its own line — true for
@@ -187,7 +181,7 @@ data:
       file="$2"
       grep -o "\"${field}\"[[:space:]]*:[[:space:]]*\"[^\"]*\"" "$file" | head -n1 | sed -E 's/.*:[[:space:]]*"([^"]*)"$/\1/'
     }
-    
+
     # 🇺🇸 `-E`: `(true|false)` is an alternation only in extended regex; as a
     # basic regex it matched nothing, so `is_initialized` was always false and a
     # second `docker compose up` re-ran `bao operator init` and failed.
@@ -199,7 +193,7 @@ data:
       file="$2"
       grep -oE "\"${field}\"[[:space:]]*:[[:space:]]*(true|false)" "$file" | head -n1 | sed -E 's/.*:[[:space:]]*//'
     }
-    
+
     # 🇺🇸 Pulls every string out of a `"field": [ "a", "b", ... ]` array,
     # one per line — used for `unseal_keys_b64`, which only Shamir populates.
     # 🇧🇷 Extrai toda string de um array `"field": [ "a", "b", ... ]`, uma por
@@ -209,7 +203,7 @@ data:
       file="$2"
       sed -n "/\"${field}\"/,/\]/p" "$file" | grep -o '"[A-Za-z0-9+/=]\{20,\}"' | tr -d '"'
     }
-    
+
     wait_for_openbao() {
       # 🇺🇸 `bao status` exits 0 unsealed, 2 sealed (uninitialised counts as
       # sealed) — both mean "reachable". Only exit 1 (or the process not being
@@ -234,17 +228,17 @@ data:
       cat /tmp/status.out || true
       exit 1
     }
-    
+
     is_sealed() {
       bao status -format=json >/tmp/status.json 2>/dev/null || true
       [ "$(_json_bool sealed /tmp/status.json)" = "true" ]
     }
-    
+
     is_initialized() {
       bao status -format=json >/tmp/status.json 2>/dev/null || true
       [ "$(_json_bool initialized /tmp/status.json)" = "true" ]
     }
-    
+
     unseal_with_saved_keys() {
       # 🇺🇸 Shamir-only path: re-unseal a restarted `openbao` container using
       # the keys this same script saved to `$INIT_FILE` on first boot. Nothing
@@ -269,7 +263,7 @@ data:
         count=$((count + 1))
       done
     }
-    
+
     ensure_kv_v2() {
       # 🇺🇸 `bao secrets enable` has no `-force`/idempotent flag; the second run
       # always fails with "path is already in use" on stderr, which is exactly
@@ -286,12 +280,9 @@ data:
         fi
       fi
     }
-    
+
     write_policy() {
-      : "${DIAGNOS_WORKSPACE_ID:?DIAGNOS_WORKSPACE_ID must be set in .env — run \`diagnos status\` with the token this deployment will use to find it. / precisa estar no .env — rode \`diagnos status\` com o token que este deployment vai usar para descobrir.}"
-      : "${DIAGNOS_ACCOUNT_ID:?DIAGNOS_ACCOUNT_ID must be set in .env — same \`diagnos status\` output. / precisa estar no .env — mesma saída de \`diagnos status\`.}"
-      sed -e "s/__WORKSPACE_ID__/${DIAGNOS_WORKSPACE_ID}/g" -e "s/__ACCOUNT_ID__/${DIAGNOS_ACCOUNT_ID}/g" "$POLICY_SRC" >"$POLICY_RENDERED"
-      bao policy write "$POLICY_NAME" "$POLICY_RENDERED" >/dev/null
+      bao policy write "$POLICY_NAME" "$POLICY_SRC" >/dev/null
       bao policy write "$WRITER_POLICY_NAME" "$WRITER_POLICY_SRC" >/dev/null
       # 🇺🇸 One version only: rotating the token (`diagnos login` again) must not
       # leave the old one readable in the KV history. Idempotent; works before
@@ -301,7 +292,7 @@ data:
       # segredo existir.
       bao kv metadata put -mount=secret -max-versions=1 "$DIAGNOS_TOKEN_PATH" >/dev/null
     }
-    
+
     # 🇺🇸 `issue_token <policy> <display name> <file>`: an orphan token with only
     # that policy, written `0600` to `<file>` and handed to the uid the
     # `diagnos` images run as.
@@ -336,20 +327,20 @@ data:
       chown "${DIAGNOS_API_UID:-10001}" "$file" 2>/dev/null \
         || log "🇺🇸 could not chown $file to uid ${DIAGNOS_API_UID:-10001} (expected under Kubernetes) · 🇧🇷 não consegui fazer chown de $file para o uid ${DIAGNOS_API_UID:-10001} (esperado no Kubernetes)"
     }
-    
+
     # 🇺🇸 `token_is_valid <file>`: the file exists and its token still resolves.
     # 🇧🇷 `token_is_valid <arquivo>`: o arquivo existe e o token dele ainda resolve.
     token_is_valid() {
       [ -f "$1" ] || return 1
       BAO_TOKEN="$(cat "$1")" bao token lookup >/dev/null 2>&1
     }
-    
+
     main() {
       mkdir -p "$STATE_DIR"
       wait_for_openbao
-    
+
       root_token="${BAO_ROOT_TOKEN_OVERRIDE:-}"
-    
+
       if ! is_initialized; then
         log "🇺🇸 not initialized — running \`bao operator init\` (once, ever, for this raft volume) · 🇧🇷 não inicializado — rodando \`bao operator init\` (uma vez, para sempre, para este volume raft)"
         bao operator init -format=json >"$INIT_FILE"
@@ -366,11 +357,11 @@ data:
         log "quem ler este arquivo é dono deste OpenBao."
         log "############################################################"
       fi
-    
+
       if is_sealed; then
         unseal_with_saved_keys
       fi
-    
+
       api_ok=false
       writer_ok=false
       token_is_valid "$TOKEN_FILE" && api_ok=true
@@ -379,7 +370,7 @@ data:
         log "🇺🇸 existing $TOKEN_FILE and $WRITER_TOKEN_FILE still resolve via \`bao token lookup\` — keeping them, no root privileges needed. · 🇧🇷 $TOKEN_FILE e $WRITER_TOKEN_FILE existentes ainda resolvem via \`bao token lookup\` — mantendo, sem precisar de privilégio de root."
         exit 0
       fi
-    
+
       if [ -z "$root_token" ] && [ -f "$INIT_FILE" ]; then
         root_token="$(_json_field root_token "$INIT_FILE")"
       fi
@@ -396,7 +387,7 @@ data:
         log "🇧🇷 nenhum token utilizável em $TOKEN_FILE e nenhum root token disponível (sem init novo nesta execução, $INIT_FILE ausente ou já limpo). Defina BAO_ROOT_TOKEN_OVERRIDE no .env com um token privilegiado por uma execução para reemitir. TODO(gustavo): um fluxo de recovery de verdade (geração de root a partir das chaves de recovery) está fora do escopo de um script de bootstrap de staging."
         exit 1
       fi
-    
+
       BAO_TOKEN="$root_token"
       export BAO_TOKEN
       ensure_kv_v2
@@ -410,68 +401,32 @@ data:
         log "🇺🇸 wrote writer token to $WRITER_TOKEN_FILE (policy: $WRITER_POLICY_NAME) — store the diagnos token with \`docker compose --profile login run --rm login\` · 🇧🇷 token de escrita escrito em $WRITER_TOKEN_FILE (política: $WRITER_POLICY_NAME) — guarde o token do diagnos com \`docker compose --profile login run --rm login\`"
       fi
     }
-    
+
     main "$@"
   policy.hcl: |
     # 🇺🇸 Policy `diagnos-sdk`: the *only* thing the diagnos-api process's
-    # OpenBao token may do. `docs/guides/sessions.md`'s "Auto-unseal with OpenBao" section
-    # states the trade plainly — whoever can read this one path can decrypt
-    # exactly what the SDK process can — so this policy is the enforcement of
-    # that boundary, not a formality. `__WORKSPACE_ID__`/`__ACCOUNT_ID__` are
-    # substituted by `bootstrap.sh` from `DIAGNOS_WORKSPACE_ID`/
-    # `DIAGNOS_ACCOUNT_ID` in `.env` before the policy is written (`bao policy
-    # write`); this file on disk is the template, never the literal policy.
+    # OpenBao token may do. Whoever can read this one path has the diagnos
+    # token, and with it everything the API can decrypt — so this policy is the
+    # enforcement of that boundary, not a formality. Session keys and group keys
+    # are never stored: they live only in the API's memory.
     # 🇧🇷 Política `diagnos-sdk`: a *única* coisa que o token de OpenBao do
-    # processo diagnos-api pode fazer. A seção "Auto-unseal com OpenBao" de
-    # `docs/guides/sessions.pt-BR.md` diz o tradeoff sem rodeios — quem consegue ler este único
-    # path decifra exatamente o que o processo do SDK decifra — então esta
-    # política é a aplicação prática dessa fronteira, não uma formalidade.
-    # `__WORKSPACE_ID__`/`__ACCOUNT_ID__` são substituídos pelo `bootstrap.sh` a
-    # partir de `DIAGNOS_WORKSPACE_ID`/`DIAGNOS_ACCOUNT_ID` no `.env` antes da
-    # política ser escrita (`bao policy write`); este arquivo em disco é o
-    # modelo, nunca a política literal.
-    
-    # 🇺🇸 `secret/data/...` is where KV v2 keeps the actual secret version — the
-    # SDK's `OpenBaoStore` reads and writes it on every enroll/restore
-    # (`apps/sdk/src/diagnos/session/unseal.py`). No wildcard, no parent path: a
-    # token scoped here cannot list, read, or write any other workspace's or
-    # account's saved session.
-    # 🇧🇷 `secret/data/...` é onde o KV v2 guarda a versão de fato do segredo —
-    # o `OpenBaoStore` do SDK lê e escreve ali a cada enroll/restore
-    # (`apps/sdk/src/diagnos/session/unseal.py`). Sem wildcard, sem path pai: um
-    # token restrito aqui não lista, lê nem escreve a sessão salva de nenhum
-    # outro workspace ou conta.
-    path "secret/data/diagnos/__WORKSPACE_ID__/__ACCOUNT_ID__" {
-      capabilities = ["create", "update", "read", "delete"]
-    }
-    
-    # 🇺🇸 `secret/metadata/...` is KV v2's separate path for version history and
-    # soft-delete/destroy — `delete` on `data/` alone only soft-deletes the
-    # current version; the SDK needs `metadata/` too so a saved-session
-    # rotation does not silently pile up old versions it can never clean.
-    # 🇧🇷 `secret/metadata/...` é o path separado do KV v2 para histórico de
-    # versão e soft-delete/destroy — só `delete` em `data/` apenas apaga a
-    # versão atual; o SDK também precisa de `metadata/` para uma rotação de
-    # sessão salva não acumular em silêncio versões antigas que nunca consegue
-    # limpar.
-    path "secret/metadata/diagnos/__WORKSPACE_ID__/__ACCOUNT_ID__" {
-      capabilities = ["create", "update", "read", "delete"]
-    }
-    
+    # processo diagnos-api pode fazer. Quem consegue ler este único path tem o
+    # token do diagnos, e com ele tudo o que a API decifra — então esta política
+    # é a aplicação prática dessa fronteira, não uma formalidade. Chaves de
+    # sessão e de grupo nunca são guardadas: só vivem na memória da API.
+
     # 🇺🇸 The diagnos service account token itself, which `diagnos login --store
     # openbao` (the `login` service, with the writer token of
     # `token-writer-policy.hcl`) stored: the API reads it at startup
     # (`diagnos.Settings.from_env`, OpenBao after `DIAGNOS_TOKEN`). `read` only —
     # no `create`/`update`/`delete`, so a compromised API cannot replace the
-    # token with another account's or erase it. A literal path, no
-    # placeholders: whoever reads it does not have the token yet.
+    # token with another account's or erase it.
     # 🇧🇷 O token da conta de serviço do diagnos em si, que o `diagnos login
     # --store openbao` (o serviço `login`, com o token de escrita de
     # `token-writer-policy.hcl`) guardou: a API o lê na subida
     # (`diagnos.Settings.from_env`, o OpenBao depois do `DIAGNOS_TOKEN`). Só
     # `read` — sem `create`/`update`/`delete`, então uma API comprometida não
-    # consegue trocar o token pelo de outra conta nem apagá-lo. Caminho literal,
-    # sem marcadores: quem o lê ainda não tem o token.
+    # consegue trocar o token pelo de outra conta nem apagá-lo.
     path "secret/data/diagnos/token" {
       capabilities = ["read"]
     }
@@ -498,7 +453,7 @@ data:
     # quem o lê ainda não tem o token (um deployment, um prefixo, um token). Se
     # `OPENBAO_MOUNT`/`OPENBAO_PATH_PREFIX` mudarem, mude as duas políticas
     # junto.
-    
+
     # 🇺🇸 The secret itself: `create`/`update` to store and rotate it, `read`
     # because `diagnos logout` checks there is something before removing it.
     # 🇧🇷 O segredo em si: `create`/`update` para guardar e girar, `read` porque
@@ -506,7 +461,7 @@ data:
     path "secret/data/diagnos/token" {
       capabilities = ["create", "update", "read"]
     }
-    
+
     # 🇺🇸 `diagnos logout` removes every version, not only the current one
     # (`delete_metadata_and_all_versions`). A rotation needs no cleanup:
     # `bootstrap.sh` sets `max-versions=1` on this path, so a rotated-out token

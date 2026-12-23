@@ -2,12 +2,12 @@
 
 **English** · [Português (Brasil)](README.pt-BR.md)
 
-The API is a thin shell over the SDK. It needs three things: the service account token (`dgn_sk1_…`), a certificate
+The API is a thin shell over the SDK. It needs three things: the service account token (`dgn_sk2_…`), a certificate
 pair to serve HTTPS, and the CA that signs the **client** certificates — mutual TLS is the only authentication it
 accepts, so a request without a valid client certificate never reaches application code. In a deployment the token
 lives in OpenBao, never in an environment file or a Kubernetes Secret: `diagnos login --store openbao` stores it once
-with a writer token, and the API reads it at startup with a token that may only read it. The session opens with one
-signed request — no human approval, on the first start or after a restart.
+with a writer token, and the API reads it at startup with a token that may only read it. The session opens with a few
+signed requests — no human approval, on the first start or after a restart.
 
 ## The image
 
@@ -29,7 +29,7 @@ and reports health by whether port 8443 accepts connections (`HEALTHCHECK`; mTLS
 | Variable | Required | Meaning |
 |---|---|---|
 | `OPENBAO_ADDR` + `OPENBAO_TOKEN` or `OPENBAO_TOKEN_FILE` | yes | Where the service account token is (`secret/diagnos/token`, stored with `diagnos login --store openbao`), and an OpenBao token that may read it — the `diagnos-sdk` policy. |
-| `DIAGNOS_TOKEN` | no | The token itself (`dgn_sk1_…`), for CI and ephemeral containers only; when set it wins over OpenBao. |
+| `DIAGNOS_TOKEN` | no | The token itself (`dgn_sk2_…`), for CI and ephemeral containers only; when set it wins over OpenBao. |
 | `DIAGNOS_API_MTLS_CA_FILE` | yes | PEM bundle of the CA(s) allowed to sign client certificates. |
 | `DIAGNOS_API_TLS_CERT_FILE` / `DIAGNOS_API_TLS_KEY_FILE` | yes | Server certificate and key (PEM). |
 | `DIAGNOS_API_HOST` / `DIAGNOS_API_PORT` | no | Default `0.0.0.0` / `8443`. |
@@ -57,21 +57,20 @@ nothing pre-existing:
 
 ```sh
 cd deploy/compose
-cp .env.example .env   # fill in the workspace and the token's key id (svc_…) — `diagnos whoami` prints both
+cp .env.example .env   # the defaults work as they are
 # certs/ needs clients-ca.pem/server.pem/server-key.pem — see this file's own openssl recipe below
 docker compose --profile login run --rm login   # paste the token: it goes into OpenBao, not .env
 docker compose up
 ```
 
 A one-shot `openbao-bootstrap` service initialises OpenBao (or resumes, on later runs), enables the KV v2 mount,
-writes the `diagnos-sdk` and `diagnos-token-writer` policies, and mints two tokens: the one the API reads (read-only access to the
-diagnos token, and its saved session when auto-unseal is on — never by default with the service account token) and the writer token only the `login` service mounts —
-`diagnos-api` only starts once that finishes successfully. [`deploy/compose/README.md`](compose/README.md) has the full walkthrough.
+writes the `diagnos-sdk` and `diagnos-token-writer` policies, and mints two tokens: the one the API reads
+(read-only access to the diagnos token) and the writer token only the `login` service mounts — `diagnos-api` only starts once that finishes successfully. [`deploy/compose/README.md`](compose/README.md) has the full walkthrough.
 
 > [!WARNING]
 > **Staging only, read before using this.** The default `OPENBAO_SEAL=shamir` keeps OpenBao's unseal keys sitting on
 > a local Docker volume so the bootstrap service can re-unseal on every restart without a human — a deliberate
-> convenience for a disposable environment, and a real widening of who can read every saved session if this
+> convenience for a disposable environment, and a real widening of who can read the diagnos token if this
 > configuration ever runs anywhere that matters. `deploy/compose/.env.example` documents the `aws`/`gcp`/`azure`/
 > `transit` alternatives, sharing the exact same `seal.hcl` files as the Kubernetes overlays below.
 
@@ -106,7 +105,7 @@ already-running pod, then store the diagnos token with `diagnos login --store op
 
 ## Memory locking
 
-The SDK calls `mlock()` on session keys and group DEKs so the kernel never pages them to swap —
+The SDK calls `mlock()` on session, group and record keys so the kernel never pages them to swap —
 [`docs/PROTOCOL.md`](../../../docs/PROTOCOL.md)'s "never sends a key to the vault" guarantee would not mean much if the
 key could still end up on a disk block. Three things have to line up for that call to succeed in a container:
 

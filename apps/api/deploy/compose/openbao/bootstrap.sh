@@ -2,7 +2,7 @@
 # 🇺🇸 One-shot bootstrap for the Compose OpenBao: initialise (or resume),
 # unseal when the seal is Shamir, enable KV v2, and issue two scoped tokens:
 # the one `diagnos-api` reads via `OPENBAO_TOKEN_FILE` (policy `diagnos-sdk`:
-# its saved session, and *read* on the diagnos token), and the writer token
+# *read* on the diagnos token, nothing else), and the writer token
 # `diagnos login --store openbao` uses to store that token (policy
 # `diagnos-token-writer`, in the `openbao-admin` volume the API never
 # mounts). The diagnos token itself never passes through here. Runs once per `docker
@@ -22,8 +22,7 @@
 # 🇧🇷 Bootstrap de execução única para o OpenBao do Compose: inicializa (ou
 # retoma), dessela quando o seal é Shamir, habilita o KV v2 e emite dois
 # tokens restritos: o que o `diagnos-api` lê via `OPENBAO_TOKEN_FILE`
-# (política `diagnos-sdk`: a sessão salva dele, e *leitura* do token do
-# diagnos), e o token de escrita que o `diagnos login --store openbao` usa
+# (política `diagnos-sdk`: *leitura* do token do diagnos, e nada mais), e o token de escrita que o `diagnos login --store openbao` usa
 # para guardar esse token (política `diagnos-token-writer`, no volume
 # `openbao-admin` que a API nunca monta). O token do diagnos em si nunca
 # passa por aqui. Roda uma vez por
@@ -49,7 +48,6 @@ INIT_FILE="$STATE_DIR/openbao-init.json"
 TOKEN_FILE="$STATE_DIR/openbao-token"
 POLICY_NAME="diagnos-sdk"
 POLICY_SRC="/bootstrap/policy.hcl"
-POLICY_RENDERED="/tmp/diagnos-sdk-policy.hcl"
 # 🇺🇸 `/admin` in Compose (the `openbao-admin` volume, never mounted by `api`);
 # Kubernetes passes `OPENBAO_ADMIN_DIR=/state/admin`, since that pod has no
 # `/admin` (`../../k8s/openbao/bootstrap-configmap.yaml`).
@@ -190,10 +188,7 @@ ensure_kv_v2() {
 }
 
 write_policy() {
-  : "${DIAGNOS_WORKSPACE_ID:?DIAGNOS_WORKSPACE_ID must be set in .env — run \`diagnos status\` with the token this deployment will use to find it. / precisa estar no .env — rode \`diagnos status\` com o token que este deployment vai usar para descobrir.}"
-  : "${DIAGNOS_ACCOUNT_ID:?DIAGNOS_ACCOUNT_ID must be set in .env — same \`diagnos status\` output. / precisa estar no .env — mesma saída de \`diagnos status\`.}"
-  sed -e "s/__WORKSPACE_ID__/${DIAGNOS_WORKSPACE_ID}/g" -e "s/__ACCOUNT_ID__/${DIAGNOS_ACCOUNT_ID}/g" "$POLICY_SRC" >"$POLICY_RENDERED"
-  bao policy write "$POLICY_NAME" "$POLICY_RENDERED" >/dev/null
+  bao policy write "$POLICY_NAME" "$POLICY_SRC" >/dev/null
   bao policy write "$WRITER_POLICY_NAME" "$WRITER_POLICY_SRC" >/dev/null
   # 🇺🇸 One version only: rotating the token (`diagnos login` again) must not
   # leave the old one readable in the KV history. Idempotent; works before

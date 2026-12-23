@@ -12,7 +12,7 @@ própria — sem KMS de nuvem, sem um segundo OpenBao/Vault. Verificado contra
 > ver se atende às propriedades de segurança desejadas." Um Secret do Kubernetes só está tão protegido quanto a
 > cifragem do etcd e o RBAC do seu cluster — diferente de todo outro overlay aqui, este **não** soma nenhuma
 > fronteira de confiança separada (nenhuma chamada a KMS de nuvem, nenhum segundo OpenBao) entre "ler este Secret" e
-> "ler a sessão salva de todo workspace." Use só onde já existe um gerenciador de segredos externo e confiável para
+> "ler o token do diagnos." Use só onde já existe um gerenciador de segredos externo e confiável para
 > entregar esta chave, ou para um ambiente genuinamente descartável — nunca como escolha padrão sobre
 > `aws`/`gcp`/`azure`/`transit`.
 

@@ -10,8 +10,7 @@ troca algumas preocupações de produção (um seal de verdade apoiado em KMS po
 ## Início rápido
 
 ```sh
-cp .env.example .env
-# edite .env: o workspace e o key id do token (svc_…) — o `diagnos whoami` imprime os dois
+cp .env.example .env   # os padrões servem como estão
 ```
 
 Gere o material de mTLS em `certs/` com a receita de `openssl` do
@@ -19,7 +18,7 @@ Gere o material de mTLS em `certs/` com a receita de `openssl` do
 `certs/clients-ca.pem`, `certs/server.pem` (o `tls.pem` da receita) e `certs/server-key.pem` (o `tls-key.pem` dela).
 
 ```sh
-docker compose --profile login run --rm login   # cole o token (dgn_sk1_…): ele vai para o OpenBao, nunca para o .env
+docker compose --profile login run --rm login   # cole o token (dgn_sk2_…): ele vai para o OpenBao, nunca para o .env
 docker compose up
 ```
 
@@ -42,9 +41,8 @@ ausente naquela imagem).
    dessela sozinho assim que o processo sobe.
 4. Habilita o KV v2 em `secret` (idempotente — um segundo `enable` falhar com "already in use" é o caminho de
    sucesso).
-5. Escreve a política `diagnos-sdk` a partir de `openbao/policy.hcl` com `__WORKSPACE_ID__`/`__ACCOUNT_ID__`
-   substituídos a partir do `.env` (*leitura* de `secret/diagnos/token`, e a sessão salva — usada só com o auto-unseal
-   ligado, o que não é o padrão com o token de conta de serviço), e a política
+5. Escreve a política `diagnos-sdk` a partir de `openbao/policy.hcl` (*leitura* de `secret/diagnos/token`, e nada
+   mais), e a política
    `diagnos-token-writer` a partir de `openbao/token-writer-policy.hcl` (guardar, girar ou remover
    `secret/diagnos/token`, nada mais); mantém uma versão só desse caminho (`max-versions=1`), então um token girado
    não continua legível.
@@ -56,8 +54,8 @@ ausente naquela imagem).
 > [!WARNING]
 > **Só para staging, leia isto.** Com `OPENBAO_SEAL=shamir` (o padrão), o passo 3 só funciona porque o passo 2
 > deixou as chaves de unseal no volume `openbao-state`, sem cifrar. É uma conveniência deliberada para um ambiente
-> descartável — significa que qualquer um com acesso a esse volume Docker consegue desselar o OpenBao e ler toda
-> sessão salva, sem precisar de credencial nenhuma do OpenBao. Não rode esta configuração em nada que importe; use
+> descartável — significa que qualquer um com acesso a esse volume Docker consegue desselar o OpenBao e ler o
+> token do diagnos, sem precisar de credencial nenhuma do OpenBao. Não rode esta configuração em nada que importe; use
 > `OPENBAO_SEAL=aws`/`gcp`/`azure`/`transit` (o `.env.example` tem as credenciais que cada um precisa) ou dessela na
 > mão e mantenha as chaves de recovery totalmente fora desta máquina.
 
@@ -70,9 +68,10 @@ em `secret/diagnos/token` com o token de escrita. Rode de novo para girar o toke
 `docker compose restart api`. O token do OpenBao da própria API só pode *ler* esse caminho, então uma API
 comprometida não consegue trocar o token nem apagá-lo.
 
-**Atualizando do token `apikey-`:** apague `DIAGNOS_API_TOKEN` do `.env`, defina `DIAGNOS_ACCOUNT_ID` com o key id do
-token novo, defina `BAO_ROOT_TOKEN_OVERRIDE` no `.env` para um `docker compose run --rm openbao-bootstrap` (ele grava
-as políticas novas e emite o token de escrita; remova-o logo depois), e então rode o serviço `login` como acima.
+**Atualizando um deployment anterior:** apague `DIAGNOS_API_TOKEN`, `DIAGNOS_WORKSPACE_ID` e `DIAGNOS_ACCOUNT_ID` do
+`.env`, defina `BAO_ROOT_TOKEN_OVERRIDE` ali para um `docker compose run --rm openbao-bootstrap` (ele grava a política
+nova, mais estreita; remova-o logo depois), e então rode o serviço `login` como acima com um token `dgn_sk2_…` novo. Uma
+sessão que uma versão anterior salvou em `secret/diagnos/<workspace>/…` não é mais lida por nada: apague-a.
 
 ## `OPENBAO_TOKEN_FILE`
 

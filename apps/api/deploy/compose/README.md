@@ -10,8 +10,7 @@ nothing else to run."
 ## Quickstart
 
 ```sh
-cp .env.example .env
-# edit .env: the workspace and the token's key id (svc_…) — `diagnos whoami` prints both
+cp .env.example .env   # the defaults work as they are
 ```
 
 Generate the mTLS material into `certs/` with the `openssl` recipe in the
@@ -19,7 +18,7 @@ Generate the mTLS material into `certs/` with the `openssl` recipe in the
 `certs/server.pem` (the recipe's `tls.pem`) and `certs/server-key.pem` (its `tls-key.pem`).
 
 ```sh
-docker compose --profile login run --rm login   # paste the token (dgn_sk1_…): it goes into OpenBao, never .env
+docker compose --profile login run --rm login   # paste the token (dgn_sk2_…): it goes into OpenBao, never .env
 docker compose up
 ```
 
@@ -42,9 +41,7 @@ present in that image).
 3. Unseals with the saved keys — only meaningful for `OPENBAO_SEAL=shamir`, since every KMS-backed seal unseals
    itself as soon as the process starts.
 4. Enables KV v2 at `secret` (idempotent — a second `enable` failing with "already in use" is the success path).
-5. Writes policy `diagnos-sdk` from `openbao/policy.hcl` with `__WORKSPACE_ID__`/`__ACCOUNT_ID__` substituted from
-   `.env` (*read* on `secret/diagnos/token`, and the saved session — used only when auto-unseal is on, which it is not
-   by default with the service account token), and policy `diagnos-token-writer` from
+5. Writes policy `diagnos-sdk` from `openbao/policy.hcl` (*read* on `secret/diagnos/token`, nothing else), and policy `diagnos-token-writer` from
    `openbao/token-writer-policy.hcl` (store, rotate or remove `secret/diagnos/token`, nothing else); keeps one version
    of that path (`max-versions=1`), so a rotated-out token does not stay readable.
 6. Mints an orphan, renewable token scoped to `diagnos-sdk` and writes it to `/state/openbao-token` (`0600`), and one
@@ -55,7 +52,7 @@ present in that image).
 > [!WARNING]
 > **Staging only, read this.** With `OPENBAO_SEAL=shamir` (the default), step 3 only works because step 2 kept the
 > unseal keys sitting in the `openbao-state` volume, unencrypted. That is a deliberate convenience for a disposable
-> environment — it means anyone with access to that Docker volume can unseal OpenBao and read every saved session,
+> environment — it means anyone with access to that Docker volume can unseal OpenBao and read the diagnos token,
 > no OpenBao credential required. Do not run this configuration anywhere that matters; set `OPENBAO_SEAL` to
 > `aws`/`gcp`/`azure`/`transit` instead (`.env.example` has the credentials each one needs) or unseal by hand and
 > keep the recovery keys off this machine entirely.
@@ -69,9 +66,10 @@ write to `secret/diagnos/token` with the writer token. Run it again to rotate th
 `docker compose restart api`. The API's own OpenBao token may only *read* that path, so a compromised API cannot
 replace the token or erase it.
 
-**Upgrading from the `apikey-` token:** delete `DIAGNOS_API_TOKEN` from `.env`, set `DIAGNOS_ACCOUNT_ID` to the new
-token's key id, set `BAO_ROOT_TOKEN_OVERRIDE` in `.env` for one `docker compose run --rm openbao-bootstrap` (it
-writes the new policies and mints the writer token; remove it right after), then run the `login` service as above.
+**Upgrading an earlier deployment:** delete `DIAGNOS_API_TOKEN`, `DIAGNOS_WORKSPACE_ID` and `DIAGNOS_ACCOUNT_ID` from
+`.env`, set `BAO_ROOT_TOKEN_OVERRIDE` there for one `docker compose run --rm openbao-bootstrap` (it writes the new,
+narrower policy; remove it right after), then run the `login` service as above with a new `dgn_sk2_…` token. A session an
+earlier version saved under `secret/diagnos/<workspace>/…` is no longer read by anything: delete it.
 
 ## `OPENBAO_TOKEN_FILE`
 

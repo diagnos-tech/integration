@@ -11,7 +11,7 @@ see `seal.hcl` for the exact stanza this overlay ships.
 > OpenBao's own documentation is blunt about this one: "carefully evaluate use of Static Key Auto Unseal to see if
 > its use meets the desired security properties." A Kubernetes Secret is only as protected as your cluster's etcd
 > encryption and RBAC — unlike every other overlay here, this one adds **no** separate trust boundary (no cloud KMS
-> call, no second OpenBao) between "read this Secret" and "read every workspace's saved session." Use it only where
+> call, no second OpenBao) between "read this Secret" and "read the diagnos token." Use it only where
 > an external, already-trusted secrets manager exists to hand this key over, or for a genuinely disposable
 > environment — never as a default choice over `aws`/`gcp`/`azure`/`transit`.
 

@@ -234,10 +234,10 @@ services:
 
 volumes:
   # 🇺🇸 Raft's data — deleting this (`docker compose down -v`) destroys the
-  # workspace's saved sessions beyond recovery unless the recovery/unseal
+  # stored diagnos token beyond recovery unless the recovery/unseal
   # keys `openbao-bootstrap` printed were copied out already.
   # 🇧🇷 Dados do raft — apagar isto (`docker compose down -v`) destrói as
-  # sessões salvas do workspace sem volta, a menos que as chaves de
+  # token do diagnos guardado sem volta, a menos que as chaves de
   # recovery/unseal que o `openbao-bootstrap` imprimiu já tenham sido
   # copiadas para fora.
   openbao-data:
