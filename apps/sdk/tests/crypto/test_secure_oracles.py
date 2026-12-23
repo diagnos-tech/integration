@@ -210,48 +210,6 @@ def test_aes_gcm_seal_secret_matches_sealing_the_same_bytes_directly() -> None:
     assert sealed == expected
 
 
-def test_aes_gcm_open_json_field_extracts_the_named_field() -> None:
-    """🇺🇸 Seals `{"seed": "<b64url>"}` with `AESGCM`, opens the field straight into a box.
-
-    🇧🇷 Sela `{"seed": "<b64url>"}` com `AESGCM`, abre o campo direto numa caixa.
-    """
-    key = os.urandom(32)
-    nonce = os.urandom(12)
-    aad = b"session-id"
-    seed = os.urandom(32)
-    plaintext = json.dumps({"seed": _b64url(seed)}).encode("utf-8")
-    ciphertext = AESGCM(key).encrypt(nonce, plaintext, aad)
-    opened = SecretBox.from_bytes(bytearray(key)).aes_gcm_open_json_field(nonce, ciphertext, aad, "seed")
-    assert bytes(opened.reveal()) == seed
-
-
-def test_aes_gcm_open_json_field_missing_field_raises() -> None:
-    """🇺🇸 A well-formed JSON object missing the requested field still fails closed.
-
-    🇧🇷 Um objeto JSON bem formado sem o campo pedido ainda falha fechado.
-    """
-    key = os.urandom(32)
-    nonce = os.urandom(12)
-    aad = b"session-id"
-    plaintext = json.dumps({"other": "value"}).encode("utf-8")
-    ciphertext = AESGCM(key).encrypt(nonce, plaintext, aad)
-    with pytest.raises(SecureError):
-        SecretBox.from_bytes(bytearray(key)).aes_gcm_open_json_field(nonce, ciphertext, aad, "seed")
-
-
-def test_aes_gcm_open_json_field_non_json_plaintext_raises() -> None:
-    """🇺🇸 A ciphertext that decrypts to non-JSON bytes fails closed too.
-
-    🇧🇷 Um ciphertext que decifra para bytes que não são JSON também falha fechado.
-    """
-    key = os.urandom(32)
-    nonce = os.urandom(12)
-    aad = b"session-id"
-    ciphertext = AESGCM(key).encrypt(nonce, b"not json at all", aad)
-    with pytest.raises(SecureError):
-        SecretBox.from_bytes(bytearray(key)).aes_gcm_open_json_field(nonce, ciphertext, aad, "seed")
-
-
 # --- Hybrid: X25519 + ML-KEM-768 --------------------------------------------
 
 

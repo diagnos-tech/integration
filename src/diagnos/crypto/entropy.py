@@ -82,8 +82,8 @@ class EntropyMixer:
         return self._pool.random(n)
 
     def random_secret(self, n: int) -> SecretBox:
-        """🇺🇸 `n` bytes born inside a locked box — for DEKs and every other key this process creates.
+        """🇺🇸 `n` bytes born inside a locked box — for every key this process creates.
 
-        🇧🇷 `n` bytes nascidos dentro de uma caixa travada — para DEKs e toda outra chave que este processo cria.
+        🇧🇷 `n` bytes nascidos dentro de uma caixa travada — para toda chave que este processo cria.
         """
         return self._pool.random_secret(n)

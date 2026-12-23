@@ -106,8 +106,8 @@ impl EntropyPool {
         Ok(PyBytes::new(py, &out))
     }
 
-    /// 🇺🇸 `n` bytes born in a locked box: a new DEK never touches the Python heap.
-    /// 🇧🇷 `n` bytes nascidos numa caixa travada: uma DEK nova nunca toca o heap do Python.
+    /// 🇺🇸 `n` bytes born in a locked box: a new key never touches the Python heap.
+    /// 🇧🇷 `n` bytes nascidos numa caixa travada: uma chave nova nunca toca o heap do Python.
     fn random_secret(&self, n: usize) -> PyResult<SecretBox> {
         let mut buffer = LockedBuffer::new(n)?;
         buffer.with_bytes_mut(|out| self.fill(out))??;

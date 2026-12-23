@@ -34,7 +34,6 @@ use zeroize::Zeroizing;
 
 use crate::buffer::{read_bytes, read_optional, take_bytes};
 use crate::error::Error;
-use crate::hybrid::b64url_decode;
 use crate::locked::LockedBuffer;
 use crate::{aead, kdf, rng};
 
@@ -229,33 +228,6 @@ impl SecretBox {
     ) -> PyResult<Bound<'py, PyBytes>> {
         let plaintext = self.open_zeroizing(nonce, ciphertext, aad)?;
         Ok(PyBytes::new(py, &plaintext))
-    }
-
-    /// 🇺🇸 Opens `ciphertext`, parses the plaintext as a JSON object and moves one base64url field straight into a locked box.
-    ///
-    /// This is how `random_seed` (`docs/PROTOCOL.md §4`, `{"seed": "<b64url>"}`)
-    /// is consumed: the JSON and the encoded seed exist only in zeroizing Rust
-    /// memory, never in the Python heap.
-    ///
-    /// 🇧🇷 Abre `ciphertext`, interpreta o texto claro como objeto JSON e move um campo base64url direto para uma caixa travada.
-    ///
-    /// É assim que `random_seed` (`docs/PROTOCOL.md §4`, `{"seed": "<b64url>"}`)
-    /// é consumido: o JSON e a semente codificada existem só em memória Rust
-    /// que se zera, nunca no heap do Python.
-    #[pyo3(signature = (nonce, ciphertext, aad, field))]
-    fn aes_gcm_open_json_field(
-        &self,
-        nonce: &Bound<'_, PyAny>,
-        ciphertext: &Bound<'_, PyAny>,
-        aad: Option<&Bound<'_, PyAny>>,
-        field: &str,
-    ) -> PyResult<Self> {
-        let plaintext = self.open_zeroizing(nonce, ciphertext, aad)?;
-        let object: serde_json::Map<String, serde_json::Value> =
-            serde_json::from_slice(&plaintext).map_err(|_| Error::Malformed("json object"))?;
-        let value = object.get(field).and_then(serde_json::Value::as_str).ok_or(Error::Malformed("json field"))?;
-        let decoded = b64url_decode(value)?;
-        Ok(Self::from_slice(&decoded)?)
     }
 
     /// 🇺🇸 Opens into a new locked box (for keys). 🇧🇷 Abre para uma caixa travada nova (para chaves).

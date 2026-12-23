@@ -2,7 +2,7 @@
 //!
 //! The SDK's identity is a [`HybridKeyPair`]. Its two private halves are the
 //! most valuable bytes in the process: they open every session and every
-//! group DEK the vault or the web app ever seals to it. They are stored as
+//! group key the vault or the web app ever seals to it. They are stored as
 //! raw encodings in two locked buffers and only expanded into working key
 //! objects — on the stack/heap, zeroized on drop — for the microseconds an
 //! `open` takes. Public halves are plain `Vec`s: they are meant to be shown.
@@ -15,7 +15,7 @@
 //! 🇧🇷 HybridSeal — X25519 + ML-KEM-768 → HKDF-SHA256 → AES-256-GCM (`docs/PROTOCOL.md §6`).
 //!
 //! A identidade do SDK é um [`HybridKeyPair`]. Suas duas metades privadas são
-//! os bytes mais valiosos do processo: abrem toda sessão e toda DEK de grupo
+//! os bytes mais valiosos do processo: abrem toda sessão e toda chave de grupo
 //! que o cofre ou o app web algum dia selar para ele. Ficam guardadas como
 //! codificações cruas em dois buffers travados e só são expandidas em objetos
 //! de chave de trabalho — na pilha/heap, zerados ao descartar — pelos
