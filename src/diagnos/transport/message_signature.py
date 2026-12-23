@@ -51,10 +51,13 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import secrets
 from collections.abc import Callable
 from typing import Final
 
 import httpx
+
+from diagnos.crypto.encoding import b64url_encode
 
 SIGNATURE_LABEL: Final = "diagnos"
 # 🇺🇸 The WHATWG URL percent-encode sets (path, special-scheme query): what `new URL()` on the vault escapes.
@@ -62,6 +65,11 @@ SIGNATURE_LABEL: Final = "diagnos"
 _PATH_SET: Final = frozenset(' "#<>`{}')
 _QUERY_SET: Final = frozenset(" \"#<>'")
 ALGORITHM: Final = "ed25519+ml-dsa-65"
+# 🇺🇸 16 bytes matches the vault's own minimum (`docs/PROTOCOL.md §3`); more would
+# just be a longer header for no extra uniqueness the OS RNG doesn't already give.
+# 🇧🇷 16 bytes casa com o mínimo do próprio cofre (`docs/PROTOCOL.md §3`); mais seria
+# só um header maior sem unicidade extra que o RNG do SO já não dê.
+NONCE_BYTES = 16
 
 
 def _b64(data: bytes) -> str:
@@ -189,3 +197,19 @@ def identity_headers(
     if digest is not None:
         headers["Content-Digest"] = digest
     return headers
+
+
+def new_nonce(random: Callable[[int], bytes] = secrets.token_bytes) -> str:
+    """🇺🇸 A fresh `(timestamp, nonce)` half: 16 random bytes, b64url.
+
+    The vault treats `(timestamp, nonce)` as single-use (`409 ReplayDetected`
+    on a byte-identical resend, `docs/PROTOCOL.md §3`), so every signed
+    attempt — including retries — calls this again rather than reusing one.
+
+    🇧🇷 Metade de um `(timestamp, nonce)` novo: 16 bytes aleatórios, b64url.
+
+    O cofre trata `(timestamp, nonce)` como uso único (`409 ReplayDetected`
+    num reenvio idêntico, `docs/PROTOCOL.md §3`), então toda tentativa
+    assinada — inclusive retentativas — chama isto de novo em vez de reusar.
+    """
+    return b64url_encode(random(NONCE_BYTES))

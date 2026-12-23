@@ -19,8 +19,11 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
+from pathlib import Path
 from typing import Any
 
+import diagnos
 from diagnos.crypto.encoding import b64url_decode
 from diagnos.transport.signing import canonical_string, normalize_query, sign_canonical
 
@@ -130,3 +133,17 @@ def test_normalize_query_repeated_keys_and_percent_encoding_untouched() -> None:
     # canônica.
     raw_query = "tag=b&name=ws%201&tag=a"
     assert normalize_query(raw_query) == "name=ws%201&tag=a&tag=b"
+
+
+def test_only_the_sender_applies_the_session_hmac() -> None:
+    """🇺🇸 The token's signature never imports the session HMAC, so the HMAC can go without touching it.
+
+    🇧🇷 A assinatura do token nunca importa o HMAC de sessão, então o HMAC pode sair sem tocar nela.
+    """
+    package = Path(diagnos.__file__).parent
+    importers = {
+        path.relative_to(package).as_posix()
+        for path in package.rglob("*.py")
+        if re.search(r"^\s*from (diagnos\.transport)?\.signing import", path.read_text(encoding="utf-8"), re.MULTILINE)
+    }
+    assert importers == {"transport/__init__.py", "transport/_send.py"}

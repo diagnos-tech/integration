@@ -34,8 +34,7 @@ from diagnos.crypto.encoding import b64url_encode
 from diagnos.crypto.hybrid import HybridKeyPair
 from diagnos.errors import ConfigError
 
-from .message_signature import identity_headers
-from .signing import new_nonce
+from .message_signature import identity_headers, new_nonce
 from .token_text import identity_of, refuse
 
 if TYPE_CHECKING:

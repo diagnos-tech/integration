@@ -1,4 +1,8 @@
-"""🇺🇸 The request signature — mirrors the vault's canonical string byte for byte.
+"""🇺🇸 The session HMAC (`X-Signature-*`) — mirrors the vault's canonical string byte for byte.
+
+This is not the token's signature, which proves who is calling and lives in
+`message_signature.py`. Nothing there depends on this module, and only
+`_send.py` applies it, so the session HMAC can be replaced or removed here.
 
 The vault reconstructs the canonical string from the raw request it received;
 any byte this module normalizes differently is an invisible `401
@@ -7,8 +11,12 @@ ambiguity below is resolved the way the TypeScript reference resolves it,
 never left to "seems reasonable." The HMAC itself runs inside the enclave:
 the `sign_key` is a `SecretBox` and never becomes Python `bytes`.
 
-🇧🇷 A assinatura da requisição — espelha a string canônica do cofre
+🇧🇷 O HMAC de sessão (`X-Signature-*`) — espelha a string canônica do cofre
 byte a byte.
+
+Não é a assinatura do token, que prova quem chama e mora em
+`message_signature.py`. Nada lá depende deste módulo, e só o `_send.py` o
+aplica, então o HMAC de sessão pode ser trocado ou retirado aqui.
 
 O cofre reconstrói a string canônica a partir da requisição crua que
 recebeu; qualquer byte que este módulo normalizar diferente é um `401
@@ -21,19 +29,10 @@ enclave: o `sign_key` é um `SecretBox` e nunca vira `bytes` do Python.
 from __future__ import annotations
 
 import hashlib
-import secrets
-from collections.abc import Callable
 
 import httpx
 
-from diagnos.crypto.encoding import b64url_encode
 from diagnos.crypto.secure import SecretLike, as_secret
-
-# 🇺🇸 16 bytes matches the vault's own minimum (`docs/PROTOCOL.md §3`); more would
-# just be a longer header for no extra uniqueness the OS RNG doesn't already give.
-# 🇧🇷 16 bytes casa com o mínimo do próprio cofre (`docs/PROTOCOL.md §3`); mais seria
-# só um header maior sem unicidade extra que o RNG do SO já não dê.
-NONCE_BYTES = 16
 
 # 🇺🇸 The first two lines of the canonical string: its version, and the service the signature is for.
 # 🇧🇷 As duas primeiras linhas da string canônica: a versão dela e o serviço para o qual a assinatura vale.
@@ -143,19 +142,3 @@ def signature_headers(
         "X-Signature-Nonce": nonce,
         "X-Signature-Hmac": sign_canonical(sign_key, canonical),
     }
-
-
-def new_nonce(random: Callable[[int], bytes] = secrets.token_bytes) -> str:
-    """🇺🇸 A fresh `(timestamp, nonce)` half: 16 random bytes, b64url.
-
-    The vault treats `(timestamp, nonce)` as single-use (`409 ReplayDetected`
-    on a byte-identical resend, `docs/PROTOCOL.md §3`), so every signed
-    attempt — including retries — calls this again rather than reusing one.
-
-    🇧🇷 Metade de um `(timestamp, nonce)` novo: 16 bytes aleatórios, b64url.
-
-    O cofre trata `(timestamp, nonce)` como uso único (`409 ReplayDetected`
-    num reenvio idêntico, `docs/PROTOCOL.md §3`), então toda tentativa
-    assinada — inclusive retentativas — chama isto de novo em vez de reusar.
-    """
-    return b64url_encode(random(NONCE_BYTES))

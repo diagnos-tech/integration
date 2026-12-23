@@ -32,9 +32,9 @@ import httpx
 from diagnos.errors import SessionExpiredError
 from diagnos.session.keyring import SessionKeys
 
-from .message_signature import wire_target
+from .message_signature import new_nonce, wire_target
 from .service_token import DiagnosToken
-from .signing import new_nonce, signature_headers
+from .signing import signature_headers
 from .timesync import ClockSync
 
 logger = logging.getLogger("diagnos")
