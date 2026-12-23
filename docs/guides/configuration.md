@@ -12,7 +12,7 @@ them too; they only add their own flags and variables on top.
 |---|---|---|
 | `DIAGNOS_TOKEN` | unset — then the system keyring, then OpenBao | the service account token, `dgn_sk1_…`: for CI and ephemeral containers; on a workstation `diagnos login` keeps it in the keyring, on a server in OpenBao — see [Authentication](authentication.md#where-the-token-lives) |
 | `DIAGNOS_API_TOKEN` | unset | **deprecated, stops working on 2027-04-15**: the legacy `apikey-<jwt>` token, with a `LegacyTokenWarning` — see [MIGRATING.md](../../MIGRATING.md#from-the-apikey--token-to-the-service-account-token-020) |
-| `DIAGNOS_VAULT_URL` | `https://vault.diagnos.health` | where the vault lives; change it only for a staging or self-hosted vault |
+| `DIAGNOS_VAULT_URL` | `https://api.diagnos.health` | where the vault lives; change it only for a staging or self-hosted vault |
 | `DIAGNOS_TIMEOUT_SECONDS` | `30` | the timeout of each HTTP request, in seconds |
 | `DIAGNOS_TIME_PRECISION` | unset | the workspace's anonymization precision — `month`, `day`, `hour`, `minute` or `second`; dates are truncated to it before sealing ([why](patients.md#dates-and-time-precision)) |
 | `DIAGNOS_STORAGE_HOSTS` | `diagnosusercontent.com, r2.cloudflarestorage.com` | the hosts, and their subdomains, a presigned storage URL may point at, HTTPS only; anything else is refused before a byte leaves, so ciphertext and SSE-C keys only go where the deployment chose |

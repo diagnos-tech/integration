@@ -163,7 +163,7 @@ same file against its real code before it deploys.
 ```mermaid
 flowchart LR
     SDK["SDK tests<br/>(Pact mock, Rust engine)"] -->|write| C[("diagnos-sdk-diagnos-vault.json")]
-    C -->|replayed against| V["vault.diagnos.health<br/>provider verification"]
+    C -->|replayed against| V["api.diagnos.health<br/>provider verification"]
 ```
 
 ## Repository layout

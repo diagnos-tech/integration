@@ -96,7 +96,7 @@ removed = forget_token(settings=Settings.without_token())  # where it was remove
 sequenceDiagram
     autonumber
     participant P as Your process (SDK)
-    participant V as vault.diagnos.health
+    participant V as api.diagnos.health
 
     P->>P: derive the keys from the seed, inside the enclave
     P->>V: POST /workspaces/{ws}/session, signed with Ed25519 + ML-DSA-65

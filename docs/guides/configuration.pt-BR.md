@@ -12,7 +12,7 @@ também; elas só acrescentam as próprias flags e variáveis por cima.
 |---|---|---|
 | `DIAGNOS_TOKEN` | não definida — então o chaveiro do sistema, então o OpenBao | o token da conta de serviço, `dgn_sk1_…`: para CI e containers efêmeros; numa estação de trabalho o `diagnos login` o guarda no chaveiro, num servidor no OpenBao — veja [Autenticação](authentication.pt-BR.md#onde-o-token-mora) |
 | `DIAGNOS_API_TOKEN` | não definida | **obsoleto, deixa de funcionar em 2027-04-15**: o token legado `apikey-<jwt>`, com um `LegacyTokenWarning` — veja o [MIGRATING.pt-BR.md](../../MIGRATING.pt-BR.md#do-token-apikey--para-o-token-de-conta-de-serviço-020) |
-| `DIAGNOS_VAULT_URL` | `https://vault.diagnos.health` | onde o cofre mora; mude só para um cofre de staging ou self-hosted |
+| `DIAGNOS_VAULT_URL` | `https://api.diagnos.health` | onde o cofre mora; mude só para um cofre de staging ou self-hosted |
 | `DIAGNOS_TIMEOUT_SECONDS` | `30` | o timeout de cada requisição HTTP, em segundos |
 | `DIAGNOS_TIME_PRECISION` | não definida | a precisão de anonimização do workspace — `month`, `day`, `hour`, `minute` ou `second`; as datas são truncadas nela antes de selar ([por quê](patients.pt-BR.md#datas-e-precisão-de-tempo)) |
 | `DIAGNOS_STORAGE_HOSTS` | `diagnosusercontent.com, r2.cloudflarestorage.com` | os hosts, e seus subdomínios, para onde uma URL de armazenamento pré-assinada pode apontar, só HTTPS; o resto é recusado antes de um byte sair, então ciphertext e chaves SSE-C só vão para onde o deployment escolheu |

@@ -40,7 +40,7 @@ python main.py
 
 ## Contra uma pilha local
 
-`DIAGNOS_VAULT_URL` aponta o SDK para outro cofre; o padrão é `https://vault.diagnos.health`. Aponte-o para uma
+`DIAGNOS_VAULT_URL` aponta o SDK para outro cofre; o padrão é `https://api.diagnos.health`. Aponte-o para uma
 pilha local ou de homologação para testar os exemplos que gravam dados:
 
 ```sh

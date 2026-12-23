@@ -16,7 +16,7 @@ flowchart LR
         B[("OpenBao<br/>só se você optar")]
     end
     subgraph honest["Vê metadado, nunca conteúdo"]
-        V["vault.diagnos.health"]
+        V["api.diagnos.health"]
     end
     subgraph blind["Vê só ciphertext"]
         R2[("Armazenamento de objetos")]

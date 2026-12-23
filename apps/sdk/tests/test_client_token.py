@@ -93,7 +93,7 @@ def test_from_env_reads_the_environment_and_never_the_keyring(monkeypatch: pytes
     🇧🇷 `Diagnos.from_env` é para CI e servidores; `Diagnos()` também lê o chaveiro que o `diagnos login` encheu.
     """
     backend = MemoryKeyring()
-    backend.items[(SERVICE, "https://vault.diagnos.health")] = mint("wsStored")
+    backend.items[(SERVICE, "https://api.diagnos.health")] = mint("wsStored")
     monkeypatch.setattr(keyring, "get_keyring", lambda: backend)
     monkeypatch.delenv("DIAGNOS_TOKEN", raising=False)
     monkeypatch.delenv("OPENBAO_ADDR", raising=False)

@@ -31,7 +31,7 @@ from .service_token import DiagnosToken
 from .storage_hosts import DEFAULT_STORAGE_HOSTS, parse_storage_hosts
 from .token_sources import NOT_CONFIGURED, find_token
 
-DEFAULT_VAULT_URL = "https://vault.diagnos.health"
+DEFAULT_VAULT_URL = "https://api.diagnos.health"
 DEFAULT_TIMEOUT_SECONDS = 30.0
 DEFAULT_OPENBAO_MOUNT = "secret"
 DEFAULT_OPENBAO_PATH_PREFIX = "diagnos"

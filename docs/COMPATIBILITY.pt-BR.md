@@ -2,7 +2,7 @@
 
 [English](COMPATIBILITY.md) · **Português (Brasil)**
 
-O que neste repositório funciona contra o cofre de hoje (`https://vault.diagnos.health`), o que ainda não funciona, e
+O que neste repositório funciona contra o cofre de hoje (`https://api.diagnos.health`), o que ainda não funciona, e
 por quê. Quem mantém isto honesto são os [testes de contrato](../contracts/README.pt-BR.md): uma interação só entra no
 contrato quando o SDK já fala, para ela, o protocolo atual do cofre.
 

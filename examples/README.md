@@ -40,7 +40,7 @@ python main.py
 
 ## Against a local stack
 
-`DIAGNOS_VAULT_URL` points the SDK at another vault; it defaults to `https://vault.diagnos.health`. Point it at a
+`DIAGNOS_VAULT_URL` points the SDK at another vault; it defaults to `https://api.diagnos.health`. Point it at a
 local or staging stack to try the examples that write data:
 
 ```sh

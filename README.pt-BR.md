@@ -166,7 +166,7 @@ mesmo arquivo contra o código real dele antes de implantar.
 ```mermaid
 flowchart LR
     SDK["Testes do SDK<br/>(mock do Pact, motor Rust)"] -->|gravam| C[("diagnos-sdk-diagnos-vault.json")]
-    C -->|repetido contra| V["vault.diagnos.health<br/>verificação do provider"]
+    C -->|repetido contra| V["api.diagnos.health<br/>verificação do provider"]
 ```
 
 ## Estrutura

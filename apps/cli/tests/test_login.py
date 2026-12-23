@@ -28,7 +28,7 @@ from diagnos.cli.main import typer_app
 
 from .conftest import FakeDiagnos, mint_token
 
-VAULT = "https://vault.diagnos.health"
+VAULT = "https://api.diagnos.health"
 
 
 class Platform:

@@ -97,7 +97,7 @@ removed = forget_token(settings=Settings.without_token())  # de onde foi removid
 sequenceDiagram
     autonumber
     participant P as Seu processo (SDK)
-    participant V as vault.diagnos.health
+    participant V as api.diagnos.health
 
     P->>P: deriva as chaves da semente, dentro do enclave
     P->>V: POST /workspaces/{ws}/session, assinado com Ed25519 + ML-DSA-65

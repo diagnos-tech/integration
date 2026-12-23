@@ -2,7 +2,7 @@
 
 **English** · [Português (Brasil)](COMPATIBILITY.pt-BR.md)
 
-What in this repository works against today's vault (`https://vault.diagnos.health`), what does not yet, and why.
+What in this repository works against today's vault (`https://api.diagnos.health`), what does not yet, and why.
 It is kept honest by the [contract tests](../contracts/README.md): an interaction is only in the contract once the
 SDK speaks the vault's current protocol for it.
 

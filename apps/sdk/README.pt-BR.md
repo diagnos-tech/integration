@@ -2,7 +2,7 @@
 
 [English](README.md) · **Português (Brasil)**
 
-O SDK Python oficial, zero-knowledge, do cofre diagnos (`vault.diagnos.health`). Pacientes, exames e arquivos são
+O SDK Python oficial, zero-knowledge, do cofre diagnos (`api.diagnos.health`). Pacientes, exames e arquivos são
 cifrados neste processo, na RAM, antes de um único byte chegar à rede — o cofre só vê ciphertext, requisições
 assinadas e URLs pré-assinadas. O SDK é o único lugar onde essa complexidade mora; a linha de comando e a API REST são
 cascas finas sobre ele. Ele é o extra `sdk` do pacote único `diagnos`: o código dele é o topo de `src/diagnos`, e

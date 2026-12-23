@@ -3,7 +3,7 @@ kind: ConfigMap
 metadata:
   name: diagnos-api
 data:
-  DIAGNOS_VAULT_URL: "https://vault.diagnos.health"
+  DIAGNOS_VAULT_URL: "https://api.diagnos.health"
   DIAGNOS_API_PORT: "8443"
   OPENBAO_ADDR: "http://openbao.openbao.svc:8200"
   OPENBAO_MOUNT: "secret"

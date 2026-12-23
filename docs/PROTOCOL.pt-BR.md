@@ -6,7 +6,7 @@ Normativo. Todo formato abaixo está travado por `apps/sdk/tests/vectors/*.json`
 gerados a partir da implementação de referência do cofre. Quando este
 documento e um vetor discordarem, o vetor vence e este documento tem um bug.
 
-O documento inteiro corresponde a `vault.diagnos.health` e ao app web como
+O documento inteiro corresponde a `api.diagnos.health` e ao app web como
 eles rodam hoje. Questões ainda em aberto do lado do cofre — nenhuma muda um
 byte do que o SDK manda — ficam em [COMPATIBILITY.pt-BR.md](COMPATIBILITY.pt-BR.md).
 
@@ -16,10 +16,10 @@ byte do que o SDK manda — ficam em [COMPATIBILITY.pt-BR.md](COMPATIBILITY.pt-B
   Ids são strings opacas. Tempo: `expires_at`/`*_at` **numéricos** são
   segundos Unix (`_ms` = milissegundos); `created_at`/`updated_at`/`completed_at`
   em índices e nós são **strings** ISO-8601.
-- Base: `https://vault.diagnos.health`. Audiência do SDK: `/api/external/v1`.
+- Base: `https://api.diagnos.health`. Audiência do SDK: `/api/external/v1`.
 - Toda resposta é um envelope:
   ```json
-  { "success": true,  "status": "success", "status_code": 200, "result": {…}, "docs": "https://vault.diagnos.health/docs" }
+  { "success": true,  "status": "success", "status_code": 200, "result": {…}, "docs": "https://api.diagnos.health/docs" }
   { "success": false, "status": "fail",    "status_code": 4xx, "errors": [{ "code": "QuotaExceeded", "message": "…", "trace_id": null }], "docs": "…" }
   ```
   Decida por `code`, nunca por `message`. `X-Request-Id` vem em toda

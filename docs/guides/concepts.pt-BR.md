@@ -13,7 +13,7 @@ flowchart LR
         P["Seu processo<br/>SDK · CLI · API do diagnos"]
     end
     subgraph diagnos["diagnos"]
-        V["vault.diagnos.health<br/>índice, chaves (embrulhadas), URLs assinadas"]
+        V["api.diagnos.health<br/>índice, chaves (embrulhadas), URLs assinadas"]
         W["app web do diagnos"]
     end
     R2[("Armazenamento de objetos<br/>só ciphertext")]

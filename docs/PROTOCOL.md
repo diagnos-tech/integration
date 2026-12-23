@@ -6,7 +6,7 @@ Normative. Every format below is pinned by `apps/sdk/tests/vectors/*.json`,
 generated from the vault's reference implementation. When this document and
 a vector disagree, the vector wins and this document has a bug.
 
-The whole document matches `vault.diagnos.health` and the web app as they run
+The whole document matches `api.diagnos.health` and the web app as they run
 today. Questions still open on the vault side — none of which change a byte
 the SDK sends — are tracked in [COMPATIBILITY.md](COMPATIBILITY.md).
 
@@ -16,10 +16,10 @@ the SDK sends — are tracked in [COMPATIBILITY.md](COMPATIBILITY.md).
   UTF-8. Ids are opaque strings. Time: `expires_at`/`*_at` **numbers** are
   Unix seconds (`_ms` = milliseconds); `created_at`/`updated_at`/`completed_at`
   on indexes and nodes are ISO-8601 **strings**.
-- Base URL: `https://vault.diagnos.health`. SDK audience: `/api/external/v1`.
+- Base URL: `https://api.diagnos.health`. SDK audience: `/api/external/v1`.
 - Every response is an envelope:
   ```json
-  { "success": true,  "status": "success", "status_code": 200, "result": {…}, "docs": "https://vault.diagnos.health/docs" }
+  { "success": true,  "status": "success", "status_code": 200, "result": {…}, "docs": "https://api.diagnos.health/docs" }
   { "success": false, "status": "fail",    "status_code": 4xx, "errors": [{ "code": "QuotaExceeded", "message": "…", "trace_id": null }], "docs": "…" }
   ```
   Decide by `code`, never by `message`. `X-Request-Id` is on every response.

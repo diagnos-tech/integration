@@ -18,7 +18,7 @@ flowchart LR
     subgraph API["diagnos-api (your infrastructure)"]
         S["one Diagnos session<br/>keys in locked memory"]
     end
-    API -- "signed requests" --> V["vault.diagnos.health"]
+    API -- "signed requests" --> V["api.diagnos.health"]
     API -- "sealed bytes" --> R2[("object storage")]
 ```
 

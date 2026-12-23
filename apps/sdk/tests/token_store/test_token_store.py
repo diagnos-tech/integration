@@ -28,7 +28,7 @@ from keyring.errors import PasswordDeleteError
 from diagnos import ConfigError, Settings, TokenError, TokenStoreError, forget_token, save_token
 from diagnos.token_store import SERVICE, Keychain, OpenBaoTokenStore, is_secure
 
-VAULT = "https://vault.diagnos.health"
+VAULT = "https://api.diagnos.health"
 NO_BAO = Settings.without_token({})
 WITH_BAO = Settings.without_token({"OPENBAO_ADDR": "https://bao", "OPENBAO_TOKEN": "s.writer"})
 

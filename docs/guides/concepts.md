@@ -13,7 +13,7 @@ flowchart LR
         P["Your process<br/>diagnos SDK · CLI · API"]
     end
     subgraph diagnos["diagnos"]
-        V["vault.diagnos.health<br/>index, keys (wrapped), signed URLs"]
+        V["api.diagnos.health<br/>index, keys (wrapped), signed URLs"]
         W["diagnos web app"]
     end
     R2[("Object storage<br/>ciphertext only")]

@@ -2,7 +2,7 @@
 
 **English** · [Português (Brasil)](README.pt-BR.md)
 
-The official zero-knowledge Python SDK for the diagnos vault (`vault.diagnos.health`). Patients, exams and files are
+The official zero-knowledge Python SDK for the diagnos vault (`api.diagnos.health`). Patients, exams and files are
 encrypted in this process, in RAM, before a single byte reaches the network — the vault only ever sees ciphertext,
 signed requests and presigned URLs. The SDK is the one place that complexity lives; the command line and the REST API
 are thin shells over it. It is the `sdk` extra of the one `diagnos` package: its code is the top of `src/diagnos`, and

@@ -10,7 +10,7 @@ through **[GitHub Security Advisories](https://github.com/diagnos-tech/integrati
 That form goes only to the maintainers. We will acknowledge your report, work with you to understand and confirm
 it, and keep you updated as we prepare a fix. We do not have a bug bounty program at this time.
 
-Vulnerabilities in the vault service itself (`https://vault.diagnos.health`) — as opposed to these client
+Vulnerabilities in the vault service itself (`https://api.diagnos.health`) — as opposed to these client
 packages — are reported through the same channel: open a
 [private security advisory](https://github.com/diagnos-tech/integration/security/advisories/new) here rather than
 contacting the vault separately, and the maintainers will route it internally.

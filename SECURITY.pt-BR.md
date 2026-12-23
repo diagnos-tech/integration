@@ -11,7 +11,7 @@ Esse formulário vai só para os mantenedores. Vamos confirmar o recebimento do 
 entendê-lo e confirmá-lo, e manter você atualizado enquanto preparamos uma correção. Não temos um programa de
 recompensa por bugs (bug bounty) no momento.
 
-Vulnerabilidades no próprio serviço do cofre (`https://vault.diagnos.health`) — diferente destes pacotes cliente —
+Vulnerabilidades no próprio serviço do cofre (`https://api.diagnos.health`) — diferente destes pacotes cliente —
 são reportadas pelo mesmo canal: abra um
 [security advisory privado](https://github.com/diagnos-tech/integration/security/advisories/new) aqui em vez de
 contatar o cofre separadamente, e os mantenedores encaminham internamente.

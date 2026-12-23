@@ -25,7 +25,7 @@ from diagnos.token_store import SERVICE, Keychain
 from diagnos.transport.service_token import DiagnosToken
 from diagnos.transport.token_sources import find_token
 
-VAULT = "https://vault.diagnos.health"
+VAULT = "https://api.diagnos.health"
 
 
 @pytest.fixture
