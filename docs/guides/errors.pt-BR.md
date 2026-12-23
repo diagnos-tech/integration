@@ -54,7 +54,7 @@ o cofre recusando o próprio token da service account; cada uma é *também* um 
 | `TokenError` | o texto não é um token de conta de serviço: prefixo errado, cortado ou colado errado (o CRC não confere), um workspace ruim — `reason` diz qual | copie o token de novo, inteiro, de onde ele foi guardado | `2` | sai com `2` na subida |
 | `TokenStoreError` | o `diagnos login` / `save_token` não achou lugar seguro: nenhum chaveiro que cifra em repouso e nenhum OpenBao | use um chaveiro seguro, ou configure o OpenBao; `DIAGNOS_TOKEN` em CI | `2` | — |
 | `InputError` | o que você pediu não dá para fazer assim, notado antes de cifrar qualquer coisa: um `security_group` de exame que não é o do paciente, um tipo de arquivo que um exame não aceita | corrija a chamada; a mensagem diz a saída | `1` | `400` `invalid_input` |
-| `TrustError` | o log que os admins do seu workspace assinam, ou uma chave que ele deveria nomear, não confere; nada foi aberto com ele | não retente; peça a um admin para comparar a impressão digital do workspace, e crie um token novo se ela mudou | `3` | `502` `trust_error` |
+| `TrustError` | o log que os admins do seu workspace assinam, ou uma chave que ele deveria nomear, não confere; nada foi aberto com ele | não retente; peça a um admin para comparar a impressão digital do workspace, e peça um token novo se ela mudou | `3` | `502` `trust_error` |
 | `SessionExpiredError` | uma chamada assinada sem sessão viva | `unlock()` de novo (as chamadas de recurso fazem isso por você) | `3` | `401` `session_expired` |
 | `GroupKeyUnavailable` | o token não recebeu o security group do dado, ou a chave dele ainda não foi entregue | peça a um admin para conceder o grupo ou entregar a chave | `3` | `403` `group_key_unavailable` |
 | `CryptoError` | um envelope não abriu: chave errada ou bytes adulterados, indistinguíveis de propósito | não retente; reporte | `1` | `500` `crypto_error` |
@@ -123,8 +123,8 @@ a ordem importa, porque cada uma é também um `AuthenticationError` ou um `Diag
 | `CredentialSignatureError` | `CredentialSignatureInvalid` | `AuthenticationError` | uma assinatura não confere | guarde o token de novo (`diagnos login`); procure um proxy que altere requisições ou o header `Host` delas |
 | `CredentialReplayError` | `CredentialReplayed` | `AuthenticationError` | o cofre já viu este nonce | algo reenviou a requisição; o SDK não a retenta |
 | `ClockSkewError` | `CredentialClockSkew` | `AuthenticationError` | este relógio está fora de ±60 s | ative o NTP; `skew_seconds` e `server_time` dizem por quanto |
-| `CredentialRevokedError` | `CredentialKeyRevoked` | `AuthenticationError` | um admin revogou este token | crie um token novo e guarde-o |
-| `CredentialExpiredError` | `CredentialKeyExpired` | `AuthenticationError` | o token passou da validade | crie um token novo e guarde-o |
+| `CredentialRevokedError` | `CredentialKeyRevoked` | `AuthenticationError` | um admin revogou este token | peça um token novo a um admin e guarde-o |
+| `CredentialExpiredError` | `CredentialKeyExpired` | `AuthenticationError` | o token passou da validade | peça um token novo a um admin e guarde-o |
 | `CredentialUnknownError` | `CredentialKeyUnknown` | `AuthenticationError` | o cofre não conhece esta chave | confira se `DIAGNOS_VAULT_URL` aponta para onde o token foi criado |
 | `WorkspaceMismatchError` | `CredentialWorkspaceMismatch` | `DiagnosPermissionError` | o token é de outro workspace | use o token do workspace de destino |
 | `ScopeMissingError` | `CredentialScopeMissing` | `DiagnosPermissionError` | falta uma permissão ao token | peça a um admin um token novo com ela; `resource`, `action` e `security_group_id` a nomeiam |

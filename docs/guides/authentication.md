@@ -10,16 +10,22 @@ the session is open.
 
 ## The service account token
 
-A workspace admin creates a service account in the diagnos web app (*Settings → Service accounts*), choosing its
-permissions and the security groups it may read. The token is born in the admin's browser, which is already unlocked:
-it draws 32 random bytes (the *seed*), derives the token's public keys from them, and seals the keys of the chosen
-groups to those public keys. The vault receives only the public keys and the sealed group keys — never the seed. The
-token also carries the fingerprint of your workspace, so the SDK can tell the keys your admins signed from any other.
-It is shown **once**, as one line of about 145 characters:
+The token is born on the machine that will use it — never in a browser, never at the vault. That machine draws 32 random
+bytes (the *seed*), derives the token's public keys from them and asks for a service account with the workspace's link,
+sending only the public keys. A workspace admin sees the request in the web app, compares its code, and approves it
+choosing the permissions and the security groups; the admin's browser then seals the keys of those groups to the token's
+public keys. The token also carries the fingerprint of your workspace, so the SDK can tell the keys your admins signed
+from any other. It is one line of about 145 characters:
 
 ```text
 dgn_sk2_<key id, seed, workspace fingerprint, workspace and a checksum, in base64url>
 ```
+
+> [!IMPORTANT]
+> The command that makes the request, `diagnos connect --link '…'`, is **not in this version**: the web app already shows
+> it under *Settings → Service accounts*, but the vault cannot resolve a link yet for a machine without an account.
+> [COMPATIBILITY.md](../COMPATIBILITY.md#token-and-session) tracks it. Everything below works with a token you already
+> have.
 
 The `dgn_sk2_` prefix makes it recognizable to secret scanners (gitleaks, GitHub secret scanning) and to the CLI. The
 last four bytes are a CRC-32: a token cut short or pasted wrong is caught **before any network call**, with a message
@@ -43,7 +49,7 @@ print(repr(vault))  # the identity only — the token is never shown
 
 > [!WARNING]
 > Whoever holds the token has the access it gives, like a private key: it opens the groups it was given, with no one
-> to approve. That is why it is shown once, why the CLI keeps it in the system keyring or in OpenBao and never in a
+> to approve. That is why the CLI keeps it in the system keyring or in OpenBao and never in a
 > text file, why a revocation takes effect on the next request, and why its scope should be the smallest that works.
 > The SDK never logs it: `repr` and `str` show only the identity, a token refuses to be pickled, and an error never
 > carries its text.
@@ -148,13 +154,13 @@ with Diagnos() as vault:
         print("not granted:", error)
 ```
 
-The fix is on the admin's side: grant the group to the service account, or deliver its key when the message says it was
-not delivered yet. The next session has it.
+The fix is on the admin's side. When the message says the key was not delivered yet, an admin only has to deliver it, and
+the next session has it. Access the token was never given is a new request, for a new token.
 
 ## Rotating and revoking
 
-- **Rotate** by creating a new key on the same service account, with fresh seals: both are valid until the old one is
-  revoked, so there is no window without access. Store the new token (`diagnos login` again, or update the secret),
+- **Rotate** with a new request that replaces the old key: once approved, both are valid until the old one is revoked, so
+  there is no window without access. Store the new token (`diagnos login` again, or update the secret),
   restart, then revoke the old key.
 - **Revoke** in the web app. The next signed request with that key fails with `CredentialRevokedError`, and a session
   it opened drops on its next use (see [Errors](errors.md#credential-failures)). The seals of a revoked key are deleted.
@@ -166,4 +172,4 @@ not delivered yet. The next session has it.
 - **The fewest groups that work.** A token can decrypt everything in the groups it holds.
 - **The keyring on a workstation, OpenBao on a server**, `DIAGNOS_TOKEN` only for CI and ephemeral containers, straight
   from a secret store. Never in a repository, a `.env` file or a log line.
-- **Rotate with overlap.** Create the new key, deploy it, then revoke the old one.
+- **Rotate with overlap.** Get the new token approved, deploy it, then revoke the old key.

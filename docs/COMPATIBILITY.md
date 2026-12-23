@@ -86,8 +86,11 @@ and the others next to them): what the SDK writes is what the web app opens, and
 
 ## Token and session
 
-- **`diagnos connect`** (asking an admin for a token from the terminal, instead of pasting one) exists on the vault
-  and is not implemented here yet: create the token in the web app and use `diagnos login`.
+- **Getting a token.** The web app does not issue tokens: it shows `diagnos connect --link '…'`, which would create the
+  token on your machine and ask an admin to approve it. That command is not here yet, and cannot be: to ask, it needs
+  the workspace, the link's terms and the admins' log, and the vault only answers that to a person signed in to the web
+  app. Until the vault opens that route to a machine without an account, **there is no public way to get a `dgn_sk2_`
+  token**. `diagnos login` stores one you already have.
 - **A cloned machine**: every key is drawn from the operating system's generator. The vault does not send service
   accounts extra entropy, so a virtual machine restored from a snapshot must let its system reseed before it writes.
 

@@ -62,9 +62,9 @@ def decode_token(text: str) -> tuple[str, SecretBox, str, str] | DecodeFailure:
 
 
 def encode_token(key_id: str, seed: SecretBox, identity_digest: str, workspace_id: str) -> str:
-    """🇺🇸 The text of a token — for tests and tooling; real tokens are minted once, in the browser.
+    """🇺🇸 The text of a token — for tests, and for whatever mints a new one.
 
-    🇧🇷 O texto de um token — para testes e ferramentas; tokens reais nascem uma vez, no navegador.
+    🇧🇷 O texto de um token — para testes, e para quem cunha um novo.
     """
     return _secure.encode_token(
         bytes.fromhex(key_id.removeprefix("svc_")), seed, b64url_decode(identity_digest), workspace_id

@@ -14,6 +14,11 @@ The next release speaks the vault's new protocol from end to end, behind `https:
 one: earlier tokens are refused, and records sealed by earlier releases are not readable.
 [`MIGRATING.md`](MIGRATING.md#to-the-dgn_sk2_-token-and-the-new-vault-unreleased) has the steps.
 
+### Known gap
+
+- There is no public way to get a `dgn_sk2_` token yet: `diagnos connect` waits for a route on the vault
+  ([`docs/COMPATIBILITY.md`](docs/COMPATIBILITY.md#token-and-session)). Do not release before it.
+
 ### Security
 
 - **The request signature covers the host.** `@authority` joins `@method`, `@path`, `@query` and `content-digest` in the

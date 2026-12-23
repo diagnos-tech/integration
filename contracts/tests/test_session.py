@@ -118,7 +118,7 @@ def test_the_token_opens_a_session(pact: Pact) -> None:
 
 
 def test_a_revoked_token_cannot_open_a_session(pact: Pact) -> None:
-    """🇺🇸 `401 CredentialKeyRevoked` becomes `CredentialRevokedError`, saying to create a new token.
+    """🇺🇸 `401 CredentialKeyRevoked` becomes `CredentialRevokedError`, saying to ask an admin for a new token.
 
     🇧🇷 `401 CredentialKeyRevoked` vira `CredentialRevokedError`, dizendo para criar um token novo.
     """
@@ -132,7 +132,7 @@ def test_a_revoked_token_cannot_open_a_session(pact: Pact) -> None:
     )
 
     contract = token()
-    with pact.serve() as server, pytest.raises(CredentialRevokedError, match="Create a new token"):
+    with pact.serve() as server, pytest.raises(CredentialRevokedError, match="Ask a workspace admin for a new token"):
         open_token_session(make_transport(str(server.url), signed=False), contract, contract.keypair())
 
 

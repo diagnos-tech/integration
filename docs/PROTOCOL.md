@@ -36,11 +36,11 @@ dgn_sk2_<b64url( key_id(16) ‖ seed(32) ‖ identity_digest(32) ‖ workspace_i
 
 - `key_id`: 16 random bytes, shown as `svc_<32 hex>`; the identity is
   `svc_<32 hex>@<workspace_id>.diagnos.health`.
-- `seed`: 32 bytes from the admin's browser CSPRNG — the only secret; the
+- `seed`: 32 bytes from the CSPRNG of the machine that uses it — the only secret; the
   vault never sees it.
 - `identity_digest`: the fingerprint of the workspace's own public keys (§6).
   It is the anchor every group key is checked against, and it comes from the
-  admin's browser, not from the vault.
+  workspace's link, not from the vault.
 - `workspace_id`: the workspace's id in UTF-8, so the vault reads the public
   keys with one direct lookup. The reference SDK accepts
   `[A-Za-z0-9_-]{1,64}` and refuses anything else before any network call.

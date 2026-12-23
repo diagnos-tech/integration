@@ -34,14 +34,14 @@ processo.
 ## Workspace e service account
 
 Um **workspace** é o espaço de uma organização no diagnos: as pessoas, os pacientes, os arquivos. Uma **service
-account** é um membro não humano de um workspace, criado por um admin para uma integração. O **token** dela
+account** é um membro não humano de um workspace, aprovado por um admin para uma integração. O **token** dela
 (`dgn_sk2_…`) é ao mesmo tempo como o seu processo diz *qual* service account ele é e a chave que abre para ele as
 chaves do cofre. [Autenticação](authentication.pt-BR.md) cobre o token por inteiro.
 
 ## Token e sessão
 
-Quando o admin cria o token, o navegador sela as chaves dos security groups escolhidos para as chaves públicas do
-token. Cada processo então abre uma **sessão** com uma requisição assinada pelo token — Ed25519 e ML-DSA-65 juntos —,
+Quando um admin aprova uma conta de serviço, o navegador dele sela as chaves dos security groups escolhidos para as
+chaves públicas do token. Cada processo então abre uma **sessão** com uma requisição assinada pelo token — Ed25519 e ML-DSA-65 juntos —,
 recebe as chaves que assinam as requisições dele e busca aquelas chaves de grupo seladas, que só o token abre. Ninguém
 aprova nada nesse momento: a decisão do admin foi tomada antes. Uma sessão pertence ao processo que a abriu, vive só na
 memória dele e expira; [Sessões](sessions.pt-BR.md) cobre o ciclo de vida dela.

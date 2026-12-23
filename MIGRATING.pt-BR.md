@@ -23,8 +23,9 @@ Quatro coisas são novas:
 ### Quatro passos
 
 1. **Atualize** o pacote, a CLI ou a imagem.
-2. **Crie um token novo.** No app web, abra *Configurações → Contas de serviço*, escolha a conta de serviço (ou crie uma)
-   e crie um token. A página o mostra **uma vez**.
+2. **Consiga um token novo.** Ele nasce na máquina que vai usá-lo, e um admin do workspace o aprova — a
+   [Autenticação](docs/guides/authentication.pt-BR.md#o-token-de-conta-de-serviço) explica como, e que parte ainda não
+   está pronta. **Não atualize antes de ter um.**
 3. **Guarde-o.**
 
    | Onde roda | Como |
@@ -69,12 +70,12 @@ tem a atualização.
 | Exceção | O que significa | O que fazer |
 |---|---|---|
 | `ConfigError` "Nenhum token do diagnos encontrado" | nem no `DIAGNOS_TOKEN`, nem no chaveiro, nem no OpenBao | `diagnos login`, ou defina `DIAGNOS_TOKEN` |
-| `TokenError` "não é um token de conta de serviço" | um token `dgn_sk1_` ou `apikey-` | crie um token novo |
+| `TokenError` "não é um token de conta de serviço" | um token `dgn_sk1_` ou `apikey-` | consiga um token novo |
 | `TokenError` "truncado ou foi colado errado" | o CRC não confere: falta parte do token | copie-o de novo, inteiro |
 | `TokenStoreError` | o `diagnos login` não achou chaveiro que cifra em repouso nem OpenBao | use um chaveiro seguro ou configure o OpenBao; em CI, `DIAGNOS_TOKEN` |
 | `CredentialSignatureError` | uma assinatura não confere: outro token, ou uma requisição que mudou no caminho | guarde o token de novo, inteiro; procure um proxy que reescreva requisições ou o `Host` delas |
 | `CredentialUnknownError` | o cofre não conhece esta chave | confira se `DIAGNOS_VAULT_URL` aponta para onde o token foi criado |
-| `TrustError` | o log que os seus admins assinam não leva a este token | crie um token novo; se persistir, peça a um admin para comparar a impressão digital do workspace |
+| `TrustError` | o log que os seus admins assinam não leva a este token | peça um token novo a um admin; se persistir, peça a ele para comparar a impressão digital do workspace |
 | `GroupKeyUnavailable` | o token não recebeu o grupo, ou a chave dele ainda não foi entregue | peça a um admin |
 | `ClockSkewError` | o relógio desta máquina está mais de 60 s fora; a mensagem mostra por quanto | ligue a hora automática (NTP) |
 

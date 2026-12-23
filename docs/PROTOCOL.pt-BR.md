@@ -36,11 +36,11 @@ dgn_sk2_<b64url( key_id(16) ‖ seed(32) ‖ identity_digest(32) ‖ workspace_i
 
 - `key_id`: 16 bytes aleatórios, mostrados como `svc_<32 hex>`; a identidade é
   `svc_<32 hex>@<workspace_id>.diagnos.health`.
-- `seed`: 32 bytes do CSPRNG do navegador do admin — o único segredo; o cofre
-  nunca o vê.
+- `seed`: 32 bytes do CSPRNG da máquina que o usa — o único segredo; o cofre nunca o
+  vê.
 - `identity_digest`: a impressão digital das chaves públicas do próprio
   workspace (§6). É a âncora contra a qual toda chave de grupo é conferida, e
-  vem do navegador do admin, não do cofre.
+  vem do link do workspace, não do cofre.
 - `workspace_id`: o id do workspace em UTF-8, para o cofre ler as públicas com
   uma busca direta. O SDK de referência aceita `[A-Za-z0-9_-]{1,64}` e recusa
   qualquer outra coisa antes de qualquer chamada de rede.

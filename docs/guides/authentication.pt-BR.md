@@ -10,16 +10,22 @@ requisição, e a sessão está aberta.
 
 ## O token de conta de serviço
 
-Um admin do workspace cria uma conta de serviço no app web do diagnos (*Configurações → Contas de serviço*), escolhendo
-as permissões e os grupos de segurança que ela pode ler. O token nasce no navegador do admin, que já está destravado:
-ele sorteia 32 bytes aleatórios (a *semente*), deriva deles as chaves públicas do token e sela as chaves dos grupos
-escolhidos para essas chaves públicas. O cofre recebe só as chaves públicas e as chaves de grupo seladas — nunca a
-semente. O token leva também a impressão digital do seu workspace, para o SDK distinguir as chaves que os seus admins
-assinaram de qualquer outra. Ele aparece **uma vez**, como uma linha de cerca de 145 caracteres:
+O token nasce na máquina que vai usá-lo — nunca num navegador, nunca no cofre. Essa máquina sorteia 32 bytes aleatórios
+(a *semente*), deriva deles as chaves públicas do token e pede uma conta de serviço com o link do workspace, mandando só
+as chaves públicas. Um admin do workspace vê o pedido no app web, compara o código dele e o aprova, escolhendo as
+permissões e os security groups; o navegador do admin então sela as chaves desses grupos para as chaves públicas do
+token. O token leva também a impressão digital do seu workspace, para o SDK distinguir as chaves que os seus admins
+assinaram de qualquer outra. Ele é uma linha de cerca de 145 caracteres:
 
 ```text
 dgn_sk2_<key id, semente, impressão digital do workspace, workspace e um checksum, em base64url>
 ```
+
+> [!IMPORTANT]
+> O comando que faz o pedido, `diagnos connect --link '…'`, **não está nesta versão**: o app web já o mostra em
+> *Configurações → Contas de serviço*, mas o cofre ainda não consegue resolver um link para uma máquina sem conta.
+> O [COMPATIBILITY.pt-BR.md](../COMPATIBILITY.pt-BR.md#token-e-sessão) acompanha isso. Tudo abaixo funciona com um token
+> que você já tenha.
 
 O prefixo `dgn_sk2_` o torna reconhecível por scanners de segredo (gitleaks, secret scanning do GitHub) e pela CLI. Os
 últimos quatro bytes são um CRC-32: um token cortado ou colado errado é pego **antes de qualquer chamada de rede**, com
@@ -43,7 +49,7 @@ print(repr(vault))  # só a identidade — o token nunca aparece
 
 > [!WARNING]
 > Quem tem o token tem o acesso que ele dá, como uma chave privada: ele abre os grupos que recebeu, sem ninguém para
-> aprovar. Por isso ele aparece uma vez, a CLI o guarda no chaveiro do sistema ou no OpenBao e nunca num arquivo de
+> aprovar. Por isso a CLI o guarda no chaveiro do sistema ou no OpenBao e nunca num arquivo de
 > texto, uma revogação vale na próxima requisição, e o escopo dele deve ser o menor que funciona. O SDK nunca o
 > registra em log: `repr` e `str` mostram só a identidade, um token se recusa a ser serializado com pickle, e um erro
 > nunca carrega o texto dele.
@@ -149,12 +155,12 @@ with Diagnos() as vault:
         print("não concedido:", error)
 ```
 
-A correção é do lado do admin: conceder o grupo à conta de serviço, ou entregar a chave dele quando a mensagem diz que
-ela ainda não foi entregue. A próxima sessão já a tem.
+A correção é do lado do admin. Quando a mensagem diz que a chave ainda não foi entregue, basta um admin entregá-la, e a
+próxima sessão já a tem. Um acesso que o token nunca recebeu é um pedido novo, de um token novo.
 
 ## Girando e revogando
 
-- **Gire** criando uma chave nova na mesma conta de serviço, com selos novos: as duas valem até a antiga ser revogada,
+- **Gire** com um pedido novo que substitui a chave antiga: depois de aprovado, as duas valem até a antiga ser revogada,
   então não há janela sem acesso. Guarde o token novo (`diagnos login` de novo, ou atualize o segredo), reinicie, e
   então revogue a chave antiga.
 - **Revogue** no app web. A próxima requisição assinada com essa chave falha com `CredentialRevokedError`, e uma
@@ -168,4 +174,4 @@ ela ainda não foi entregue. A próxima sessão já a tem.
 - **Os menos grupos que funcionam.** Um token decifra tudo nos grupos que tem.
 - **O chaveiro numa estação de trabalho, o OpenBao num servidor**, o `DIAGNOS_TOKEN` só para CI e containers
   efêmeros, direto de um cofre de segredos. Nunca num repositório, num arquivo `.env` ou numa linha de log.
-- **Gire com sobreposição.** Crie a chave nova, faça o deploy, e então revogue a antiga.
+- **Gire com sobreposição.** Consiga a aprovação do token novo, faça o deploy, e então revogue a chave antiga.

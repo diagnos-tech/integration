@@ -11,11 +11,11 @@ ciphertext.
 | You need | Where it comes from |
 |---|---|
 | Python 3.11, 3.12 or 3.13 | [python.org](https://www.python.org/downloads/) or your package manager |
-| A service account token (`dgn_sk2_…`) | A workspace admin creates it in the diagnos web app (*Settings → Service accounts*), choosing its security groups, and copies it once |
+| A service account token (`dgn_sk2_…`) | A workspace admin approves it, choosing its security groups — see [where a token comes from](authentication.md#the-service-account-token), and what this version cannot do yet |
 
 > [!NOTE]
-> The token is the identity *and* the key: there is no approval step, no link, no code. That is why it is shown once
-> and why it belongs in the system keyring, in OpenBao or in a secret store — never in a file in your repository. See
+> The token is the identity *and* the key: whoever has it opens a session, with nobody to approve. That is why it
+> belongs in the system keyring, in OpenBao or in a secret store — never in a file in your repository. See
 > [Authentication](authentication.md).
 
 ## 1. Install

@@ -41,9 +41,9 @@ from .token_text import PANEL
 
 NOT_CONFIGURED: Final = (
     "🇺🇸 No diagnos token found. Run `diagnos login` (it keeps the token in the system keyring, or in OpenBao), "
-    f"or set {ENV_VAR} in CI and containers. Create a token under {PANEL}. "
+    f"or set {ENV_VAR} in CI and containers. A workspace admin grants tokens ({PANEL}). "
     "🇧🇷 Nenhum token do diagnos encontrado. Rode `diagnos login` (ele guarda o token no chaveiro do sistema, ou "
-    f"no OpenBao), ou defina {ENV_VAR} em CI e containers. Crie um token em {PANEL}."
+    f"no OpenBao), ou defina {ENV_VAR} em CI e containers. Quem concede tokens é um admin do workspace ({PANEL})."
 )
 
 

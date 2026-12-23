@@ -87,8 +87,11 @@ os outros ao lado): o que o SDK grava é o que o app web abre, e vice-versa.
 
 ## Token e sessão
 
-- **`diagnos connect`** (pedir um token a um admin pelo terminal, em vez de colar um) existe no cofre e ainda não foi
-  implementado aqui: crie o token no app web e use `diagnos login`.
+- **Conseguir um token.** O app web não emite tokens: ele mostra `diagnos connect --link '…'`, que criaria o token na sua
+  máquina e pediria a aprovação de um admin. Esse comando ainda não está aqui, e nem pode estar: para pedir, ele precisa
+  do workspace, dos termos do link e do log dos admins, e o cofre só responde isso a uma pessoa logada no app web.
+  Enquanto o cofre não abrir essa rota a uma máquina sem conta, **não há um jeito público de conseguir um token
+  `dgn_sk2_`**. O `diagnos login` guarda um que você já tenha.
 - **Uma máquina clonada**: toda chave sai do gerador do sistema operacional. O cofre não manda entropia extra a contas
   de serviço, então uma máquina virtual restaurada de um snapshot precisa deixar o sistema se re-semear antes de gravar.
 

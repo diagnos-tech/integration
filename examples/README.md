@@ -24,8 +24,8 @@ pip install "diagnos[sdk]"
 export DIAGNOS_TOKEN='dgn_sk2_…'   # or, with the CLI: diagnos login
 ```
 
-- **The token** is the line a workspace admin copies when creating a service account (Settings → Service accounts),
-  with the security groups it may read. Every example finds it in `DIAGNOS_TOKEN` — or in the system keyring or
+- **The token** is the one line of a service account a workspace admin approved, with the security groups it may read.
+  Every example finds it in `DIAGNOS_TOKEN` — or in the system keyring or
   OpenBao, where `diagnos login` keeps it — and nowhere else; none of them reads a file. See
   [Authentication](../docs/guides/authentication.md).
 - **No approver.** The token opens the session on its own; nobody types a code.

@@ -33,14 +33,14 @@ object storage, already sealed. The web app is where people work — and where a
 ## Workspace and service account
 
 A **workspace** is one organization's space in diagnos: its people, its patients, its files. A **service account** is
-a non-human member of a workspace, created by an admin for one integration. Its **token** (`dgn_sk2_…`) is both how
+a non-human member of a workspace, approved by an admin for one integration. Its **token** (`dgn_sk2_…`) is both how
 your process says *which* service account it is and the key that opens the vault's keys for it.
 [Authentication](authentication.md) covers the token in full.
 
 ## Token and session
 
-When the admin creates the token, the browser seals the keys of the security groups chosen for it to the token's
-public keys. Each process then opens a **session** with one request signed by the token — Ed25519 and ML-DSA-65
+When an admin approves a service account, the admin's browser seals the keys of the chosen security groups to the
+token's public keys. Each process then opens a **session** with one request signed by the token — Ed25519 and ML-DSA-65
 together — receives the keys that sign its requests, and fetches those sealed group keys, which only the token can
 open. No person approves anything at that moment: the admin's decision was made before. A session belongs to the
 process that opened it, lives only in its memory and expires; [Sessions](sessions.md) covers its lifecycle.

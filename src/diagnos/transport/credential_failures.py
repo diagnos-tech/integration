@@ -52,21 +52,21 @@ _HINTS: Final[dict[type[CredentialError], str]] = {
         "Não foi retentada, porque a primeira cópia pode ter passado."
     ),
     CredentialRevokedError: (
-        f"🇺🇸 This token was revoked. Create a new token for the service account ({_PANEL}) and store it with "
+        f"🇺🇸 This token was revoked. Ask a workspace admin for a new token ({_PANEL}) and store it with "
         f"{_REPLACE}. "
-        f"🇧🇷 Este token foi revogado. Crie um token novo para a conta de serviço ({_PANEL}) e guarde-o com "
+        f"🇧🇷 Este token foi revogado. Peça um token novo a um admin do workspace ({_PANEL}) e guarde-o com "
         f"{_REPLACE}."
     ),
     CredentialExpiredError: (
-        f"🇺🇸 This token reached its expiry date. Create a new token for the service account ({_PANEL}), store it "
-        f"with {_REPLACE} and revoke the old one. 🇧🇷 Este token chegou à data de validade. Crie um token novo "
-        f"para a conta de serviço ({_PANEL}), guarde-o com {_REPLACE} e revogue o antigo."
+        f"🇺🇸 This token reached its expiry date. Ask a workspace admin for a new token ({_PANEL}), store it "
+        f"with {_REPLACE} and revoke the old one. 🇧🇷 Este token chegou à data de validade. Peça um token novo "
+        f"a um admin do workspace ({_PANEL}), guarde-o com {_REPLACE} e revogue o antigo."
     ),
     CredentialUnknownError: (
         "🇺🇸 The vault does not know this token. Check DIAGNOS_VAULT_URL points at the environment where the "
-        f"token was created; if it was deleted or revoked, create a new one ({_PANEL}). "
+        f"token was created; if it was deleted or revoked, ask an admin for a new one ({_PANEL}). "
         "🇧🇷 O cofre não conhece este token. Confira se DIAGNOS_VAULT_URL aponta para o ambiente em que o token "
-        f"foi criado; se ele foi apagado ou revogado, crie outro ({_PANEL})."
+        f"foi criado; se ele foi apagado ou revogado, peça outro a um admin ({_PANEL})."
     ),
     WorkspaceMismatchError: (
         "🇺🇸 The token belongs to a different workspace than the one this request targets. Use a token created "

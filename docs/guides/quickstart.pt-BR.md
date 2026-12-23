@@ -11,11 +11,11 @@ ciphertext.
 | Você precisa de | De onde vem |
 |---|---|
 | Python 3.11, 3.12 ou 3.13 | [python.org](https://www.python.org/downloads/) ou o seu gerenciador de pacotes |
-| Um token de conta de serviço (`dgn_sk2_…`) | Um admin do workspace cria no app web do diagnos (*Configurações → Contas de serviço*), escolhendo os security groups, e o copia uma vez |
+| Um token de conta de serviço (`dgn_sk2_…`) | Um admin do workspace o aprova, escolhendo os security groups — veja [de onde vem um token](authentication.pt-BR.md#o-token-de-conta-de-serviço), e o que esta versão ainda não faz |
 
 > [!NOTE]
-> O token é a identidade *e* a chave: não há etapa de aprovação, nem link, nem código. Por isso ele aparece uma vez e
-> o lugar dele é o chaveiro do sistema, o OpenBao ou um cofre de segredos — nunca um arquivo no seu repositório. Veja
+> O token é a identidade *e* a chave: quem o tem abre uma sessão, sem ninguém para aprovar. Por isso o lugar dele é o
+> chaveiro do sistema, o OpenBao ou um cofre de segredos — nunca um arquivo no seu repositório. Veja
 > [Autenticação](authentication.pt-BR.md).
 
 ## 1. Instale

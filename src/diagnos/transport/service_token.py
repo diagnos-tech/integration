@@ -1,6 +1,6 @@
 """🇺🇸 `DiagnosToken`: the service account token (`dgn_sk2_…`) — identity and vault key in one string.
 
-The token is one line the browser shows once. It names the key
+The token is one line, born on the machine that uses it. It names the key
 (`svc_<hex>`) and the workspace, carries the digest of the workspace's
 identity (the anchor of `diagnos.trust`), and a 32-byte seed from which the
 enclave derives everything (PROTOCOL §1): Ed25519 + ML-DSA-65 to sign every
@@ -12,7 +12,7 @@ token text can never be printed.
 
 🇧🇷 `DiagnosToken`: o token de conta de serviço (`dgn_sk2_…`) — identidade e chave do cofre numa string só.
 
-O token é uma linha que o navegador mostra uma vez. Ele nomeia a chave
+O token é uma linha, nascida na máquina que o usa. Ele nomeia a chave
 (`svc_<hex>`) e o workspace, leva o digest da identidade do workspace (a
 âncora de `diagnos.trust`), e uma semente de 32 bytes da qual o
 enclave deriva tudo (PROTOCOL §1): Ed25519 + ML-DSA-65 para assinar toda

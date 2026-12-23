@@ -67,8 +67,8 @@ T = TypeVar("T")
 RULES: tuple[tuple[type[Exception] | tuple[type[Exception], ...], str], ...] = (
     (
         (CredentialRevokedError, CredentialExpiredError),
-        "create a new token for the service account and run `diagnos login`"
-        " · crie um token novo para a conta de serviço e rode `diagnos login`",
+        "ask a workspace admin for a new token and run `diagnos login`"
+        " · peça um token novo a um admin do workspace e rode `diagnos login`",
     ),
     (
         CredentialUnknownError,

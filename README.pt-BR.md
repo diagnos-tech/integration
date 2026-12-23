@@ -56,9 +56,9 @@ Quem programa em outras linguagens ganha os mesmos quatro comandos da base pelos
 
 ## Começando — 60 segundos
 
-**1. Consiga um token.** Um admin do workspace abre *Configurações → Contas de serviço* no app web do diagnos, cria
-uma conta de serviço, escolhe os security groups que ela pode ler e copia o token dela — `dgn_sk2_…`, mostrado uma
-vez, porque o cofre guarda só as chaves públicas dele.
+**1. Consiga um token.** Um admin do workspace aprova uma conta de serviço, escolhendo os security groups que ela pode
+ler. O token dela é uma linha, `dgn_sk2_…`; o cofre só tem as chaves públicas dele.
+[De onde vem um token](docs/guides/authentication.pt-BR.md#o-token-de-conta-de-serviço), e o que esta versão ainda não faz.
 
 **2. Guarde-o com segurança, uma vez.**
 
@@ -85,7 +85,7 @@ diagnos logout         # esquece o token guardado
 ```
 
 > [!NOTE]
-> Tokens criados para versões anteriores (`dgn_sk1_…`, `apikey-…`) são recusados: crie um novo.
+> Tokens criados para versões anteriores (`dgn_sk1_…`, `apikey-…`) são recusados.
 > O [MIGRATING.pt-BR.md](MIGRATING.pt-BR.md#para-o-token-dgn_sk2_-e-o-cofre-novo-não-lançado) tem os passos.
 
 **4. Vá além.** Pacientes, exames e arquivos pendem do mesmo objeto — `vault.patients`, `vault.exams`, `vault.drives`. O

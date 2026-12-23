@@ -54,7 +54,7 @@ refusing the service account token itself; each one is *also* an `Authentication
 | `TokenError` | the text is not a service account token: wrong prefix, cut short or pasted wrong (the CRC does not match), a bad workspace — `reason` says which | copy the token again, whole, from where it was saved | `2` | exits `2` at startup |
 | `TokenStoreError` | `diagnos login` / `save_token` found no safe place: no keyring that encrypts at rest and no OpenBao | use a secure keyring, or configure OpenBao; `DIAGNOS_TOKEN` in CI | `2` | — |
 | `InputError` | what you asked cannot be done as asked, found before anything was encrypted: an exam's `security_group` that is not its patient's, a file type an exam does not take | fix the call; the message says the way out | `1` | `400` `invalid_input` |
-| `TrustError` | the log your workspace's admins sign, or a key it should name, does not check out; nothing was opened with it | do not retry; ask an admin to compare the workspace's fingerprint, and create a new token if it changed | `3` | `502` `trust_error` |
+| `TrustError` | the log your workspace's admins sign, or a key it should name, does not check out; nothing was opened with it | do not retry; ask an admin to compare the workspace's fingerprint, and ask for a new token if it changed | `3` | `502` `trust_error` |
 | `SessionExpiredError` | a signed call with no live session | `unlock()` again (resource calls do it for you) | `3` | `401` `session_expired` |
 | `GroupKeyUnavailable` | the token was not granted the data's security group, or its key was not delivered yet | ask an admin to grant the group or deliver its key | `3` | `403` `group_key_unavailable` |
 | `CryptoError` | an envelope did not open: wrong key or tampered bytes, deliberately indistinguishable | do not retry; report it | `1` | `500` `crypto_error` |
@@ -122,8 +122,8 @@ because each is also an `AuthenticationError` or a `DiagnosPermissionError`.
 | `CredentialSignatureError` | `CredentialSignatureInvalid` | `AuthenticationError` | a signature does not verify | store the token again (`diagnos login`); look for a proxy that changes requests or their `Host` header |
 | `CredentialReplayError` | `CredentialReplayed` | `AuthenticationError` | the vault already saw this nonce | something resent the request; the SDK does not retry it |
 | `ClockSkewError` | `CredentialClockSkew` | `AuthenticationError` | this clock is outside ±60 s | enable NTP; `skew_seconds` and `server_time` say by how much |
-| `CredentialRevokedError` | `CredentialKeyRevoked` | `AuthenticationError` | an admin revoked this token | create a new token and store it |
-| `CredentialExpiredError` | `CredentialKeyExpired` | `AuthenticationError` | the token passed its expiry | create a new token and store it |
+| `CredentialRevokedError` | `CredentialKeyRevoked` | `AuthenticationError` | an admin revoked this token | ask an admin for a new token and store it |
+| `CredentialExpiredError` | `CredentialKeyExpired` | `AuthenticationError` | the token passed its expiry | ask an admin for a new token and store it |
 | `CredentialUnknownError` | `CredentialKeyUnknown` | `AuthenticationError` | the vault has no such key | check `DIAGNOS_VAULT_URL` points where the token was created |
 | `WorkspaceMismatchError` | `CredentialWorkspaceMismatch` | `DiagnosPermissionError` | the token is another workspace's | use the target workspace's token |
 | `ScopeMissingError` | `CredentialScopeMissing` | `DiagnosPermissionError` | the token lacks a permission | ask an admin for a new token with it; `resource`, `action` and `security_group_id` name it |

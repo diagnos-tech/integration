@@ -67,6 +67,6 @@ def test_a_whole_session_logs_and_raises_nothing_of_the_token(caplog: pytest.Log
     shown = "\n".join([caplog.text, rendered, repr(vault), repr(settings)])
     for secret in _secrets():
         assert secret not in shown, secret
-    assert "Create a new token" in rendered
+    assert "Ask a workspace admin for a new token" in rendered
     assert any("session/lock failed" in record.getMessage() for record in caplog.records)
     assert isinstance(vault._transport, VaultTransport)  # noqa: SLF001

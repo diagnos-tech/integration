@@ -45,7 +45,13 @@ def failure(code: str, status: int, details: dict[str, Any] | None = None, **hea
     [
         ("CredentialSignatureInvalid", 401, CredentialSignatureError, AuthenticationError, "diagnos login"),
         ("CredentialReplayed", 401, CredentialReplayError, AuthenticationError, "not retried"),
-        ("CredentialKeyRevoked", 401, CredentialRevokedError, AuthenticationError, "Create a new token"),
+        (
+            "CredentialKeyRevoked",
+            401,
+            CredentialRevokedError,
+            AuthenticationError,
+            "Ask a workspace admin for a new token",
+        ),
         ("CredentialKeyExpired", 401, CredentialExpiredError, AuthenticationError, "expiry"),
         ("CredentialKeyUnknown", 401, CredentialUnknownError, AuthenticationError, "DIAGNOS_VAULT_URL"),
         ("CredentialWorkspaceMismatch", 403, WorkspaceMismatchError, DiagnosPermissionError, "target workspace"),

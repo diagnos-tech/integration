@@ -32,17 +32,17 @@ _TRUNCATED: Final = (
 _MESSAGES: Final[dict[str, str]] = {
     "empty": "🇺🇸 is empty. 🇧🇷 está vazio.",
     "prefix": (
-        f"🇺🇸 is not a diagnos service account token (those start with 'dgn_sk2_'). Create one under {PANEL} and "
-        "copy the token it shows once. "
-        f"🇧🇷 não é um token de conta de serviço do diagnos (eles começam com 'dgn_sk2_'). Crie um em {PANEL} e "
-        "copie o token que aparece uma vez."
+        "🇺🇸 is not a diagnos service account token (those start with 'dgn_sk2_'). Ask a workspace admin for one "
+        f"({PANEL}). "
+        "🇧🇷 não é um token de conta de serviço do diagnos (eles começam com 'dgn_sk2_'). Peça um a um admin do "
+        f"workspace ({PANEL})."
     ),
     "encoding": _TRUNCATED,
     "length": _TRUNCATED,
     "checksum": _TRUNCATED,
     "workspace": (
-        "🇺🇸 the token's workspace id is malformed, so diagnos did not issue it; create a new one. "
-        "🇧🇷 o id de workspace do token está malformado, então não foi o diagnos que o emitiu; crie um novo."
+        "🇺🇸 the token's workspace id is malformed, so it is not a diagnos token; ask an admin for a new one. "
+        "🇧🇷 o id de workspace do token está malformado, então ele não é um token do diagnos; peça um novo a um admin."
     ),
 }
 

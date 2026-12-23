@@ -55,9 +55,9 @@ Developers in other languages get the same four base commands through [wrappers]
 
 ## Quick start — 60 seconds
 
-**1. Get a token.** A workspace admin opens *Settings → Service accounts* in the diagnos web app, creates a service
-account, picks the security groups it may read and copies its token — `dgn_sk2_…`, shown once, because the vault
-keeps only its public keys.
+**1. Get a token.** A workspace admin approves a service account, choosing the security groups it may read. Its token is
+one line, `dgn_sk2_…`; the vault only ever has its public keys.
+[Where a token comes from](docs/guides/authentication.md#the-service-account-token), and what this version cannot do yet.
 
 **2. Keep it safe, once.**
 
@@ -84,7 +84,7 @@ diagnos logout         # forgets the stored token
 ```
 
 > [!NOTE]
-> Tokens created for earlier versions (`dgn_sk1_…`, `apikey-…`) are refused: create a new one.
+> Tokens created for earlier versions (`dgn_sk1_…`, `apikey-…`) are refused.
 > [MIGRATING.md](MIGRATING.md#to-the-dgn_sk2_-token-and-the-new-vault-unreleased) has the steps.
 
 **4. Go further.** Patients, exams and files hang off the same object — `vault.patients`, `vault.exams`,

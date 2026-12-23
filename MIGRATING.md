@@ -23,8 +23,9 @@ Four things are new:
 ### Four steps
 
 1. **Upgrade** the package, the CLI or the image.
-2. **Create a new token.** In the web app, open *Settings → Service accounts*, pick the service account (or create one)
-   and create a token. The page shows it **once**.
+2. **Get a new token.** It is born on the machine that will use it, and a workspace admin approves it —
+   [Authentication](docs/guides/authentication.md#the-service-account-token) explains how, and which part is not ready
+   yet. **Do not upgrade before you have one.**
 3. **Store it.**
 
    | Where it runs | How |
@@ -69,12 +70,12 @@ upgrade.
 | Exception | What it means | What to do |
 |---|---|---|
 | `ConfigError` "No diagnos token found" | not in `DIAGNOS_TOKEN`, the keyring or OpenBao | `diagnos login`, or set `DIAGNOS_TOKEN` |
-| `TokenError` "is not a diagnos service account token" | a `dgn_sk1_` or `apikey-` token | create a new token |
+| `TokenError` "is not a diagnos service account token" | a `dgn_sk1_` or `apikey-` token | get a new token |
 | `TokenError` "truncated or was pasted wrong" | the CRC does not match: part of the token is missing | copy it again, whole |
 | `TokenStoreError` | `diagnos login` found no keyring that encrypts at rest and no OpenBao | use a secure keyring or configure OpenBao; in CI, `DIAGNOS_TOKEN` |
 | `CredentialSignatureError` | a signature does not verify: another token, or a request that changed on the way | store the token again, whole; look for a proxy that rewrites requests or their `Host` |
 | `CredentialUnknownError` | the vault has no such key | check `DIAGNOS_VAULT_URL` points where the token was created |
-| `TrustError` | the log your admins sign does not lead to this token | create a new token; if it persists, have an admin compare the workspace's fingerprint |
+| `TrustError` | the log your admins sign does not lead to this token | ask an admin for a new token; if it persists, have the admin compare the workspace's fingerprint |
 | `GroupKeyUnavailable` | the token was not granted the group, or its key was not delivered yet | ask an admin |
 | `ClockSkewError` | this machine's clock is more than 60 s off; the message shows by how much | turn on automatic time (NTP) |
 
