@@ -1,0 +1,41 @@
+{
+  "format": "diagnos-envelope-join-link-vectors",
+  "version": 1,
+  "spec": "SPEC do cofre zero-knowledge, §1.2–1.5 e §1.8",
+  "notes": [
+    "`link_material` é o segredo do link. `lookup_id` e `proof_material` são kdf(segredo, rótulo, []), com os rótulos `join-link-lookup` e `join-link-proof`, e `fragment` é o que vai depois do `#` do link.",
+    "`terms_digest` é BLAKE2b-256 de canonical(\"join-link-terms\", [\"v1\", ws, jcs(termos)]), e `profile_digest` o de canonical(\"enrollment-profile\", [\"v1\", jcs(selo)]). Pedido sem perfil usa `null` como corpo: `no_profile_digest`.",
+    "`proof` é BLAKE2b-MAC de 32 bytes com o `proof_material` como chave, sobre canonical(\"join-proof\", [\"v1\", ws, link_id, member_id, bundle_digest, profile_digest, requested_at])."
+  ],
+  "workspace_id": "ws_vector_01",
+  "link_material": "48bf3bfdc8f37e07de5c9425ea46222efca442ae466bdfd99aac118a1562c463",
+  "identity_digest": "aLsXMg0KhEMXhdPlyoKQ4Jw6APxzVjgyy81pa1NQBok",
+  "fragment": "dj1.SL87_cjzfgfeXJQl6kYiLvykQq5Ga9_ZmqwRihVixGM.aLsXMg0KhEMXhdPlyoKQ4Jw6APxzVjgyy81pa1NQBok",
+  "lookup_id": "_Q-DfRG9kXRc6pqg0TR3t_yK8TlcHYeIzTTMr3ALI0c",
+  "proof_material": "cd281a6058fffb81fe07b94298c555d3c4c2a63d11c49100d0843d5980f7bf7f",
+  "terms": {
+    "link_id": "link_vector_01",
+    "lookup_id": "_Q-DfRG9kXRc6pqg0TR3t_yK8TlcHYeIzTTMr3ALI0c",
+    "workspace_name": "Clínica Aurora",
+    "max_uses": 5,
+    "expires_at": null,
+    "issued_at": "2026-10-30T12:00:00.000Z"
+  },
+  "terms_digest": "97q_6RvaZfg72wAlZIbhbIu3JObsqu-3WPd8PwUDIWk",
+  "sealed_profile": {
+    "salt": "RTC73QfFAp55y0YRcVAaAqVZZt4ogP7hpiySvBiobd_H-4VAewTXPH0DO0rw3uD1Up4ECtvqtZtCphu6j9OeeA",
+    "nonce": "dRvm5yCb9UTu62gj",
+    "ciphertext": "pfleLAe0qnOs3YA8biOPBVueYbilT3SWjUaQRMHkx9y39RPSF4TOtC2XqAUX5oRa"
+  },
+  "profile_digest": "oZFwOuawIK6ATSIhS0lQsWsQtA4Nj1dyTxwKGdxqNpQ",
+  "no_profile_digest": "9q_TTOlgzWxNYJSWp2pnArtgykQkoGqWbEQheR0dGUw",
+  "profile_info": "diagnos/v1/enrollment-profile/aLsXMg0KhEMXhdPlyoKQ4Jw6APxzVjgyy81pa1NQBok",
+  "profile_ad": "010007646961676e6f73001561642f656e726f6c6c6d656e742d70726f66696c6500027631000c77735f766563746f725f3031000e6c696e6b5f766563746f725f3031000e757365725f766563746f725f3032",
+  "proof_input": {
+    "member_id": "user_vector_02",
+    "link_id": "link_vector_01",
+    "bundle_digest": "0-JGGTSwn-3IMq6nzbZAp1T6iSRY9qLVMLVDzycYluc",
+    "requested_at": "2026-10-30T12:00:00.000Z"
+  },
+  "proof": "FSDrCXVtaz5sjFUkGkWCxATJd2CrPlfKPfucIIuWfvg"
+}

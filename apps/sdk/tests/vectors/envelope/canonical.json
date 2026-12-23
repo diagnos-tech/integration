@@ -1,0 +1,74 @@
+{
+  "format": "diagnos-envelope-canonical-vectors",
+  "version": 1,
+  "spec": "SPEC do cofre zero-knowledge, §1.2–1.5 e §1.8",
+  "canonical": [
+    {
+      "purpose": "p",
+      "fields": [],
+      "bytes": "010007646961676e6f73000170"
+    },
+    {
+      "purpose": "p",
+      "fields": [
+        ""
+      ],
+      "bytes": "010007646961676e6f730001700000"
+    },
+    {
+      "purpose": "kdf/patient-key-wrap",
+      "fields": [
+        "ws_vector_01",
+        "vip",
+        "pat_vector_01"
+      ],
+      "bytes": "010007646961676e6f7300146b64662f70617469656e742d6b65792d77726170000c77735f766563746f725f30310003766970000d7061745f766563746f725f3031"
+    },
+    {
+      "purpose": "acentos",
+      "fields": [
+        "João",
+        "João",
+        "é"
+      ],
+      "bytes": "010007646961676e6f7300076163656e746f7300054a6fc3a36f00054a6fc3a36f0002c3a9"
+    },
+    {
+      "purpose": "longo",
+      "fields": [
+        "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      ],
+      "bytes": "010007646961676e6f7300056c6f6e676f012c787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878"
+    }
+  ],
+  "ad": [
+    {
+      "purpose": "file-metadata",
+      "fields": [
+        "ws_vector_01",
+        "node_vector_01"
+      ],
+      "bytes": "010007646961676e6f73001061642f66696c652d6d6574616461746100027631000c77735f766563746f725f3031000e6e6f64655f766563746f725f3031"
+    }
+  ],
+  "generic_hash": [
+    {
+      "length": 32,
+      "message": "",
+      "mac_material": null,
+      "digest": "0e5751c026e543b2e8ab2eb06099daa1d1e5df47778f7787faab45cdf12fe3a8"
+    },
+    {
+      "length": 10,
+      "message": "646961676e6f73",
+      "mac_material": null,
+      "digest": "736fb2c4e4a03e0e8640"
+    },
+    {
+      "length": 32,
+      "message": "646961676e6f73",
+      "mac_material": "611faf51ae064ca97a8c41f7b05fb8a69c64cc8fd449dab8c086dbedf6b59aeb",
+      "digest": "7ef44e4e39e2547f1a0c8c424d4be460e85f4ce1bb10af1e1a869c3e4c5cb853"
+    }
+  ]
+}

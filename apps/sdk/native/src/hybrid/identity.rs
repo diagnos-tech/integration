@@ -103,6 +103,7 @@ impl Identity {
         nonce: &[u8],
         ciphertext: &[u8],
         aad: &[u8],
+        domain: &[u8],
     ) -> Result<Zeroizing<Vec<u8>>, Error> {
         expect_len("encapsulation", encapsulation, ENCAPSULATION_BYTES)?;
         let (eph_public, kem_ct) = encapsulation.split_at(X25519_PUBLIC_BYTES);
@@ -124,7 +125,7 @@ impl Identity {
             dk.decapsulate_slice(kem_ct).map_err(|_| Error::DidNotOpen)
         })??;
 
-        let key = derive_key(ss1.as_bytes(), ss2.as_ref(), encapsulation)?;
+        let key = derive_key(domain, ss1.as_bytes(), ss2.as_ref(), encapsulation)?;
         aead::open(&key[..], nonce, ciphertext, aad)
     }
 }
@@ -132,17 +133,21 @@ impl Identity {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::hybrid::seal;
+    use crate::hybrid::{seal, INFO};
 
     #[test]
     fn generate_seal_open_roundtrip() {
         let id = Identity::generate().unwrap();
-        let sealed = seal(&id.x25519_public, &id.mlkem768_public, b"hello", b"enr-1").unwrap();
+        let sealed = seal(&id.x25519_public, &id.mlkem768_public, b"hello", b"enr-1", INFO).unwrap();
         assert_eq!(sealed.encapsulation.len(), ENCAPSULATION_BYTES);
-        let opened = id.open(&sealed.encapsulation, &sealed.nonce, &sealed.ciphertext, b"enr-1").unwrap();
+        let opened = id.open(&sealed.encapsulation, &sealed.nonce, &sealed.ciphertext, b"enr-1", INFO).unwrap();
         assert_eq!(&*opened, b"hello");
         assert_eq!(
-            id.open(&sealed.encapsulation, &sealed.nonce, &sealed.ciphertext, b"enr-2").unwrap_err(),
+            id.open(&sealed.encapsulation, &sealed.nonce, &sealed.ciphertext, b"enr-2", INFO).unwrap_err(),
+            Error::DidNotOpen
+        );
+        assert_eq!(
+            id.open(&sealed.encapsulation, &sealed.nonce, &sealed.ciphertext, b"enr-1", b"other").unwrap_err(),
             Error::DidNotOpen
         );
     }

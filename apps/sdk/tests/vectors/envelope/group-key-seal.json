@@ -1,0 +1,28 @@
+{
+  "format": "diagnos-envelope-group-key-seal-vectors",
+  "version": 1,
+  "spec": "SPEC do cofre zero-knowledge, §1.2–1.5 e §1.8",
+  "notes": [
+    "Selo híbrido X25519 + ML-KEM-768 → HKDF-SHA256 → AES-256-GCM, com lote e nonce fixos só neste vetor. Em produção, o lote nasce da mistura de entropia e o nonce é sorteado."
+  ],
+  "seed_material": "8c520f66fa9a670ade11fbb65517468dc9f91d9aa602556a50cf34431f52b812",
+  "binding": {
+    "workspaceId": "ws_vector_01",
+    "groupId": "vip",
+    "keyGeneration": "2",
+    "keyId": "key_vector_01",
+    "recipientId": "user_vector_02",
+    "bundleDigest": "wT9MzYHvdo923sVbppC9MHqEAGtvKRS9922PaL7V_Y0"
+  },
+  "aad": "010007646961676e6f73001161642f67726f75702d6b65792d7365616c00027631000c77735f766563746f725f30310003766970000132000d6b65795f766563746f725f3031000e757365725f766563746f725f3032002b7754394d7a594876646f393233735662707043394d487145414774764b52533939323250614c37565f5930",
+  "info": "diagnos/v1/group-key-seal/wT9MzYHvdo923sVbppC9MHqEAGtvKRS9922PaL7V_Y0",
+  "group_material": "611faf51ae064ca97a8c41f7b05fb8a69c64cc8fd449dab8c086dbedf6b59aeb",
+  "batch_material": "e46245b13534314b5c0d125c34055f9cc45bf475a3051de59fd69bd417cbc4bd",
+  "ephemeral_material": "29a634edca6d3868fc549abaad4b7ce4fca48b5b01448f6f96fb121f1c8c504c",
+  "kem_message_material": "3fe2a0fc185a1bbde7a822ebd607c0e4a94eb06b0ec5bd4624af9924ae72d396",
+  "sealed": {
+    "salt": "TvqBpTIFxDINoT3iZeglJPLzKUmb1KI3qliqg9MQsRlq9sEecNyJzFL2X0pmbs-ffJk86fgJMVReV-FC1v5xcVtYE20jUqY2PvhJPz0mWpYWdNF7jiXW5hkfqjvaVUrhjqf6NJsfHDL8NRDBRa_XabKiV7ycpT7VZRSdeVfJ7hxNVGvge50BIhxaMqFEHDp90Q2sdG4t3c04VffGLOK_ehROwV-N3zhnqy5y_K3iuDTPxyyHnBfQHYzjR4bA2p8ac4-dUH5cbIAtuvsv2rMNGxvtOIfcCMRFF6BxUzcYSKKrFp69B2L6nsqTau7gWGAQBrVOLKXTcnKY8K1Oanh0tAcDU1I2mH2uMvFFHfBYcIiB1RKEIZM7gIPJLcRkkzxL7G46A_I3pJbuSCELQELesft_6dfdjqfqjM6bP3azXXwlel5CmFiwuTgqcUE0VNBhU3qVoKMv4N2D5YpVbxhXxk5OppUqntokwhGg5zL5RCq1guONIkd58PiWSBmUqsyV5g8G_C5r5xB2ao9bX61pg6DRUkjBP4FuuGEzoTFiR-dcEqYh6ybqvobAz5r7Au6ZEBfD49CXQMg-6PRMnIPrGf3x68YZfLytSK3nO6YtJtQWf7zK9EIbR8dyZYVVoYWDhT1O9JAX5HUa6q-3xmSpaE06RLyEFIZV5zbFEYa4EG8vlp_EXXIW-Vuh-DSOQLcqACsc_BkBgt9AEnphtE2I0vfAPQF3GLIAybwneVrshW_n30LxrNrS3li828AdLAKGcgLhlBHvLSTOhMkUP9A7D8ws5dBrbD6XS206mDtBQ6mYK_-rhIijdUtYWsfefVj_cmNGIF7qRlZZSTsB7H8J7KVJsWnKzdYpjqWKkI7Mijz_L32tnvXsa31N87b8p6EuktSiflAsoURn_WhMEH_ihOkGz5jCdIVWvrTqMV9qpjvLA92yLdHOkz5aA05_vhBzXpK6W-gxxT7ih2xJOiJ4nzx8iyAw1JgWMxWlA7TUVn-jXY7zFx77Ax6ze_m8rRA5MJ8Of6ae08waVMaO6EDJRHEoXP0Lu3JM3a6BtLuND_17kyP9fqtYjkfkG1AqnvXAw_VfT5JUUl3ioxNV2dXHl5P_gQd6wCSTl9MWsDIPTgY1XwgFz3JmlNzZhxxHUzbk8rN1qkuopOGlPk7SMt0-_hY1iHgaP48-JPZ2gv8CcaM6LYmo5kIN0yh2BWmGE3Qn-OSKmxD7K12aUZzdyG5uOFEbLtRHy7DXeW-LrJXs4CN6o6ssNwJRFDeaUeU5O_CGUUHzzb_xn7i9mqv0NoQr3SceS4zGwthvlAC692w6t0nP-IIlacVIlixqQ7MD4gDau9ov1AVe61EkgS9wRNPQXXHp54mGVz65a5rg0Crydi2sN8p5IWvRQ75FizMMkrOX7Aq4jXeNUDGETQlySu1B_3zS4fg2-JOxehYrvvCqM3EMvmEWcy31mkiGyPfeZn-KdRzCucE1mYNX3cZnO1bR2Q",
+    "nonce": "0henjirVN3qEYn9s",
+    "ciphertext": "kWd7c8KPKJyxVvkVaIUOEwKTFdJSr_T2i8EcGaJ1RFA8uea3dpTUlnT0lcRMZZb6"
+  }
+}

@@ -1,0 +1,1252 @@
+{
+  "format": "diagnos-envelope-derivations-vectors",
+  "version": 1,
+  "spec": "SPEC do cofre zero-knowledge, §1.2–1.5 e §1.8",
+  "notes": [
+    "Uma entrada por linha da tabela §1.4 (`envelope/labels.ts`). `parent_material` (a chave-pai) é BLAKE2b de um rótulo público e `derived` é a chave derivada: só servem para reproduzir a conta."
+  ],
+  "rows": [
+    {
+      "name": "keyring-credential-envelope",
+      "parent": "export_key",
+      "label": "keyring-credential-wrap",
+      "use": "wrap",
+      "padding": 0,
+      "parent_material": "c28d0988dce945b1a140d177bd7dd04e5f750c8ae8cccdcb57dc2e3aa109b3bf0b3be34a97525fb0b508234cf03801cea4bab5592fce6996ddad709d30399c29",
+      "kdf_fields": [
+        "user_vector_01",
+        "password"
+      ],
+      "kdf_input": "010007646961676e6f73001b6b64662f6b657972696e672d63726564656e7469616c2d77726170000e757365725f766563746f725f3031000870617373776f7264",
+      "derived": "e09d8a1ce4778035408c475b807c4432333c6077248d49c40d46e27fb2ef3293",
+      "ad_purpose": "keyring-credential-envelope",
+      "ad_fields": [
+        "user_vector_01",
+        "password"
+      ],
+      "ad": "010007646961676e6f73001e61642f6b657972696e672d63726564656e7469616c2d656e76656c6f706500027631000e757365725f766563746f725f3031000870617373776f7264"
+    },
+    {
+      "name": "keyring-private-keys",
+      "parent": "keyring_root",
+      "label": "keyring-private-keys",
+      "use": "wrap",
+      "padding": 0,
+      "parent_material": "b7fb9da1e721596e84e741ba93018175ab59aa737524f4399a7982979a5e5df6",
+      "kdf_fields": [
+        "user_vector_01"
+      ],
+      "kdf_input": "010007646961676e6f7300186b64662f6b657972696e672d707269766174652d6b657973000e757365725f766563746f725f3031",
+      "derived": "bd4575c7647569128a39e30e8f9625404948906904e877062b6336ba20186426",
+      "ad_purpose": "keyring-private-keys",
+      "ad_fields": [
+        "user_vector_01",
+        "1"
+      ],
+      "ad": "010007646961676e6f73001761642f6b657972696e672d707269766174652d6b65797300027631000e757365725f766563746f725f3031000131"
+    },
+    {
+      "name": "keyring-contact-pins",
+      "parent": "keyring_root",
+      "label": "keyring-contact-pins",
+      "use": "seal",
+      "padding": 256,
+      "parent_material": "b7fb9da1e721596e84e741ba93018175ab59aa737524f4399a7982979a5e5df6",
+      "kdf_fields": [
+        "user_vector_01"
+      ],
+      "kdf_input": "010007646961676e6f7300186b64662f6b657972696e672d636f6e746163742d70696e73000e757365725f766563746f725f3031",
+      "derived": "1ee60636a6ae6d0ba395213b5ff4df963a34bf7420bf1c84511e61d6d7170693",
+      "ad_purpose": "keyring-contact-pins",
+      "ad_fields": [
+        "user_vector_01",
+        "3"
+      ],
+      "ad": "010007646961676e6f73001761642f6b657972696e672d636f6e746163742d70696e7300027631000e757365725f766563746f725f3031000133"
+    },
+    {
+      "name": "keyring-device-memory",
+      "parent": "keyring_root",
+      "label": "keyring-device-memory",
+      "use": "seal",
+      "padding": 256,
+      "parent_material": "b7fb9da1e721596e84e741ba93018175ab59aa737524f4399a7982979a5e5df6",
+      "kdf_fields": [
+        "user_vector_01"
+      ],
+      "kdf_input": "010007646961676e6f7300196b64662f6b657972696e672d6465766963652d6d656d6f7279000e757365725f766563746f725f3031",
+      "derived": "9d93085968c47e4a40524231c9cad7ee7e7a8d6354fe8a45f7ebb5725a29f5aa",
+      "ad_purpose": "keyring-device-memory",
+      "ad_fields": [
+        "user_vector_01"
+      ],
+      "ad": "010007646961676e6f73001861642f6b657972696e672d6465766963652d6d656d6f727900027631000e757365725f766563746f725f3031"
+    },
+    {
+      "name": "local-preferences",
+      "parent": "keyring_root",
+      "label": "local-preferences",
+      "use": "seal",
+      "padding": 64,
+      "parent_material": "b7fb9da1e721596e84e741ba93018175ab59aa737524f4399a7982979a5e5df6",
+      "kdf_fields": [
+        "user_vector_01"
+      ],
+      "kdf_input": "010007646961676e6f7300156b64662f6c6f63616c2d707265666572656e636573000e757365725f766563746f725f3031",
+      "derived": "894e9958cb9a5038413fc28ff1979f286738bd29c05358ad4740a659e73fde52",
+      "ad_purpose": "local-preferences",
+      "ad_fields": [
+        "user_vector_01",
+        "board-documents"
+      ],
+      "ad": "010007646961676e6f73001461642f6c6f63616c2d707265666572656e63657300027631000e757365725f766563746f725f3031000f626f6172642d646f63756d656e7473"
+    },
+    {
+      "name": "workspace-identity-seed",
+      "parent": "admin_key",
+      "label": "workspace-identity-seed",
+      "use": "subkey",
+      "padding": 0,
+      "parent_material": "42ad753977c07ec51405726fc4026a2f00e684c95f0a9e3f59bab0b1d33f317c",
+      "kdf_fields": [
+        "ws_vector_01",
+        "3"
+      ],
+      "kdf_input": "010007646961676e6f73001b6b64662f776f726b73706163652d6964656e746974792d73656564000c77735f766563746f725f3031000133",
+      "derived": "1914e5ac2f0f40651459815ca80e6ce6734d098b3f4c72a9a7ff3da1dac4c2d5",
+      "ad_purpose": null,
+      "ad_fields": null,
+      "ad": null
+    },
+    {
+      "name": "group-key-admin-wrap",
+      "parent": "admin_key",
+      "label": "group-key-admin-wrap",
+      "use": "wrap",
+      "padding": 0,
+      "parent_material": "42ad753977c07ec51405726fc4026a2f00e684c95f0a9e3f59bab0b1d33f317c",
+      "kdf_fields": [
+        "ws_vector_01",
+        "vip",
+        "2"
+      ],
+      "kdf_input": "010007646961676e6f7300186b64662f67726f75702d6b65792d61646d696e2d77726170000c77735f766563746f725f30310003766970000132",
+      "derived": "978cbc91ad3dac542439e64093061fc7b47f41df73768ab8efe24ff4ec52143c",
+      "ad_purpose": "group-key-admin-wrap",
+      "ad_fields": [
+        "ws_vector_01",
+        "vip",
+        "2",
+        "key_vector_01",
+        "3"
+      ],
+      "ad": "010007646961676e6f73001761642f67726f75702d6b65792d61646d696e2d7772617000027631000c77735f766563746f725f30310003766970000132000d6b65795f766563746f725f3031000133"
+    },
+    {
+      "name": "join-link-secret-wrap",
+      "parent": "admin_key",
+      "label": "join-link-secret-wrap",
+      "use": "wrap",
+      "padding": 0,
+      "parent_material": "42ad753977c07ec51405726fc4026a2f00e684c95f0a9e3f59bab0b1d33f317c",
+      "kdf_fields": [
+        "ws_vector_01",
+        "link_vector_01"
+      ],
+      "kdf_input": "010007646961676e6f7300196b64662f6a6f696e2d6c696e6b2d7365637265742d77726170000c77735f766563746f725f3031000e6c696e6b5f766563746f725f3031",
+      "derived": "f59c857c5b91124b5c81354d17f71e3cf14e19d6b9cf08f6cf6efe768ba7d5f8",
+      "ad_purpose": "join-link-secret-wrap",
+      "ad_fields": [
+        "ws_vector_01",
+        "link_vector_01",
+        "3"
+      ],
+      "ad": "010007646961676e6f73001861642f6a6f696e2d6c696e6b2d7365637265742d7772617000027631000c77735f766563746f725f3031000e6c696e6b5f766563746f725f3031000133"
+    },
+    {
+      "name": "join-link-proof-wrap",
+      "parent": "admin_key",
+      "label": "join-link-proof-wrap",
+      "use": "wrap",
+      "padding": 0,
+      "parent_material": "42ad753977c07ec51405726fc4026a2f00e684c95f0a9e3f59bab0b1d33f317c",
+      "kdf_fields": [
+        "ws_vector_01",
+        "link_vector_01"
+      ],
+      "kdf_input": "010007646961676e6f7300186b64662f6a6f696e2d6c696e6b2d70726f6f662d77726170000c77735f766563746f725f3031000e6c696e6b5f766563746f725f3031",
+      "derived": "d496503675a829bff74d77f8da7ac113e561bc2c05fed840bc5e23a089473e17",
+      "ad_purpose": "join-link-proof-wrap",
+      "ad_fields": [
+        "ws_vector_01",
+        "link_vector_01",
+        "3"
+      ],
+      "ad": "010007646961676e6f73001761642f6a6f696e2d6c696e6b2d70726f6f662d7772617000027631000c77735f766563746f725f3031000e6c696e6b5f766563746f725f3031000133"
+    },
+    {
+      "name": "admin-key-chain-wrap",
+      "parent": "admin_key",
+      "label": "admin-key-chain-wrap",
+      "use": "wrap",
+      "padding": 0,
+      "parent_material": "42ad753977c07ec51405726fc4026a2f00e684c95f0a9e3f59bab0b1d33f317c",
+      "kdf_fields": [
+        "ws_vector_01",
+        "3"
+      ],
+      "kdf_input": "010007646961676e6f7300186b64662f61646d696e2d6b65792d636861696e2d77726170000c77735f766563746f725f3031000133",
+      "derived": "59b7906b0729d082dd0f3a2212ee1a257ad32c30df1b75ed195f480fcd06948c",
+      "ad_purpose": "admin-key-chain-wrap",
+      "ad_fields": [
+        "ws_vector_01",
+        "3"
+      ],
+      "ad": "010007646961676e6f73001761642f61646d696e2d6b65792d636861696e2d7772617000027631000c77735f766563746f725f3031000133"
+    },
+    {
+      "name": "group-key-chain-wrap",
+      "parent": "group",
+      "label": "group-key-chain-wrap",
+      "use": "wrap",
+      "padding": 0,
+      "parent_material": "611faf51ae064ca97a8c41f7b05fb8a69c64cc8fd449dab8c086dbedf6b59aeb",
+      "kdf_fields": [
+        "ws_vector_01",
+        "vip",
+        "2"
+      ],
+      "kdf_input": "010007646961676e6f7300186b64662f67726f75702d6b65792d636861696e2d77726170000c77735f766563746f725f30310003766970000132",
+      "derived": "a2a9b96f5042fc6e462358e1038de820165edd01018c5810a9668553241476bc",
+      "ad_purpose": "group-key-chain-wrap",
+      "ad_fields": [
+        "ws_vector_01",
+        "vip",
+        "2",
+        "key_vector_01"
+      ],
+      "ad": "010007646961676e6f73001761642f67726f75702d6b65792d636861696e2d7772617000027631000c77735f766563746f725f30310003766970000132000d6b65795f766563746f725f3031"
+    },
+    {
+      "name": "join-link-lookup",
+      "parent": "join_link",
+      "label": "join-link-lookup",
+      "use": "subkey",
+      "padding": 0,
+      "parent_material": "5374a4893ec393fefb4e154c786f2df5e5d11456aa340e2ffd448952e534cd12",
+      "kdf_fields": [],
+      "kdf_input": "010007646961676e6f7300146b64662f6a6f696e2d6c696e6b2d6c6f6f6b7570",
+      "derived": "5eb97a31047ee72a043c91156b36cf96613ba44b31447a7a500162edb360b6f8",
+      "ad_purpose": null,
+      "ad_fields": null,
+      "ad": null
+    },
+    {
+      "name": "join-link-proof",
+      "parent": "join_link",
+      "label": "join-link-proof",
+      "use": "subkey",
+      "padding": 0,
+      "parent_material": "5374a4893ec393fefb4e154c786f2df5e5d11456aa340e2ffd448952e534cd12",
+      "kdf_fields": [],
+      "kdf_input": "010007646961676e6f7300136b64662f6a6f696e2d6c696e6b2d70726f6f66",
+      "derived": "289eb051fe4a4cde21e164a2f4c9c038cba6ddf2ce171945f1bc15528d2834a3",
+      "ad_purpose": null,
+      "ad_fields": null,
+      "ad": null
+    },
+    {
+      "name": "group-seal-ephemeral-x25519",
+      "parent": "seal_batch",
+      "label": "group-seal-ephemeral-x25519",
+      "use": "subkey",
+      "padding": 0,
+      "parent_material": "e46245b13534314b5c0d125c34055f9cc45bf475a3051de59fd69bd417cbc4bd",
+      "kdf_fields": [
+        "ws_vector_01",
+        "vip",
+        "user_vector_02"
+      ],
+      "kdf_input": "010007646961676e6f73001f6b64662f67726f75702d7365616c2d657068656d6572616c2d783235353139000c77735f766563746f725f30310003766970000e757365725f766563746f725f3032",
+      "derived": "29a634edca6d3868fc549abaad4b7ce4fca48b5b01448f6f96fb121f1c8c504c",
+      "ad_purpose": null,
+      "ad_fields": null,
+      "ad": null
+    },
+    {
+      "name": "group-seal-ephemeral-ml-kem",
+      "parent": "seal_batch",
+      "label": "group-seal-ephemeral-ml-kem",
+      "use": "subkey",
+      "padding": 0,
+      "parent_material": "e46245b13534314b5c0d125c34055f9cc45bf475a3051de59fd69bd417cbc4bd",
+      "kdf_fields": [
+        "ws_vector_01",
+        "vip",
+        "user_vector_02"
+      ],
+      "kdf_input": "010007646961676e6f73001f6b64662f67726f75702d7365616c2d657068656d6572616c2d6d6c2d6b656d000c77735f766563746f725f30310003766970000e757365725f766563746f725f3032",
+      "derived": "3fe2a0fc185a1bbde7a822ebd607c0e4a94eb06b0ec5bd4624af9924ae72d396",
+      "ad_purpose": null,
+      "ad_fields": null,
+      "ad": null
+    },
+    {
+      "name": "group-name",
+      "parent": "group",
+      "label": "group-name",
+      "use": "seal",
+      "padding": 64,
+      "parent_material": "611faf51ae064ca97a8c41f7b05fb8a69c64cc8fd449dab8c086dbedf6b59aeb",
+      "kdf_fields": [
+        "ws_vector_01",
+        "vip"
+      ],
+      "kdf_input": "010007646961676e6f73000e6b64662f67726f75702d6e616d65000c77735f766563746f725f30310003766970",
+      "derived": "64385d88b4574e99f32d6f47b25dbb7e37193c61c159962c75dbab405d17d06b",
+      "ad_purpose": "group-name",
+      "ad_fields": [
+        "ws_vector_01",
+        "vip",
+        "2"
+      ],
+      "ad": "010007646961676e6f73000d61642f67726f75702d6e616d6500027631000c77735f766563746f725f30310003766970000132"
+    },
+    {
+      "name": "patient-key-wrap",
+      "parent": "group",
+      "label": "patient-key-wrap",
+      "use": "wrap",
+      "padding": 0,
+      "parent_material": "611faf51ae064ca97a8c41f7b05fb8a69c64cc8fd449dab8c086dbedf6b59aeb",
+      "kdf_fields": [
+        "ws_vector_01",
+        "vip",
+        "pat_vector_01"
+      ],
+      "kdf_input": "010007646961676e6f7300146b64662f70617469656e742d6b65792d77726170000c77735f766563746f725f30310003766970000d7061745f766563746f725f3031",
+      "derived": "bb25d2b4b2fed16a33755adaf6d57e444de1325bc9617e67f7f27202701b4a83",
+      "ad_purpose": "patient-key-wrap",
+      "ad_fields": [
+        "ws_vector_01",
+        "vip",
+        "pat_vector_01",
+        "2",
+        "3aeZNjrsVi3bC-3DkcOjFAbc8gTgPIWVUnbGMrJvZnE"
+      ],
+      "ad": "010007646961676e6f73001361642f70617469656e742d6b65792d7772617000027631000c77735f766563746f725f30310003766970000d7061745f766563746f725f3031000132002b3361655a4e6a727356693362432d33446b634f6a464162633867546750495756556e62474d724a765a6e45"
+    },
+    {
+      "name": "template-key-wrap",
+      "parent": "group",
+      "label": "template-key-wrap",
+      "use": "wrap",
+      "padding": 0,
+      "parent_material": "611faf51ae064ca97a8c41f7b05fb8a69c64cc8fd449dab8c086dbedf6b59aeb",
+      "kdf_fields": [
+        "ws_vector_01",
+        "vip",
+        "pat_vector_01"
+      ],
+      "kdf_input": "010007646961676e6f7300156b64662f74656d706c6174652d6b65792d77726170000c77735f766563746f725f30310003766970000d7061745f766563746f725f3031",
+      "derived": "72272d210eb17c12d1647cd4c1945cd253abfcc2b79b7db97968a76d146d9648",
+      "ad_purpose": "template-key-wrap",
+      "ad_fields": [
+        "ws_vector_01",
+        "vip",
+        "pat_vector_01",
+        "2",
+        "3aeZNjrsVi3bC-3DkcOjFAbc8gTgPIWVUnbGMrJvZnE"
+      ],
+      "ad": "010007646961676e6f73001461642f74656d706c6174652d6b65792d7772617000027631000c77735f766563746f725f30310003766970000d7061745f766563746f725f3031000132002b3361655a4e6a727356693362432d33446b634f6a464162633867546750495756556e62474d724a765a6e45"
+    },
+    {
+      "name": "file-key-wrap/group",
+      "parent": "group",
+      "label": "file-key-wrap",
+      "use": "wrap",
+      "padding": 0,
+      "parent_material": "611faf51ae064ca97a8c41f7b05fb8a69c64cc8fd449dab8c086dbedf6b59aeb",
+      "kdf_fields": [
+        "ws_vector_01",
+        "vip",
+        "pat_vector_01"
+      ],
+      "kdf_input": "010007646961676e6f7300116b64662f66696c652d6b65792d77726170000c77735f766563746f725f30310003766970000d7061745f766563746f725f3031",
+      "derived": "cf7f922456a4114cd1cf0e505bdf0e12936969fddebc7bc5e23f6a271babda53",
+      "ad_purpose": "file-key-wrap",
+      "ad_fields": [
+        "ws_vector_01",
+        "group",
+        "vip",
+        "pat_vector_01",
+        "2",
+        "3aeZNjrsVi3bC-3DkcOjFAbc8gTgPIWVUnbGMrJvZnE"
+      ],
+      "ad": "010007646961676e6f73001061642f66696c652d6b65792d7772617000027631000c77735f766563746f725f3031000567726f75700003766970000d7061745f766563746f725f3031000132002b3361655a4e6a727356693362432d33446b634f6a464162633867546750495756556e62474d724a765a6e45"
+    },
+    {
+      "name": "search-index",
+      "parent": "group",
+      "label": "search-index",
+      "use": "seal",
+      "padding": 4096,
+      "parent_material": "611faf51ae064ca97a8c41f7b05fb8a69c64cc8fd449dab8c086dbedf6b59aeb",
+      "kdf_fields": [
+        "ws_vector_01",
+        "vip",
+        "patients",
+        "ver_vector_01"
+      ],
+      "kdf_input": "010007646961676e6f7300106b64662f7365617263682d696e646578000c77735f766563746f725f30310003766970000870617469656e7473000d7665725f766563746f725f3031",
+      "derived": "dec23daee1a2290a6be1a869b985d2a8dde45cb9bbb2fdb6a980d0cd1a06bd3b",
+      "ad_purpose": "search-index",
+      "ad_fields": [
+        "ws_vector_01",
+        "vip",
+        "patients",
+        "ver_vector_01",
+        "2",
+        "3aeZNjrsVi3bC-3DkcOjFAbc8gTgPIWVUnbGMrJvZnE"
+      ],
+      "ad": "010007646961676e6f73000f61642f7365617263682d696e64657800027631000c77735f766563746f725f30310003766970000870617469656e7473000d7665725f766563746f725f3031000132002b3361655a4e6a727356693362432d33446b634f6a464162633867546750495756556e62474d724a765a6e45"
+    },
+    {
+      "name": "search-index-sse-c",
+      "parent": "group",
+      "label": "search-index-sse-c",
+      "use": "sse-c",
+      "padding": 0,
+      "parent_material": "611faf51ae064ca97a8c41f7b05fb8a69c64cc8fd449dab8c086dbedf6b59aeb",
+      "kdf_fields": [
+        "ws_vector_01",
+        "vip",
+        "patients",
+        "ver_vector_01"
+      ],
+      "kdf_input": "010007646961676e6f7300166b64662f7365617263682d696e6465782d7373652d63000c77735f766563746f725f30310003766970000870617469656e7473000d7665725f766563746f725f3031",
+      "derived": "723cfd2f5150962893f40a170e8c62330c33596316979763e1712560889890e4",
+      "ad_purpose": null,
+      "ad_fields": null,
+      "ad": null
+    },
+    {
+      "name": "realtime-follow-room",
+      "parent": "group",
+      "label": "realtime-follow-room",
+      "use": "subkey",
+      "padding": 0,
+      "parent_material": "611faf51ae064ca97a8c41f7b05fb8a69c64cc8fd449dab8c086dbedf6b59aeb",
+      "kdf_fields": [
+        "ws_vector_01",
+        "grant_vector_01",
+        "user_a",
+        "user_b"
+      ],
+      "kdf_input": "010007646961676e6f7300186b64662f7265616c74696d652d666f6c6c6f772d726f6f6d000c77735f766563746f725f3031000f6772616e745f766563746f725f30310006757365725f610006757365725f62",
+      "derived": "4cdd8c46e8711d4b863dcfd844876066d6065db4ca5cfd44f09c5beb61d4611a",
+      "ad_purpose": null,
+      "ad_fields": null,
+      "ad": null
+    },
+    {
+      "name": "sample-id",
+      "parent": "group",
+      "label": "sample-id",
+      "use": "sample-id",
+      "padding": 0,
+      "parent_material": "611faf51ae064ca97a8c41f7b05fb8a69c64cc8fd449dab8c086dbedf6b59aeb",
+      "kdf_fields": [
+        "ws_vector_01",
+        "patient"
+      ],
+      "kdf_input": "010007646961676e6f73000d6b64662f73616d706c652d6964000c77735f766563746f725f3031000770617469656e74",
+      "derived": "3f8bc24a2fc64f97d56096e8140b54bfd6e29e2e5d6487c5a5694171871319f8",
+      "ad_purpose": null,
+      "ad_fields": null,
+      "ad": null
+    },
+    {
+      "name": "patient-summary",
+      "parent": "patient",
+      "label": "patient-summary",
+      "use": "seal",
+      "padding": 256,
+      "parent_material": "b92b48faada7bb801ea6d281d84d393f02dba61da716d62d64845b4d8beb7743",
+      "kdf_fields": [
+        "ws_vector_01",
+        "pat_vector_01"
+      ],
+      "kdf_input": "010007646961676e6f7300136b64662f70617469656e742d73756d6d617279000c77735f766563746f725f3031000d7061745f766563746f725f3031",
+      "derived": "c044469b898e25d8a0b45a9dd4e9590aef95fbbb018c548848f1098c8b19efcd",
+      "ad_purpose": "patient-summary",
+      "ad_fields": [
+        "ws_vector_01",
+        "pat_vector_01",
+        "3aeZNjrsVi3bC-3DkcOjFAbc8gTgPIWVUnbGMrJvZnE"
+      ],
+      "ad": "010007646961676e6f73001261642f70617469656e742d73756d6d61727900027631000c77735f766563746f725f3031000d7061745f766563746f725f3031002b3361655a4e6a727356693362432d33446b634f6a464162633867546750495756556e62474d724a765a6e45"
+    },
+    {
+      "name": "patient-record-content",
+      "parent": "patient",
+      "label": "patient-record-content",
+      "use": "seal",
+      "padding": 1024,
+      "parent_material": "b92b48faada7bb801ea6d281d84d393f02dba61da716d62d64845b4d8beb7743",
+      "kdf_fields": [
+        "ws_vector_01",
+        "pat_vector_01",
+        "data",
+        "ver_vector_01"
+      ],
+      "kdf_input": "010007646961676e6f73001a6b64662f70617469656e742d7265636f72642d636f6e74656e74000c77735f766563746f725f3031000d7061745f766563746f725f3031000464617461000d7665725f766563746f725f3031",
+      "derived": "d1aaf014980208136cf7e92aa79f6e79069ad06dad4a968259b1fd3d51f1b680",
+      "ad_purpose": "patient-record-content",
+      "ad_fields": [
+        "ws_vector_01",
+        "pat_vector_01",
+        "data",
+        "ver_vector_01",
+        "3aeZNjrsVi3bC-3DkcOjFAbc8gTgPIWVUnbGMrJvZnE"
+      ],
+      "ad": "010007646961676e6f73001961642f70617469656e742d7265636f72642d636f6e74656e7400027631000c77735f766563746f725f3031000d7061745f766563746f725f3031000464617461000d7665725f766563746f725f3031002b3361655a4e6a727356693362432d33446b634f6a464162633867546750495756556e62474d724a765a6e45"
+    },
+    {
+      "name": "patient-record-draft",
+      "parent": "patient",
+      "label": "patient-record-draft",
+      "use": "seal",
+      "padding": 1024,
+      "parent_material": "b92b48faada7bb801ea6d281d84d393f02dba61da716d62d64845b4d8beb7743",
+      "kdf_fields": [
+        "ws_vector_01",
+        "pat_vector_01",
+        "data"
+      ],
+      "kdf_input": "010007646961676e6f7300186b64662f70617469656e742d7265636f72642d6472616674000c77735f766563746f725f3031000d7061745f766563746f725f3031000464617461",
+      "derived": "c54b4f46fb70592e2389be92e92d88bd275c6435ab9d57cbb55684de0b0adac5",
+      "ad_purpose": "patient-record-draft",
+      "ad_fields": [
+        "ws_vector_01",
+        "pat_vector_01",
+        "data",
+        "3aeZNjrsVi3bC-3DkcOjFAbc8gTgPIWVUnbGMrJvZnE"
+      ],
+      "ad": "010007646961676e6f73001761642f70617469656e742d7265636f72642d647261667400027631000c77735f766563746f725f3031000d7061745f766563746f725f3031000464617461002b3361655a4e6a727356693362432d33446b634f6a464162633867546750495756556e62474d724a765a6e45"
+    },
+    {
+      "name": "document-key-wrap",
+      "parent": "patient",
+      "label": "document-key-wrap",
+      "use": "wrap",
+      "padding": 0,
+      "parent_material": "b92b48faada7bb801ea6d281d84d393f02dba61da716d62d64845b4d8beb7743",
+      "kdf_fields": [
+        "ws_vector_01",
+        "pat_vector_01",
+        "doc_vector_01"
+      ],
+      "kdf_input": "010007646961676e6f7300156b64662f646f63756d656e742d6b65792d77726170000c77735f766563746f725f3031000d7061745f766563746f725f3031000d646f635f766563746f725f3031",
+      "derived": "7628a9aa3b53cda9371bd94d4a240fad101de6a749ab88fe54302450fb62d508",
+      "ad_purpose": "document-key-wrap",
+      "ad_fields": [
+        "ws_vector_01",
+        "pat_vector_01",
+        "doc_vector_01",
+        "3aeZNjrsVi3bC-3DkcOjFAbc8gTgPIWVUnbGMrJvZnE"
+      ],
+      "ad": "010007646961676e6f73001461642f646f63756d656e742d6b65792d7772617000027631000c77735f766563746f725f3031000d7061745f766563746f725f3031000d646f635f766563746f725f3031002b3361655a4e6a727356693362432d33446b634f6a464162633867546750495756556e62474d724a765a6e45"
+    },
+    {
+      "name": "file-key-wrap/patient",
+      "parent": "patient",
+      "label": "file-key-wrap",
+      "use": "wrap",
+      "padding": 0,
+      "parent_material": "b92b48faada7bb801ea6d281d84d393f02dba61da716d62d64845b4d8beb7743",
+      "kdf_fields": [
+        "ws_vector_01",
+        "pat_vector_01",
+        "doc_vector_01"
+      ],
+      "kdf_input": "010007646961676e6f7300116b64662f66696c652d6b65792d77726170000c77735f766563746f725f3031000d7061745f766563746f725f3031000d646f635f766563746f725f3031",
+      "derived": "8017c13087ff4ee127de7d4ff3019eaa3b65139e56ca3987d6f7b1255a70c903",
+      "ad_purpose": "file-key-wrap",
+      "ad_fields": [
+        "ws_vector_01",
+        "patient",
+        "pat_vector_01",
+        "doc_vector_01",
+        "3aeZNjrsVi3bC-3DkcOjFAbc8gTgPIWVUnbGMrJvZnE"
+      ],
+      "ad": "010007646961676e6f73001061642f66696c652d6b65792d7772617000027631000c77735f766563746f725f3031000770617469656e74000d7061745f766563746f725f3031000d646f635f766563746f725f3031002b3361655a4e6a727356693362432d33446b634f6a464162633867546750495756556e62474d724a765a6e45"
+    },
+    {
+      "name": "conversation-key-wrap/patient",
+      "parent": "patient",
+      "label": "conversation-key-wrap",
+      "use": "wrap",
+      "padding": 0,
+      "parent_material": "b92b48faada7bb801ea6d281d84d393f02dba61da716d62d64845b4d8beb7743",
+      "kdf_fields": [
+        "ws_vector_01",
+        "pat_vector_01",
+        "doc_vector_01"
+      ],
+      "kdf_input": "010007646961676e6f7300196b64662f636f6e766572736174696f6e2d6b65792d77726170000c77735f766563746f725f3031000d7061745f766563746f725f3031000d646f635f766563746f725f3031",
+      "derived": "6f7c746a4237a81122c07fbdc86c0ab6e65f0b5c97502f2a1a6ac3db973ac333",
+      "ad_purpose": "conversation-key-wrap",
+      "ad_fields": [
+        "ws_vector_01",
+        "patient",
+        "pat_vector_01",
+        "doc_vector_01"
+      ],
+      "ad": "010007646961676e6f73001861642f636f6e766572736174696f6e2d6b65792d7772617000027631000c77735f766563746f725f3031000770617469656e74000d7061745f766563746f725f3031000d646f635f766563746f725f3031"
+    },
+    {
+      "name": "record-sse-c/patient",
+      "parent": "patient",
+      "label": "record-sse-c",
+      "use": "sse-c",
+      "padding": 0,
+      "parent_material": "b92b48faada7bb801ea6d281d84d393f02dba61da716d62d64845b4d8beb7743",
+      "kdf_fields": [
+        "ws_vector_01",
+        "pat_vector_01",
+        "data",
+        "ver_vector_01"
+      ],
+      "kdf_input": "010007646961676e6f7300106b64662f7265636f72642d7373652d63000c77735f766563746f725f3031000d7061745f766563746f725f3031000464617461000d7665725f766563746f725f3031",
+      "derived": "90e0327afef0eb0ac2f667a4b627fe0c785902a6cb2f10dc69f332daebc92fe9",
+      "ad_purpose": null,
+      "ad_fields": null,
+      "ad": null
+    },
+    {
+      "name": "local-collab-cache/patient",
+      "parent": "patient",
+      "label": "local-collab-cache",
+      "use": "seal",
+      "padding": 0,
+      "parent_material": "b92b48faada7bb801ea6d281d84d393f02dba61da716d62d64845b4d8beb7743",
+      "kdf_fields": [
+        "ws_vector_01",
+        "pat_vector_01"
+      ],
+      "kdf_input": "010007646961676e6f7300166b64662f6c6f63616c2d636f6c6c61622d6361636865000c77735f766563746f725f3031000d7061745f766563746f725f3031",
+      "derived": "08ed1633cb2f5e97d2dbde103a92ff43300296f5e5a8a8d5d1cf137aaad2e2ed",
+      "ad_purpose": "local-collab-cache",
+      "ad_fields": [
+        "ws_vector_01",
+        "doc_vector_01",
+        "42"
+      ],
+      "ad": "010007646961676e6f73001561642f6c6f63616c2d636f6c6c61622d636163686500027631000c77735f766563746f725f3031000d646f635f766563746f725f303100023432"
+    },
+    {
+      "name": "conversation-key-wrap/person",
+      "parent": "keyring_root",
+      "label": "conversation-key-wrap",
+      "use": "wrap",
+      "padding": 0,
+      "parent_material": "b7fb9da1e721596e84e741ba93018175ab59aa737524f4399a7982979a5e5df6",
+      "kdf_fields": [
+        "user_vector_01",
+        "ws_vector_01",
+        "agent_vector_01"
+      ],
+      "kdf_input": "010007646961676e6f7300196b64662f636f6e766572736174696f6e2d6b65792d77726170000e757365725f766563746f725f3031000c77735f766563746f725f3031000f6167656e745f766563746f725f3031",
+      "derived": "04323202d39dd39fb3ced52c9c6989f518fba9d5f5bb28ac39cce51b885a4961",
+      "ad_purpose": "conversation-key-wrap",
+      "ad_fields": [
+        "ws_vector_01",
+        "person",
+        "user_vector_01",
+        "agent_vector_01"
+      ],
+      "ad": "010007646961676e6f73001861642f636f6e766572736174696f6e2d6b65792d7772617000027631000c77735f766563746f725f30310006706572736f6e000e757365725f766563746f725f3031000f6167656e745f766563746f725f3031"
+    },
+    {
+      "name": "document-summary",
+      "parent": "document",
+      "label": "document-summary",
+      "use": "seal",
+      "padding": 256,
+      "parent_material": "05756ceb3f906dc961670e137df95105d76cf768e9c46e795f9f676544bc4395",
+      "kdf_fields": [
+        "ws_vector_01",
+        "doc_vector_01"
+      ],
+      "kdf_input": "010007646961676e6f7300146b64662f646f63756d656e742d73756d6d617279000c77735f766563746f725f3031000d646f635f766563746f725f3031",
+      "derived": "68ebcb86d47d88bb8e8f393d341a55b5a7df21991cdc4f84408f4b8991273584",
+      "ad_purpose": "document-summary",
+      "ad_fields": [
+        "ws_vector_01",
+        "pat_vector_01",
+        "doc_vector_01",
+        "3aeZNjrsVi3bC-3DkcOjFAbc8gTgPIWVUnbGMrJvZnE"
+      ],
+      "ad": "010007646961676e6f73001361642f646f63756d656e742d73756d6d61727900027631000c77735f766563746f725f3031000d7061745f766563746f725f3031000d646f635f766563746f725f3031002b3361655a4e6a727356693362432d33446b634f6a464162633867546750495756556e62474d724a765a6e45"
+    },
+    {
+      "name": "document-content",
+      "parent": "document",
+      "label": "document-content",
+      "use": "seal",
+      "padding": 1024,
+      "parent_material": "05756ceb3f906dc961670e137df95105d76cf768e9c46e795f9f676544bc4395",
+      "kdf_fields": [
+        "ws_vector_01",
+        "doc_vector_01",
+        "ver_vector_01"
+      ],
+      "kdf_input": "010007646961676e6f7300146b64662f646f63756d656e742d636f6e74656e74000c77735f766563746f725f3031000d646f635f766563746f725f3031000d7665725f766563746f725f3031",
+      "derived": "830e2822085ed30e3abf51f5e4b67fea9a26806b61940b962d4d148d1f560c10",
+      "ad_purpose": "document-content",
+      "ad_fields": [
+        "ws_vector_01",
+        "doc_vector_01",
+        "ver_vector_01",
+        "3aeZNjrsVi3bC-3DkcOjFAbc8gTgPIWVUnbGMrJvZnE"
+      ],
+      "ad": "010007646961676e6f73001361642f646f63756d656e742d636f6e74656e7400027631000c77735f766563746f725f3031000d646f635f766563746f725f3031000d7665725f766563746f725f3031002b3361655a4e6a727356693362432d33446b634f6a464162633867546750495756556e62474d724a765a6e45"
+    },
+    {
+      "name": "document-draft",
+      "parent": "document",
+      "label": "document-draft",
+      "use": "seal",
+      "padding": 1024,
+      "parent_material": "05756ceb3f906dc961670e137df95105d76cf768e9c46e795f9f676544bc4395",
+      "kdf_fields": [
+        "ws_vector_01",
+        "doc_vector_01"
+      ],
+      "kdf_input": "010007646961676e6f7300126b64662f646f63756d656e742d6472616674000c77735f766563746f725f3031000d646f635f766563746f725f3031",
+      "derived": "f1fd82d8822469ac1c9da1b00781ba1290c70d16328524aeafd2bbf6be2feea3",
+      "ad_purpose": "document-draft",
+      "ad_fields": [
+        "ws_vector_01",
+        "doc_vector_01",
+        "3aeZNjrsVi3bC-3DkcOjFAbc8gTgPIWVUnbGMrJvZnE"
+      ],
+      "ad": "010007646961676e6f73001161642f646f63756d656e742d647261667400027631000c77735f766563746f725f3031000d646f635f766563746f725f3031002b3361655a4e6a727356693362432d33446b634f6a464162633867546750495756556e62474d724a765a6e45"
+    },
+    {
+      "name": "media-output-key-wrap",
+      "parent": "document",
+      "label": "media-output-key-wrap",
+      "use": "wrap",
+      "padding": 0,
+      "parent_material": "05756ceb3f906dc961670e137df95105d76cf768e9c46e795f9f676544bc4395",
+      "kdf_fields": [
+        "ws_vector_01",
+        "doc_vector_01"
+      ],
+      "kdf_input": "010007646961676e6f7300196b64662f6d656469612d6f75747075742d6b65792d77726170000c77735f766563746f725f3031000d646f635f766563746f725f3031",
+      "derived": "cfba19ba7dddc667407c6e645c5da9ebd44add6800c4db5ebf0cf76c4802ec86",
+      "ad_purpose": "media-output-key-wrap",
+      "ad_fields": [
+        "ws_vector_01",
+        "doc_vector_01",
+        "3aeZNjrsVi3bC-3DkcOjFAbc8gTgPIWVUnbGMrJvZnE"
+      ],
+      "ad": "010007646961676e6f73001861642f6d656469612d6f75747075742d6b65792d7772617000027631000c77735f766563746f725f3031000d646f635f766563746f725f3031002b3361655a4e6a727356693362432d33446b634f6a464162633867546750495756556e62474d724a765a6e45"
+    },
+    {
+      "name": "record-sse-c/document",
+      "parent": "document",
+      "label": "record-sse-c",
+      "use": "sse-c",
+      "padding": 0,
+      "parent_material": "05756ceb3f906dc961670e137df95105d76cf768e9c46e795f9f676544bc4395",
+      "kdf_fields": [
+        "ws_vector_01",
+        "doc_vector_01",
+        "report",
+        "ver_vector_01"
+      ],
+      "kdf_input": "010007646961676e6f7300106b64662f7265636f72642d7373652d63000c77735f766563746f725f3031000d646f635f766563746f725f303100067265706f7274000d7665725f766563746f725f3031",
+      "derived": "c98413f6e1916011c15853abdca00499ace94b84e3463c7cba6f7a321c2bd638",
+      "ad_purpose": null,
+      "ad_fields": null,
+      "ad": null
+    },
+    {
+      "name": "local-collab-cache/document",
+      "parent": "document",
+      "label": "local-collab-cache",
+      "use": "seal",
+      "padding": 0,
+      "parent_material": "05756ceb3f906dc961670e137df95105d76cf768e9c46e795f9f676544bc4395",
+      "kdf_fields": [
+        "ws_vector_01",
+        "doc_vector_01"
+      ],
+      "kdf_input": "010007646961676e6f7300166b64662f6c6f63616c2d636f6c6c61622d6361636865000c77735f766563746f725f3031000d646f635f766563746f725f3031",
+      "derived": "47f9ca3ce178cf8770beb184fc0d5749064d93239e0f8149dac643017e424895",
+      "ad_purpose": "local-collab-cache",
+      "ad_fields": [
+        "ws_vector_01",
+        "doc_vector_01",
+        "42"
+      ],
+      "ad": "010007646961676e6f73001561642f6c6f63616c2d636f6c6c61622d636163686500027631000c77735f766563746f725f3031000d646f635f766563746f725f303100023432"
+    },
+    {
+      "name": "template-summary",
+      "parent": "template",
+      "label": "template-summary",
+      "use": "seal",
+      "padding": 256,
+      "parent_material": "58867d037b5d9c46bf8fa2ad83c3f1774ecc51530c43e0555f5d78fbb427c6e2",
+      "kdf_fields": [
+        "ws_vector_01",
+        "tpl_vector_01"
+      ],
+      "kdf_input": "010007646961676e6f7300146b64662f74656d706c6174652d73756d6d617279000c77735f766563746f725f3031000d74706c5f766563746f725f3031",
+      "derived": "3932c70344caa6cb4e64b31ad69319a2bd43be2c3a89181d51a7faa38646ed4a",
+      "ad_purpose": "template-summary",
+      "ad_fields": [
+        "ws_vector_01",
+        "tpl_vector_01",
+        "3aeZNjrsVi3bC-3DkcOjFAbc8gTgPIWVUnbGMrJvZnE"
+      ],
+      "ad": "010007646961676e6f73001361642f74656d706c6174652d73756d6d61727900027631000c77735f766563746f725f3031000d74706c5f766563746f725f3031002b3361655a4e6a727356693362432d33446b634f6a464162633867546750495756556e62474d724a765a6e45"
+    },
+    {
+      "name": "template-content",
+      "parent": "template",
+      "label": "template-content",
+      "use": "seal",
+      "padding": 1024,
+      "parent_material": "58867d037b5d9c46bf8fa2ad83c3f1774ecc51530c43e0555f5d78fbb427c6e2",
+      "kdf_fields": [
+        "ws_vector_01",
+        "tpl_vector_01",
+        "ver_vector_01"
+      ],
+      "kdf_input": "010007646961676e6f7300146b64662f74656d706c6174652d636f6e74656e74000c77735f766563746f725f3031000d74706c5f766563746f725f3031000d7665725f766563746f725f3031",
+      "derived": "0f218e52ee314bd4596e8d5c288a9485174609a12e18828442bc1ca9a8f6d619",
+      "ad_purpose": "template-content",
+      "ad_fields": [
+        "ws_vector_01",
+        "tpl_vector_01",
+        "ver_vector_01",
+        "3aeZNjrsVi3bC-3DkcOjFAbc8gTgPIWVUnbGMrJvZnE"
+      ],
+      "ad": "010007646961676e6f73001361642f74656d706c6174652d636f6e74656e7400027631000c77735f766563746f725f3031000d74706c5f766563746f725f3031000d7665725f766563746f725f3031002b3361655a4e6a727356693362432d33446b634f6a464162633867546750495756556e62474d724a765a6e45"
+    },
+    {
+      "name": "template-draft",
+      "parent": "template",
+      "label": "template-draft",
+      "use": "seal",
+      "padding": 1024,
+      "parent_material": "58867d037b5d9c46bf8fa2ad83c3f1774ecc51530c43e0555f5d78fbb427c6e2",
+      "kdf_fields": [
+        "ws_vector_01",
+        "tpl_vector_01"
+      ],
+      "kdf_input": "010007646961676e6f7300126b64662f74656d706c6174652d6472616674000c77735f766563746f725f3031000d74706c5f766563746f725f3031",
+      "derived": "8d96b255fd37caa54d069753824def441251618578af292e9a3cef97e62b7e99",
+      "ad_purpose": "template-draft",
+      "ad_fields": [
+        "ws_vector_01",
+        "tpl_vector_01",
+        "3aeZNjrsVi3bC-3DkcOjFAbc8gTgPIWVUnbGMrJvZnE"
+      ],
+      "ad": "010007646961676e6f73001161642f74656d706c6174652d647261667400027631000c77735f766563746f725f3031000d74706c5f766563746f725f3031002b3361655a4e6a727356693362432d33446b634f6a464162633867546750495756556e62474d724a765a6e45"
+    },
+    {
+      "name": "record-sse-c/template",
+      "parent": "template",
+      "label": "record-sse-c",
+      "use": "sse-c",
+      "padding": 0,
+      "parent_material": "58867d037b5d9c46bf8fa2ad83c3f1774ecc51530c43e0555f5d78fbb427c6e2",
+      "kdf_fields": [
+        "ws_vector_01",
+        "tpl_vector_01",
+        "content",
+        "ver_vector_01"
+      ],
+      "kdf_input": "010007646961676e6f7300106b64662f7265636f72642d7373652d63000c77735f766563746f725f3031000d74706c5f766563746f725f30310007636f6e74656e74000d7665725f766563746f725f3031",
+      "derived": "a3e1429ab3762eabc6fad44005f08d6798933a5d7febdba0abd80e47deffb532",
+      "ad_purpose": null,
+      "ad_fields": null,
+      "ad": null
+    },
+    {
+      "name": "file-metadata",
+      "parent": "file",
+      "label": "file-metadata",
+      "use": "seal",
+      "padding": 64,
+      "parent_material": "6209a79c82ea7f26f08f11ea36c19a332edc9ec33d5a59d722984d5ed2dd6a3c",
+      "kdf_fields": [
+        "ws_vector_01",
+        "node_vector_01"
+      ],
+      "kdf_input": "010007646961676e6f7300116b64662f66696c652d6d65746164617461000c77735f766563746f725f3031000e6e6f64655f766563746f725f3031",
+      "derived": "1e3bf1f03f4b8058f5820d03d8232e0c5620b712b68b233339d1d4832b319d75",
+      "ad_purpose": "file-metadata",
+      "ad_fields": [
+        "ws_vector_01",
+        "node_vector_01",
+        "3aeZNjrsVi3bC-3DkcOjFAbc8gTgPIWVUnbGMrJvZnE"
+      ],
+      "ad": "010007646961676e6f73001061642f66696c652d6d6574616461746100027631000c77735f766563746f725f3031000e6e6f64655f766563746f725f3031002b3361655a4e6a727356693362432d33446b634f6a464162633867546750495756556e62474d724a765a6e45"
+    },
+    {
+      "name": "file-note",
+      "parent": "file",
+      "label": "file-note",
+      "use": "seal",
+      "padding": 64,
+      "parent_material": "6209a79c82ea7f26f08f11ea36c19a332edc9ec33d5a59d722984d5ed2dd6a3c",
+      "kdf_fields": [
+        "ws_vector_01",
+        "node_vector_01"
+      ],
+      "kdf_input": "010007646961676e6f73000d6b64662f66696c652d6e6f7465000c77735f766563746f725f3031000e6e6f64655f766563746f725f3031",
+      "derived": "562ee88c2296ea43c27799c554c6a3c467a443fab44a095f7ca02ad3e3efab80",
+      "ad_purpose": "file-note",
+      "ad_fields": [
+        "ws_vector_01",
+        "node_vector_01",
+        "3aeZNjrsVi3bC-3DkcOjFAbc8gTgPIWVUnbGMrJvZnE"
+      ],
+      "ad": "010007646961676e6f73000c61642f66696c652d6e6f746500027631000c77735f766563746f725f3031000e6e6f64655f766563746f725f3031002b3361655a4e6a727356693362432d33446b634f6a464162633867546750495756556e62474d724a765a6e45"
+    },
+    {
+      "name": "file-content-stream",
+      "parent": "file",
+      "label": "file-content-stream",
+      "use": "stream",
+      "padding": 0,
+      "parent_material": "6209a79c82ea7f26f08f11ea36c19a332edc9ec33d5a59d722984d5ed2dd6a3c",
+      "kdf_fields": [
+        "ws_vector_01",
+        "node_vector_01",
+        "ver_vector_01"
+      ],
+      "kdf_input": "010007646961676e6f7300176b64662f66696c652d636f6e74656e742d73747265616d000c77735f766563746f725f3031000e6e6f64655f766563746f725f3031000d7665725f766563746f725f3031",
+      "derived": "364740b29afec0595cae9224f17806f720b54e13242a6452f015e758f889871c",
+      "ad_purpose": "file-content-stream",
+      "ad_fields": [
+        "ws_vector_01",
+        "node_vector_01",
+        "ver_vector_01",
+        "3aeZNjrsVi3bC-3DkcOjFAbc8gTgPIWVUnbGMrJvZnE"
+      ],
+      "ad": "010007646961676e6f73001661642f66696c652d636f6e74656e742d73747265616d00027631000c77735f766563746f725f3031000e6e6f64655f766563746f725f3031000d7665725f766563746f725f3031002b3361655a4e6a727356693362432d33446b634f6a464162633867546750495756556e62474d724a765a6e45"
+    },
+    {
+      "name": "file-sse-c",
+      "parent": "file",
+      "label": "file-sse-c",
+      "use": "sse-c",
+      "padding": 0,
+      "parent_material": "6209a79c82ea7f26f08f11ea36c19a332edc9ec33d5a59d722984d5ed2dd6a3c",
+      "kdf_fields": [
+        "ws_vector_01",
+        "node_vector_01",
+        "ver_vector_01"
+      ],
+      "kdf_input": "010007646961676e6f73000e6b64662f66696c652d7373652d63000c77735f766563746f725f3031000e6e6f64655f766563746f725f3031000d7665725f766563746f725f3031",
+      "derived": "dcfd956a0f8e5c2fe006df75937ac30b35b8f17a755321ac84c481af6f20b00f",
+      "ad_purpose": null,
+      "ad_fields": null,
+      "ad": null
+    },
+    {
+      "name": "media-node-output",
+      "parent": "media_output_root",
+      "label": "media-node-output",
+      "use": "subkey",
+      "padding": 0,
+      "parent_material": "2471abad12ad9e07171859a4ff52cbbc7796c0351cf9f7fb7d6e0fdf32aef4fe",
+      "kdf_fields": [
+        "ws_vector_01",
+        "doc_vector_01",
+        "node_vector_01"
+      ],
+      "kdf_input": "010007646961676e6f7300156b64662f6d656469612d6e6f64652d6f7574707574000c77735f766563746f725f3031000d646f635f766563746f725f3031000e6e6f64655f766563746f725f3031",
+      "derived": "848c32861ef7411399538a205731158fb7211e139c39a6932c687494429f2ce6",
+      "ad_purpose": null,
+      "ad_fields": null,
+      "ad": null
+    },
+    {
+      "name": "media-exam-output",
+      "parent": "media_output_root",
+      "label": "media-exam-output",
+      "use": "subkey",
+      "padding": 0,
+      "parent_material": "2471abad12ad9e07171859a4ff52cbbc7796c0351cf9f7fb7d6e0fdf32aef4fe",
+      "kdf_fields": [
+        "ws_vector_01",
+        "doc_vector_01",
+        "gen_vector_01"
+      ],
+      "kdf_input": "010007646961676e6f7300156b64662f6d656469612d6578616d2d6f7574707574000c77735f766563746f725f3031000d646f635f766563746f725f3031000d67656e5f766563746f725f3031",
+      "derived": "27b7927ae274281e6a56b2d663a272acefeb20337a6de848a959f688553203a1",
+      "ad_purpose": null,
+      "ad_fields": null,
+      "ad": null
+    },
+    {
+      "name": "media-output-stream",
+      "parent": "media_output",
+      "label": "media-output-stream",
+      "use": "stream",
+      "padding": 0,
+      "parent_material": "4706c52ba5057222596e48cca83b4c49e95ed13aa816459b854e9b8f4a49308f",
+      "kdf_fields": [
+        "obj_vector_01"
+      ],
+      "kdf_input": "010007646961676e6f7300176b64662f6d656469612d6f75747075742d73747265616d000d6f626a5f766563746f725f3031",
+      "derived": "f457a435c9236ab3fd67b034881fec29f8a41a09eb6881b4c7defee3dcc2466f",
+      "ad_purpose": "media-output-stream",
+      "ad_fields": [
+        "ws_vector_01",
+        "doc_vector_01",
+        "obj_vector_01",
+        "3aeZNjrsVi3bC-3DkcOjFAbc8gTgPIWVUnbGMrJvZnE"
+      ],
+      "ad": "010007646961676e6f73001661642f6d656469612d6f75747075742d73747265616d00027631000c77735f766563746f725f3031000d646f635f766563746f725f3031000d6f626a5f766563746f725f3031002b3361655a4e6a727356693362432d33446b634f6a464162633867546750495756556e62474d724a765a6e45"
+    },
+    {
+      "name": "media-output-sse-c",
+      "parent": "media_output",
+      "label": "media-output-sse-c",
+      "use": "sse-c",
+      "padding": 0,
+      "parent_material": "4706c52ba5057222596e48cca83b4c49e95ed13aa816459b854e9b8f4a49308f",
+      "kdf_fields": [
+        "obj_vector_01"
+      ],
+      "kdf_input": "010007646961676e6f7300166b64662f6d656469612d6f75747075742d7373652d63000d6f626a5f766563746f725f3031",
+      "derived": "16a7cd675c2f80b4929f772fb63c38a9f44e5492779c0e93abbb82e2af65b58b",
+      "ad_purpose": null,
+      "ad_fields": null,
+      "ad": null
+    },
+    {
+      "name": "conversation-name",
+      "parent": "conversation",
+      "label": "conversation-name",
+      "use": "seal",
+      "padding": 64,
+      "parent_material": "b78ac7f0bb6fc0b4a220488de6ffbbac85f4f6a1114254647a6ba49de12377b8",
+      "kdf_fields": [
+        "ws_vector_01",
+        "agent_vector_01"
+      ],
+      "kdf_input": "010007646961676e6f7300156b64662f636f6e766572736174696f6e2d6e616d65000c77735f766563746f725f3031000f6167656e745f766563746f725f3031",
+      "derived": "0bb2d3b751686d9022e5a5d627675705d2f9f98113782b72617147192c1790b9",
+      "ad_purpose": "conversation-name",
+      "ad_fields": [
+        "ws_vector_01",
+        "agent_vector_01"
+      ],
+      "ad": "010007646961676e6f73001461642f636f6e766572736174696f6e2d6e616d6500027631000c77735f766563746f725f3031000f6167656e745f766563746f725f3031"
+    },
+    {
+      "name": "conversation-message",
+      "parent": "conversation",
+      "label": "conversation-message",
+      "use": "seal",
+      "padding": 256,
+      "parent_material": "b78ac7f0bb6fc0b4a220488de6ffbbac85f4f6a1114254647a6ba49de12377b8",
+      "kdf_fields": [
+        "ws_vector_01",
+        "agent_vector_01"
+      ],
+      "kdf_input": "010007646961676e6f7300186b64662f636f6e766572736174696f6e2d6d657373616765000c77735f766563746f725f3031000f6167656e745f766563746f725f3031",
+      "derived": "6de07b02b0377b85b8460ba00b113fa36f971ae7a3c20fa809a67457f517d7f6",
+      "ad_purpose": "conversation-message",
+      "ad_fields": [
+        "ws_vector_01",
+        "agent_vector_01",
+        "msg_vector_01",
+        "assistant"
+      ],
+      "ad": "010007646961676e6f73001761642f636f6e766572736174696f6e2d6d65737361676500027631000c77735f766563746f725f3031000f6167656e745f766563746f725f3031000d6d73675f766563746f725f30310009617373697374616e74"
+    },
+    {
+      "name": "conversation-attachment-metadata",
+      "parent": "conversation",
+      "label": "conversation-attachment-metadata",
+      "use": "seal",
+      "padding": 64,
+      "parent_material": "b78ac7f0bb6fc0b4a220488de6ffbbac85f4f6a1114254647a6ba49de12377b8",
+      "kdf_fields": [
+        "ws_vector_01",
+        "agent_vector_01",
+        "att_vector_01"
+      ],
+      "kdf_input": "010007646961676e6f7300246b64662f636f6e766572736174696f6e2d6174746163686d656e742d6d65746164617461000c77735f766563746f725f3031000f6167656e745f766563746f725f3031000d6174745f766563746f725f3031",
+      "derived": "eb26ee7f9c6797abb84349691a8ea5e4ca626f423e7211e9900178ed57a5b44e",
+      "ad_purpose": "conversation-attachment-metadata",
+      "ad_fields": [
+        "ws_vector_01",
+        "agent_vector_01",
+        "att_vector_01"
+      ],
+      "ad": "010007646961676e6f73002361642f636f6e766572736174696f6e2d6174746163686d656e742d6d6574616461746100027631000c77735f766563746f725f3031000f6167656e745f766563746f725f3031000d6174745f766563746f725f3031"
+    },
+    {
+      "name": "local-voice-note",
+      "parent": "conversation",
+      "label": "local-voice-note",
+      "use": "seal",
+      "padding": 0,
+      "parent_material": "b78ac7f0bb6fc0b4a220488de6ffbbac85f4f6a1114254647a6ba49de12377b8",
+      "kdf_fields": [
+        "ws_vector_01",
+        "agent_vector_01",
+        "note_vector_01"
+      ],
+      "kdf_input": "010007646961676e6f7300146b64662f6c6f63616c2d766f6963652d6e6f7465000c77735f766563746f725f3031000f6167656e745f766563746f725f3031000e6e6f74655f766563746f725f3031",
+      "derived": "4557d89eb2565ee63546ee00b54dbd4cc4ab8839b355bda78706b3984f0d05f0",
+      "ad_purpose": "local-voice-note",
+      "ad_fields": [
+        "ws_vector_01",
+        "agent_vector_01",
+        "note_vector_01"
+      ],
+      "ad": "010007646961676e6f73001361642f6c6f63616c2d766f6963652d6e6f746500027631000c77735f766563746f725f3031000f6167656e745f766563746f725f3031000e6e6f74655f766563746f725f3031"
+    },
+    {
+      "name": "local-turn-checkpoint",
+      "parent": "conversation",
+      "label": "local-turn-checkpoint",
+      "use": "seal",
+      "padding": 0,
+      "parent_material": "b78ac7f0bb6fc0b4a220488de6ffbbac85f4f6a1114254647a6ba49de12377b8",
+      "kdf_fields": [
+        "ws_vector_01",
+        "agent_vector_01",
+        "turn_vector_01"
+      ],
+      "kdf_input": "010007646961676e6f7300196b64662f6c6f63616c2d7475726e2d636865636b706f696e74000c77735f766563746f725f3031000f6167656e745f766563746f725f3031000e7475726e5f766563746f725f3031",
+      "derived": "103baafc10915ede81b4b3cbb1f4bbd14204fc55ba322dca3080a99ec91ce441",
+      "ad_purpose": "local-turn-checkpoint",
+      "ad_fields": [
+        "ws_vector_01",
+        "agent_vector_01",
+        "turn_vector_01"
+      ],
+      "ad": "010007646961676e6f73001861642f6c6f63616c2d7475726e2d636865636b706f696e7400027631000c77735f766563746f725f3031000f6167656e745f766563746f725f3031000e7475726e5f766563746f725f3031"
+    },
+    {
+      "name": "conversation-document",
+      "parent": "conversation",
+      "label": "conversation-document",
+      "use": "seal",
+      "padding": 1024,
+      "parent_material": "b78ac7f0bb6fc0b4a220488de6ffbbac85f4f6a1114254647a6ba49de12377b8",
+      "kdf_fields": [
+        "ws_vector_01",
+        "agent_vector_01",
+        "ver_vector_01"
+      ],
+      "kdf_input": "010007646961676e6f7300196b64662f636f6e766572736174696f6e2d646f63756d656e74000c77735f766563746f725f3031000f6167656e745f766563746f725f3031000d7665725f766563746f725f3031",
+      "derived": "e810c2469f5a6a10d3697ac03837c1c22f34d6529e7dcdacee5ccbda0502f677",
+      "ad_purpose": "conversation-document",
+      "ad_fields": [
+        "ws_vector_01",
+        "agent_vector_01",
+        "ver_vector_01"
+      ],
+      "ad": "010007646961676e6f73001861642f636f6e766572736174696f6e2d646f63756d656e7400027631000c77735f766563746f725f3031000f6167656e745f766563746f725f3031000d7665725f766563746f725f3031"
+    },
+    {
+      "name": "transcript-output-stream",
+      "parent": "conversation",
+      "label": "transcript-output-stream",
+      "use": "stream",
+      "padding": 0,
+      "parent_material": "b78ac7f0bb6fc0b4a220488de6ffbbac85f4f6a1114254647a6ba49de12377b8",
+      "kdf_fields": [
+        "ws_vector_01",
+        "agent_vector_01",
+        "node_vector_01",
+        "job_vector_01"
+      ],
+      "kdf_input": "010007646961676e6f73001c6b64662f7472616e7363726970742d6f75747075742d73747265616d000c77735f766563746f725f3031000f6167656e745f766563746f725f3031000e6e6f64655f766563746f725f3031000d6a6f625f766563746f725f3031",
+      "derived": "ffd88b939b4eb0ecf56c28cedeb853bac6803075062f841a676da65855ac3ecb",
+      "ad_purpose": "transcript-output-stream",
+      "ad_fields": [
+        "ws_vector_01",
+        "agent_vector_01",
+        "node_vector_01",
+        "job_vector_01"
+      ],
+      "ad": "010007646961676e6f73001b61642f7472616e7363726970742d6f75747075742d73747265616d00027631000c77735f766563746f725f3031000f6167656e745f766563746f725f3031000e6e6f64655f766563746f725f3031000d6a6f625f766563746f725f3031"
+    },
+    {
+      "name": "transcript-output-sse-c",
+      "parent": "conversation",
+      "label": "transcript-output-sse-c",
+      "use": "sse-c",
+      "padding": 0,
+      "parent_material": "b78ac7f0bb6fc0b4a220488de6ffbbac85f4f6a1114254647a6ba49de12377b8",
+      "kdf_fields": [
+        "ws_vector_01",
+        "agent_vector_01",
+        "node_vector_01",
+        "job_vector_01"
+      ],
+      "kdf_input": "010007646961676e6f73001b6b64662f7472616e7363726970742d6f75747075742d7373652d63000c77735f766563746f725f3031000f6167656e745f766563746f725f3031000e6e6f64655f766563746f725f3031000d6a6f625f766563746f725f3031",
+      "derived": "de7dee8ad5f6267444ad6e923fe815ebae77bec8ba935086c8334d6359b94504",
+      "ad_purpose": null,
+      "ad_fields": null,
+      "ad": null
+    },
+    {
+      "name": "realtime-room-id",
+      "parent": "room_record",
+      "label": "realtime-room-id",
+      "use": "room-id",
+      "padding": 0,
+      "parent_material": "72741728100ac49c36907ee517ed21b82383497c4ec39f95d6c898ba287550b8",
+      "kdf_fields": [
+        "ws_vector_01",
+        "doc_vector_01",
+        "data"
+      ],
+      "kdf_input": "010007646961676e6f7300146b64662f7265616c74696d652d726f6f6d2d6964000c77735f766563746f725f3031000d646f635f766563746f725f3031000464617461",
+      "derived": "f53ff9fca3f01224598d939e911034f216670a3d4f11197d6e76c777312d07a5",
+      "ad_purpose": null,
+      "ad_fields": null,
+      "ad": null
+    },
+    {
+      "name": "realtime-room-key",
+      "parent": "room_record",
+      "label": "realtime-room-key",
+      "use": "room-key",
+      "padding": 0,
+      "parent_material": "72741728100ac49c36907ee517ed21b82383497c4ec39f95d6c898ba287550b8",
+      "kdf_fields": [
+        "ws_vector_01",
+        "doc_vector_01",
+        "data"
+      ],
+      "kdf_input": "010007646961676e6f7300156b64662f7265616c74696d652d726f6f6d2d6b6579000c77735f766563746f725f3031000d646f635f766563746f725f3031000464617461",
+      "derived": "8801cc223175e2e0d55ea6c0c55a1c50ac83078983fc004de85f2ec14bb9fde3",
+      "ad_purpose": "realtime-room-message",
+      "ad_fields": [
+        "room_vector_01_xxxxxxx",
+        "client_vector_01",
+        "update"
+      ],
+      "ad": "010007646961676e6f73001861642f7265616c74696d652d726f6f6d2d6d657373616765000276310016726f6f6d5f766563746f725f30315f787878787878780010636c69656e745f766563746f725f30310006757064617465"
+    }
+  ]
+}

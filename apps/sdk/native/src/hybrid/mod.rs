@@ -9,7 +9,7 @@
 //!
 //! Wire format (`EncryptedPayload`): `salt = eph_pub ‖ kem_ct` (1120 B),
 //! `nonce` (12 B), `ciphertext ‖ tag`; `key = HKDF(ss1 ‖ ss2, salt = ∅,
-//! info = "imgexam-sdk-hybrid-seal-v1" ‖ salt)`. Reference:
+//! info = domain ‖ salt)`; the session's domain is `"imgexam-sdk-hybrid-seal-v1"`. Reference:
 //! the vault's `hybridSeal`, pinned by `apps/sdk/tests/vectors/hybrid_seal.json`.
 //!
 //! 🇧🇷 HybridSeal — X25519 + ML-KEM-768 → HKDF-SHA256 → AES-256-GCM (`docs/PROTOCOL.md §6`).
@@ -24,7 +24,7 @@
 //!
 //! Formato de fio (`EncryptedPayload`): `salt = eph_pub ‖ kem_ct` (1120 B),
 //! `nonce` (12 B), `ciphertext ‖ tag`; `key = HKDF(ss1 ‖ ss2, salt = ∅,
-//! info = "imgexam-sdk-hybrid-seal-v1" ‖ salt)`.
+//! info = domain ‖ salt)`; the session's domain is `"imgexam-sdk-hybrid-seal-v1"`.
 //!
 //! Layout: this file holds the wire constants and the sealing side;
 //! `identity` the private halves and `open`; `python` the
@@ -75,21 +75,34 @@ pub struct Sealed {
 }
 
 /// 🇺🇸 HKDF over both shared secrets, bound to the encapsulation. 🇧🇷 HKDF sobre os dois segredos, amarrado ao encapsulamento.
-fn derive_key(ss1: &[u8], ss2: &[u8], encapsulation: &[u8]) -> Result<Zeroizing<[u8; aead::KEY_BYTES]>, Error> {
+fn derive_key(
+    domain: &[u8],
+    ss1: &[u8],
+    ss2: &[u8],
+    encapsulation: &[u8],
+) -> Result<Zeroizing<[u8; aead::KEY_BYTES]>, Error> {
     let mut ikm = Zeroizing::new(Vec::with_capacity(ss1.len() + ss2.len()));
     ikm.extend_from_slice(ss1);
     ikm.extend_from_slice(ss2);
-    let mut info = Vec::with_capacity(INFO.len() + encapsulation.len());
-    info.extend_from_slice(INFO);
+    let mut info = Vec::with_capacity(domain.len() + encapsulation.len());
+    info.extend_from_slice(domain);
     info.extend_from_slice(encapsulation);
     let mut key = Zeroizing::new([0u8; aead::KEY_BYTES]);
     kdf::hkdf_sha256(&ikm, None, &info, &mut key[..])?;
     Ok(key)
 }
 
-/// 🇺🇸 Seals `plaintext` to a recipient's public keys; `aad` binds it to the enrollment.
-/// 🇧🇷 Sela `plaintext` para as chaves públicas de um destinatário; `aad` o amarra ao enrollment.
-pub fn seal(x25519_public: &[u8], mlkem768_public: &[u8], plaintext: &[u8], aad: &[u8]) -> Result<Sealed, Error> {
+/// 🇺🇸 Seals `plaintext` to a recipient's public keys; `aad` binds it to its place, `domain` to its purpose ([`INFO`] for
+/// a session, `diagnos/v1/group-key-seal/<bundle digest>` for a group key).
+/// 🇧🇷 Sela `plaintext` para as chaves públicas de um destinatário; `aad` o amarra ao lugar, `domain` ao propósito
+/// ([`INFO`] na sessão, `diagnos/v1/group-key-seal/<digest do pacote>` na chave de grupo).
+pub fn seal(
+    x25519_public: &[u8],
+    mlkem768_public: &[u8],
+    plaintext: &[u8],
+    aad: &[u8],
+    domain: &[u8],
+) -> Result<Sealed, Error> {
     expect_len("x25519 public key", x25519_public, X25519_PUBLIC_BYTES)?;
     expect_len("ml-kem-768 public key", mlkem768_public, MLKEM768_PUBLIC_BYTES)?;
     let mut recipient = [0u8; X25519_PUBLIC_BYTES];
@@ -110,7 +123,7 @@ pub fn seal(x25519_public: &[u8], mlkem768_public: &[u8], plaintext: &[u8], aad:
     let mut encapsulation = Vec::with_capacity(ENCAPSULATION_BYTES);
     encapsulation.extend_from_slice(eph_public.as_bytes());
     encapsulation.extend_from_slice(kem_ct.as_ref());
-    let key = derive_key(ss1.as_bytes(), ss2.as_ref(), &encapsulation)?;
+    let key = derive_key(domain, ss1.as_bytes(), ss2.as_ref(), &encapsulation)?;
     let nonce = rng::random_array::<{ aead::NONCE_BYTES }>()?;
     let ciphertext = aead::seal(&key[..], &nonce, plaintext, aad)?;
     Ok(Sealed { encapsulation, nonce, ciphertext })

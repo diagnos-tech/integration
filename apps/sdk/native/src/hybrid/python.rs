@@ -10,9 +10,9 @@ use pyo3::types::PyBytes;
 use serde::Deserialize;
 use zeroize::Zeroizing;
 
-use super::{seal, Identity};
+use super::{seal, Identity, INFO};
 use crate::aead;
-use crate::buffer::read_bytes;
+use crate::buffer::{read_bytes, read_optional};
 use crate::error::{expect_len, Error};
 use crate::secret_box::SecretBox;
 
@@ -109,19 +109,22 @@ impl HybridKeyPair {
         ciphertext: &Bound<'py, PyAny>,
         aad: &Bound<'py, PyAny>,
     ) -> PyResult<Bound<'py, PyBytes>> {
-        let plaintext = self.open_zeroizing(encapsulation, nonce, ciphertext, aad)?;
+        let plaintext = self.open_zeroizing(encapsulation, nonce, ciphertext, aad, None)?;
         Ok(PyBytes::new(py, &plaintext))
     }
 
-    /// 🇺🇸 Opens a seal straight into a locked box (a group DEK). 🇧🇷 Abre um selo direto numa caixa travada (uma DEK de grupo).
+    /// 🇺🇸 Opens a seal straight into a locked box (a group key); `info` is the seal's domain, the session's by default.
+    /// 🇧🇷 Abre um selo direto numa caixa travada (uma chave de grupo); `info` é o domínio do selo, por padrão o da sessão.
+    #[pyo3(signature = (encapsulation, nonce, ciphertext, aad, info = None))]
     fn open_secret(
         &self,
         encapsulation: &Bound<'_, PyAny>,
         nonce: &Bound<'_, PyAny>,
         ciphertext: &Bound<'_, PyAny>,
         aad: &Bound<'_, PyAny>,
+        info: Option<&Bound<'_, PyAny>>,
     ) -> PyResult<SecretBox> {
-        let plaintext = self.open_zeroizing(encapsulation, nonce, ciphertext, aad)?;
+        let plaintext = self.open_zeroizing(encapsulation, nonce, ciphertext, aad, info)?;
         Ok(SecretBox::from_slice(&plaintext)?)
     }
 
@@ -134,7 +137,7 @@ impl HybridKeyPair {
         ciphertext: &Bound<'_, PyAny>,
         aad: &Bound<'_, PyAny>,
     ) -> PyResult<(String, i64, SecretBox, SecretBox)> {
-        let plaintext = self.open_zeroizing(encapsulation, nonce, ciphertext, aad)?;
+        let plaintext = self.open_zeroizing(encapsulation, nonce, ciphertext, aad, None)?;
         let session: SealedSession =
             serde_json::from_slice(&plaintext).map_err(|_| Error::Malformed("sealed session"))?;
         let sign_key = b64url_decode(&session.sign_key)?;
@@ -185,29 +188,36 @@ impl HybridKeyPair {
         nonce: &Bound<'_, PyAny>,
         ciphertext: &Bound<'_, PyAny>,
         aad: &Bound<'_, PyAny>,
+        info: Option<&Bound<'_, PyAny>>,
     ) -> PyResult<Zeroizing<Vec<u8>>> {
         let encapsulation = read_bytes(encapsulation)?;
         let nonce = read_bytes(nonce)?;
         let ciphertext = read_bytes(ciphertext)?;
         let aad = read_bytes(aad)?;
-        self.with_identity(|id| id.open(&encapsulation, &nonce, &ciphertext, &aad))
+        let info = read_optional(info)?;
+        self.with_identity(|id| {
+            id.open(&encapsulation, &nonce, &ciphertext, &aad, info.as_deref().map_or(INFO, |i| &i[..]))
+        })
     }
 }
 
-/// 🇺🇸 `seal_hybrid(x25519_public, mlkem768_public, plaintext, aad) -> (encapsulation, nonce, ciphertext)`.
-/// 🇧🇷 `seal_hybrid(x25519_public, mlkem768_public, plaintext, aad) -> (encapsulation, nonce, ciphertext)`.
+/// 🇺🇸 `seal_hybrid(x25519_public, mlkem768_public, plaintext, aad, info=None) -> (encapsulation, nonce, ciphertext)`.
+/// 🇧🇷 `seal_hybrid(x25519_public, mlkem768_public, plaintext, aad, info=None) -> (encapsulation, nonce, ciphertext)`.
 #[pyfunction]
+#[pyo3(signature = (x25519_public, mlkem768_public, plaintext, aad, info = None))]
 pub fn seal_hybrid<'py>(
     py: Python<'py>,
     x25519_public: &Bound<'py, PyAny>,
     mlkem768_public: &Bound<'py, PyAny>,
     plaintext: &Bound<'py, PyAny>,
     aad: &Bound<'py, PyAny>,
+    info: Option<&Bound<'py, PyAny>>,
 ) -> PyResult<(Bound<'py, PyBytes>, Bound<'py, PyBytes>, Bound<'py, PyBytes>)> {
     let x = read_bytes(x25519_public)?;
     let k = read_bytes(mlkem768_public)?;
     let plaintext = read_bytes(plaintext)?;
     let aad = read_bytes(aad)?;
-    let sealed = seal(&x, &k, &plaintext, &aad)?;
+    let info = read_optional(info)?;
+    let sealed = seal(&x, &k, &plaintext, &aad, info.as_deref().map_or(INFO, |i| &i[..]))?;
     Ok((PyBytes::new(py, &sealed.encapsulation), PyBytes::new(py, &sealed.nonce), PyBytes::new(py, &sealed.ciphertext)))
 }

@@ -66,6 +66,7 @@ pub mod secret_box;
 pub mod secretstream;
 pub mod stream;
 pub mod token;
+pub mod vault;
 
 pub use error::Error;
 pub use secret_box::SecretBox;
@@ -86,6 +87,13 @@ fn _secure(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(token::decode_token, m)?)?;
     m.add_function(wrap_pyfunction!(token::encode_token, m)?)?;
     m.add_function(wrap_pyfunction!(token::verify_token_signature, m)?)?;
+    m.add_function(wrap_pyfunction!(token::verify_transcript_signature, m)?)?;
+    m.add_function(wrap_pyfunction!(vault::vault_kdf, m)?)?;
+    m.add_function(wrap_pyfunction!(vault::vault_mac, m)?)?;
+    m.add_function(wrap_pyfunction!(vault::vault_seal, m)?)?;
+    m.add_function(wrap_pyfunction!(vault::vault_seal_secret, m)?)?;
+    m.add_function(wrap_pyfunction!(vault::vault_open, m)?)?;
+    m.add_function(wrap_pyfunction!(vault::vault_open_secret, m)?)?;
     m.add_function(wrap_pyfunction!(process::harden_process, m)?)?;
     m.add_function(wrap_pyfunction!(process::memory_status, m)?)?;
     m.add("SecureError", m.py().get_type::<error::SecureError>())?;
@@ -100,7 +108,10 @@ fn _secure(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("TOKEN_PREFIX", token::PREFIX)?;
     m.add("TOKEN_KEY_ID_BYTES", token::KEY_ID_BYTES)?;
     m.add("TOKEN_SEED_BYTES", token::SEED_BYTES)?;
+    m.add("TOKEN_IDENTITY_DIGEST_BYTES", token::IDENTITY_DIGEST_BYTES)?;
     m.add("TOKEN_SIGNATURE_BYTES", token::SIGNATURE_BYTES)?;
     m.add("MLDSA65_PUBLIC_BYTES", token::MLDSA65_PUBLIC_BYTES)?;
+    m.add("VAULT_NONCE_BYTES", vault::NONCE_BYTES)?;
+    m.add("VAULT_TAG_BYTES", vault::TAG_BYTES)?;
     Ok(())
 }

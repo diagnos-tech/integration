@@ -1,6 +1,6 @@
-//! 🇺🇸 What Python sees of the token: `TokenKeys`, `decode_token`, `encode_token` and `verify_token_signature`.
+//! 🇺🇸 What Python sees of the token: `TokenKeys`, `decode_token`, `encode_token` and the two signature checks.
 //!
-//! 🇧🇷 O que o Python enxerga do token: `TokenKeys`, `decode_token`, `encode_token` e `verify_token_signature`.
+//! 🇧🇷 O que o Python enxerga do token: `TokenKeys`, `decode_token`, `encode_token` e as duas conferências de assinatura.
 
 use std::sync::Mutex;
 
@@ -9,7 +9,7 @@ use pyo3::prelude::*;
 use pyo3::types::PyBytes;
 
 use super::codec::{self, KEY_ID_BYTES};
-use super::keys::{self, Keys};
+use super::keys::{self, Domain, Keys};
 use crate::buffer::read_bytes;
 use crate::error::Error;
 use crate::hybrid::HybridKeyPair;
@@ -77,7 +77,21 @@ impl TokenKeys {
         deterministic: bool,
     ) -> PyResult<Bound<'py, PyBytes>> {
         let message = read_bytes(message)?;
-        let signature = self.with_keys(|keys| keys.sign(&message, deterministic))?;
+        let signature = self.with_keys(|keys| keys.sign(Domain::Request, &message, deterministic))?;
+        Ok(PyBytes::new(py, &signature))
+    }
+
+    /// 🇺🇸 The hybrid signature of a vault transcript (key bundle, join request, status proof), in its own domain.
+    /// 🇧🇷 A assinatura híbrida de um transcrito do cofre (pacote de chaves, pedido, prova da espera), no próprio domínio.
+    #[pyo3(signature = (message, *, deterministic = false))]
+    fn sign_transcript<'py>(
+        &self,
+        py: Python<'py>,
+        message: &Bound<'py, PyAny>,
+        deterministic: bool,
+    ) -> PyResult<Bound<'py, PyBytes>> {
+        let message = read_bytes(message)?;
+        let signature = self.with_keys(|keys| keys.sign(Domain::Transcript, &message, deterministic))?;
         Ok(PyBytes::new(py, &signature))
     }
 
@@ -116,25 +130,34 @@ impl TokenKeys {
     }
 }
 
-/// 🇺🇸 `decode_token(text) -> (key_id, seed, workspace_id)`; a `ValueError` whose only argument is the failure code.
-/// 🇧🇷 `decode_token(text) -> (key_id, seed, workspace_id)`; um `ValueError` cujo único argumento é o código da falha.
+/// 🇺🇸 `decode_token(text) -> (key_id, seed, identity_digest, workspace_id)`; a `ValueError` whose only argument is the failure code.
+/// 🇧🇷 `decode_token(text) -> (key_id, seed, identity_digest, workspace_id)`; um `ValueError` cujo único argumento é o código da falha.
 #[pyfunction]
-pub fn decode_token<'py>(py: Python<'py>, text: &str) -> PyResult<(Bound<'py, PyBytes>, SecretBox, String)> {
+pub fn decode_token<'py>(
+    py: Python<'py>,
+    text: &str,
+) -> PyResult<(Bound<'py, PyBytes>, SecretBox, Bound<'py, PyBytes>, String)> {
     let decoded = codec::decode(text).map_err(|error| PyValueError::new_err(error.code()))?;
     let seed = SecretBox::from_slice(&decoded.seed[..])?;
-    Ok((PyBytes::new(py, &decoded.key_id), seed, decoded.workspace_id))
+    Ok((PyBytes::new(py, &decoded.key_id), seed, PyBytes::new(py, &decoded.identity_digest), decoded.workspace_id))
 }
 
-/// 🇺🇸 `encode_token(key_id, seed, workspace_id) -> str` — tests and tooling; real tokens are minted in the browser.
-/// 🇧🇷 `encode_token(key_id, seed, workspace_id) -> str` — testes e ferramentas; tokens reais nascem no navegador.
+/// 🇺🇸 `encode_token(key_id, seed, identity_digest, workspace_id) -> str` — the birth of a token (`diagnos connect`).
+/// 🇧🇷 `encode_token(key_id, seed, identity_digest, workspace_id) -> str` — o nascimento de um token (`diagnos connect`).
 #[pyfunction]
-pub fn encode_token(key_id: &Bound<'_, PyAny>, seed: PyRef<'_, SecretBox>, workspace_id: &str) -> PyResult<String> {
+pub fn encode_token(
+    key_id: &Bound<'_, PyAny>,
+    seed: PyRef<'_, SecretBox>,
+    identity_digest: &Bound<'_, PyAny>,
+    workspace_id: &str,
+) -> PyResult<String> {
     let key_id = read_bytes(key_id)?;
+    let identity_digest = read_bytes(identity_digest)?;
     if key_id.len() != KEY_ID_BYTES {
         return Err(PyValueError::new_err(codec::TokenError::Length.code()));
     }
     let text = seed
-        .with_bytes(|bytes| codec::encode(&key_id, bytes, workspace_id))?
+        .with_bytes(|bytes| codec::encode(&key_id, bytes, &identity_digest, workspace_id))?
         .map_err(|error| PyValueError::new_err(error.code()))?;
     Ok(text.to_string())
 }
@@ -149,6 +172,25 @@ pub fn verify_token_signature(
     signature: &Bound<'_, PyAny>,
 ) -> PyResult<bool> {
     Ok(keys::verify(
+        Domain::Request,
+        &read_bytes(ed25519_public)?,
+        &read_bytes(mldsa65_public)?,
+        &read_bytes(message)?,
+        &read_bytes(signature)?,
+    ))
+}
+
+/// 🇺🇸 Whether `signature` is a valid hybrid signature of a vault transcript — how the trust log is checked.
+/// 🇧🇷 Se `signature` é uma assinatura híbrida válida de um transcrito do cofre — como o log de confiança é conferido.
+#[pyfunction]
+pub fn verify_transcript_signature(
+    ed25519_public: &Bound<'_, PyAny>,
+    mldsa65_public: &Bound<'_, PyAny>,
+    message: &Bound<'_, PyAny>,
+    signature: &Bound<'_, PyAny>,
+) -> PyResult<bool> {
+    Ok(keys::verify(
+        Domain::Transcript,
         &read_bytes(ed25519_public)?,
         &read_bytes(mldsa65_public)?,
         &read_bytes(message)?,

@@ -1,0 +1,129 @@
+{
+  "format": "diagnos-envelope-transcripts-vectors",
+  "version": 1,
+  "spec": "SPEC do cofre zero-knowledge, §1.2–1.5 e §1.8",
+  "transcripts": [
+    {
+      "label": "keyring-public-keys",
+      "fields": {
+        "user_id": "user_vector_01",
+        "box_public_key": "qwNj3ZgzIvNZ0VBPVlU97FY_4DAmzWF8Hh8fzJpuOs4",
+        "sign_public_key": "LhjHobUeswcFz9fqgbjdXsQxve624G0PDuSCqKd3Q0I",
+        "key_version": "1",
+        "created_at": "2026-10-30T12:00:00.000Z"
+      },
+      "bytes": "010007646961676e6f7300136b657972696e672d7075626c69632d6b65797300027631000e757365725f766563746f725f3031002b71774e6a335a677a49764e5a30564250566c55393746595f3444416d7a574638486838667a4a70754f7334002b4c686a486f625565737763467a39667167626a6458735178766536323447305044755343714b64335130490001310018323032362d31302d33305431323a30303a30302e3030305a"
+    },
+    {
+      "label": "workspace-charter",
+      "fields": {
+        "workspace_id": "ws_vector_01",
+        "owner_member_id": "user_vector_01",
+        "owner_sign_public_key": "LhjHobUeswcFz9fqgbjdXsQxve624G0PDuSCqKd3Q0I",
+        "created_at": "2026-10-30T12:00:00.000Z"
+      },
+      "bytes": "010007646961676e6f730011776f726b73706163652d6368617274657200027631000c77735f766563746f725f3031000e757365725f766563746f725f3031002b4c686a486f625565737763467a39667167626a6458735178766536323447305044755343714b64335130490018323032362d31302d33305431323a30303a30302e3030305a"
+    },
+    {
+      "label": "group-key-commitment-signature",
+      "fields": {
+        "workspace_id": "ws_vector_01",
+        "group_id": "vip",
+        "key_id": "key_vector_01",
+        "commitment": "qwNj3ZgzIvNZ0VBPVlU97FY_4DAmzWF8Hh8fzJpuOs4",
+        "created_at": "2026-10-30T12:00:00.000Z"
+      },
+      "bytes": "010007646961676e6f73001e67726f75702d6b65792d636f6d6d69746d656e742d7369676e617475726500027631000c77735f766563746f725f30310003766970000d6b65795f766563746f725f3031002b71774e6a335a677a49764e5a30564250566c55393746595f3444416d7a574638486838667a4a70754f73340018323032362d31302d33305431323a30303a30302e3030305a"
+    },
+    {
+      "label": "membership-intent",
+      "fields": {
+        "workspace_id": "ws_vector_01",
+        "group_id": "vip",
+        "subject": "email:ana@example.com",
+        "role": "member",
+        "issued_at": "2026-10-30T12:00:00.000Z"
+      },
+      "bytes": "010007646961676e6f7300116d656d626572736869702d696e74656e7400027631000c77735f766563746f725f303100037669700015656d61696c3a616e61406578616d706c652e636f6d00066d656d6265720018323032362d31302d33305431323a30303a30302e3030305a"
+    },
+    {
+      "label": "group-key-grant-signature",
+      "fields": {
+        "workspace_id": "ws_vector_01",
+        "group_id": "vip",
+        "key_id": "key_vector_01",
+        "recipient_id": "user_vector_02",
+        "recipient_box_public_key": "qwNj3ZgzIvNZ0VBPVlU97FY_4DAmzWF8Hh8fzJpuOs4",
+        "grant_digest": "LhjHobUeswcFz9fqgbjdXsQxve624G0PDuSCqKd3Q0I",
+        "granted_at": "2026-10-30T12:00:00.000Z"
+      },
+      "bytes": "010007646961676e6f73001967726f75702d6b65792d6772616e742d7369676e617475726500027631000c77735f766563746f725f30310003766970000d6b65795f766563746f725f3031000e757365725f766563746f725f3032002b71774e6a335a677a49764e5a30564250566c55393746595f3444416d7a574638486838667a4a70754f7334002b4c686a486f625565737763467a39667167626a6458735178766536323447305044755343714b64335130490018323032362d31302d33305431323a30303a30302e3030305a"
+    },
+    {
+      "label": "key-bundle",
+      "fields": {
+        "subject_id": "user_vector_02",
+        "bundle_digest": "qwNj3ZgzIvNZ0VBPVlU97FY_4DAmzWF8Hh8fzJpuOs4",
+        "key_version": "1",
+        "created_at": "2026-10-30T12:00:00.000Z"
+      },
+      "bytes": "010007646961676e6f73000a6b65792d62756e646c6500027631000e757365725f766563746f725f3032002b71774e6a335a677a49764e5a30564250566c55393746595f3444416d7a574638486838667a4a70754f73340001310018323032362d31302d33305431323a30303a30302e3030305a"
+    },
+    {
+      "label": "trust-log-entry",
+      "fields": {
+        "workspace_id": "ws_vector_01",
+        "seq": "42",
+        "entry_hash": "LhjHobUeswcFz9fqgbjdXsQxve624G0PDuSCqKd3Q0I"
+      },
+      "bytes": "010007646961676e6f73000f74727573742d6c6f672d656e74727900027631000c77735f766563746f725f303100023432002b4c686a486f625565737763467a39667167626a6458735178766536323447305044755343714b6433513049"
+    },
+    {
+      "label": "enrollment-request",
+      "fields": {
+        "workspace_id": "ws_vector_01",
+        "link_id": "link_vector_01",
+        "member_id": "user_vector_02",
+        "bundle_digest": "qwNj3ZgzIvNZ0VBPVlU97FY_4DAmzWF8Hh8fzJpuOs4",
+        "profile_digest": "LhjHobUeswcFz9fqgbjdXsQxve624G0PDuSCqKd3Q0I",
+        "proof": "qwNj3ZgzIvNZ0VBPVlU97FY_4DAmzWF8Hh8fzJpuOs4",
+        "requested_at": "2026-10-30T12:00:00.000Z"
+      },
+      "bytes": "010007646961676e6f730012656e726f6c6c6d656e742d7265717565737400027631000c77735f766563746f725f3031000e6c696e6b5f766563746f725f3031000e757365725f766563746f725f3032002b71774e6a335a677a49764e5a30564250566c55393746595f3444416d7a574638486838667a4a70754f7334002b4c686a486f625565737763467a39667167626a6458735178766536323447305044755343714b6433513049002b71774e6a335a677a49764e5a30564250566c55393746595f3444416d7a574638486838667a4a70754f73340018323032362d31302d33305431323a30303a30302e3030305a"
+    },
+    {
+      "label": "service-request-status",
+      "fields": {
+        "workspace_id": "ws_vector_01",
+        "request_id": "req_vector_01",
+        "bundle_digest": "qwNj3ZgzIvNZ0VBPVlU97FY_4DAmzWF8Hh8fzJpuOs4",
+        "issued_at": "2026-10-30T12:00:00.000Z"
+      },
+      "bytes": "010007646961676e6f730016736572766963652d726571756573742d73746174757300027631000c77735f766563746f725f3031000d7265715f766563746f725f3031002b71774e6a335a677a49764e5a30564250566c55393746595f3444416d7a574638486838667a4a70754f73340018323032362d31302d33305431323a30303a30302e3030305a"
+    }
+  ],
+  "group_key_grant_binding": {
+    "slot": {
+      "workspaceId": "ws_vector_01",
+      "groupId": "vip",
+      "keyId": "key_vector_01"
+    },
+    "recipient_id": "user_vector_02",
+    "bytes": "010007646961676e6f73000f67726f75702d6b65792d6772616e7400027631000c77735f766563746f725f30310003766970000d6b65795f766563746f725f3031000e757365725f766563746f725f3032"
+  },
+  "group_key_commitment": {
+    "slot": {
+      "workspaceId": "ws_vector_01",
+      "groupId": "vip",
+      "keyId": "key_vector_01"
+    },
+    "group_material": "611faf51ae064ca97a8c41f7b05fb8a69c64cc8fd449dab8c086dbedf6b59aeb",
+    "commitment": "b3acb6d35cf147576b917dd25f07088ad2b5d2f03d2475e7d51f5b365002a01c"
+  },
+  "fingerprint": {
+    "user_id": "user_vector_01",
+    "box_public_key": "qwNj3ZgzIvNZ0VBPVlU97FY_4DAmzWF8Hh8fzJpuOs4",
+    "sign_public_key": "LhjHobUeswcFz9fqgbjdXsQxve624G0PDuSCqKd3Q0I",
+    "fingerprint": "24B0-JA80-HMR8-0EYV"
+  }
+}

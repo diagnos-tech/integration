@@ -15,7 +15,7 @@ use std::path::PathBuf;
 use base64::Engine as _;
 use serde_json::Value;
 
-use _secure::hybrid::Identity;
+use _secure::hybrid::{Identity, INFO};
 use _secure::{aead, kdf, secretstream};
 
 fn vector(name: &str) -> Value {
@@ -96,10 +96,11 @@ fn hybrid_seal_opens_with_vector_secrets() {
     assert_eq!(identity.x25519_public().to_vec(), b64(&r["x25519_public_b64url"]));
     assert_eq!(identity.mlkem768_public().to_vec(), b64(&r["mlkem768_public_b64url"]));
     let s = &v["sealed"];
-    let opened =
-        identity.open(&b64(&s["salt"]), &b64(&s["nonce"]), &b64(&s["ciphertext"]), text(&v["aad"]).as_bytes()).unwrap();
+    let opened = identity
+        .open(&b64(&s["salt"]), &b64(&s["nonce"]), &b64(&s["ciphertext"]), text(&v["aad"]).as_bytes(), INFO)
+        .unwrap();
     assert_eq!(&*opened, text(&v["plaintext_utf8"]).as_bytes());
-    assert!(identity.open(&b64(&s["salt"]), &b64(&s["nonce"]), &b64(&s["ciphertext"]), b"wrong").is_err());
+    assert!(identity.open(&b64(&s["salt"]), &b64(&s["nonce"]), &b64(&s["ciphertext"]), b"wrong", INFO).is_err());
 }
 
 #[test]

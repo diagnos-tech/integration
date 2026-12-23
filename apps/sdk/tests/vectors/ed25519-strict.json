@@ -1,0 +1,238 @@
+{
+  "format": "diagnos-ed25519-strict-vectors",
+  "version": 1,
+  "cases": [
+    {
+      "name": "honest",
+      "description": "assinatura verdadeira de uma chave comum",
+      "public_key": "2b8522ffcdd11aa90fd151eb2a94840eef2d36936ae7834c0b6b9047744f3a2e",
+      "message": "656432353531392d7374726963742d766563746f72",
+      "signature": "bf9acc582caa0580a8cd2a6cfb7f62f92c149ffefe58a781635d543056959f86fa4c3674438fda5b6e286386333059096fa85ce1cdf5b44cef63f5341506330f",
+      "valid": true
+    },
+    {
+      "name": "zero-nonce",
+      "description": "r = 0: R é a identidade e S = h·a, o que só o dono da chave produz",
+      "public_key": "2b8522ffcdd11aa90fd151eb2a94840eef2d36936ae7834c0b6b9047744f3a2e",
+      "message": "656432353531392d7374726963742d766563746f72",
+      "signature": "0100000000000000000000000000000000000000000000000000000000000000c8991e0116306c82350f25e1bc706777ce4a81da76eb248142bc2fe8e3ce440d",
+      "valid": false
+    },
+    {
+      "name": "s-plus-l",
+      "description": "assinatura verdadeira com S + L, a mesma equação com S fora do intervalo canônico",
+      "public_key": "2b8522ffcdd11aa90fd151eb2a94840eef2d36936ae7834c0b6b9047744f3a2e",
+      "message": "656432353531392d7374726963742d766563746f72",
+      "signature": "bf9acc582caa0580a8cd2a6cfb7f62f92c149ffefe58a781635d543056959f86e7202cd15df2ecb344c55a29122a381e6fa85ce1cdf5b44cef63f5341506331f",
+      "valid": false
+    },
+    {
+      "name": "low-order-a-0",
+      "description": "A de ordem baixa, R de ordem baixa, S = 0: satisfaz a equação sem cofator",
+      "public_key": "0100000000000000000000000000000000000000000000000000000000000000",
+      "message": "656432353531392d7374726963742d766563746f722f30",
+      "signature": "01000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "valid": false
+    },
+    {
+      "name": "low-order-a-1",
+      "description": "A de ordem baixa, R de ordem baixa, S = 0: satisfaz a equação sem cofator",
+      "public_key": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a",
+      "message": "656432353531392d7374726963742d766563746f722f3234",
+      "signature": "01000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "valid": false
+    },
+    {
+      "name": "low-order-a-2",
+      "description": "A de ordem baixa, R de ordem baixa, S = 0: satisfaz a equação sem cofator",
+      "public_key": "0000000000000000000000000000000000000000000000000000000000000080",
+      "message": "656432353531392d7374726963742d766563746f722f30",
+      "signature": "01000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "valid": false
+    },
+    {
+      "name": "low-order-a-3",
+      "description": "A de ordem baixa, R de ordem baixa, S = 0: satisfaz a equação sem cofator",
+      "public_key": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc05",
+      "message": "656432353531392d7374726963742d766563746f722f36",
+      "signature": "01000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "valid": false
+    },
+    {
+      "name": "low-order-a-4",
+      "description": "A de ordem baixa, R de ordem baixa, S = 0: satisfaz a equação sem cofator",
+      "public_key": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "message": "656432353531392d7374726963742d766563746f722f30",
+      "signature": "01000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "valid": false
+    },
+    {
+      "name": "low-order-a-5",
+      "description": "A de ordem baixa, R de ordem baixa, S = 0: satisfaz a equação sem cofator",
+      "public_key": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc85",
+      "message": "656432353531392d7374726963742d766563746f722f36",
+      "signature": "01000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "valid": false
+    },
+    {
+      "name": "low-order-a-6",
+      "description": "A de ordem baixa, R de ordem baixa, S = 0: satisfaz a equação sem cofator",
+      "public_key": "0000000000000000000000000000000000000000000000000000000000000000",
+      "message": "656432353531392d7374726963742d766563746f722f34",
+      "signature": "01000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "valid": false
+    },
+    {
+      "name": "low-order-a-7",
+      "description": "A de ordem baixa, R de ordem baixa, S = 0: satisfaz a equação sem cofator",
+      "public_key": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa",
+      "message": "656432353531392d7374726963742d766563746f722f38",
+      "signature": "01000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "valid": false
+    },
+    {
+      "name": "low-order-r-0-0",
+      "description": "R de ordem baixa e S = h·a: vale só com cofator",
+      "public_key": "2b8522ffcdd11aa90fd151eb2a94840eef2d36936ae7834c0b6b9047744f3a2e",
+      "message": "656432353531392d7374726963742d766563746f72",
+      "signature": "0100000000000000000000000000000000000000000000000000000000000000c8991e0116306c82350f25e1bc706777ce4a81da76eb248142bc2fe8e3ce440d",
+      "valid": false
+    },
+    {
+      "name": "low-order-r-0-1",
+      "description": "R de ordem baixa e S = h·a: vale só com cofator",
+      "public_key": "2b8522ffcdd11aa90fd151eb2a94840eef2d36936ae7834c0b6b9047744f3a2e",
+      "message": "656432353531392d7374726963742d766563746f72",
+      "signature": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7ff1e929c34ac981567cfce2a9dcddb8113f25bc476bcd1044dc83dc3d46f6680b",
+      "valid": false
+    },
+    {
+      "name": "low-order-r-0-2",
+      "description": "R de ordem baixa e S = h·a: vale só com cofator",
+      "public_key": "2b8522ffcdd11aa90fd151eb2a94840eef2d36936ae7834c0b6b9047744f3a2e",
+      "message": "656432353531392d7374726963742d766563746f72",
+      "signature": "0100000000000000000000000000000000000000000000000000000000000080204a5b1556a0d79dfb99d00afcf7f768597835f732fbc77d129c01529ebf2b03",
+      "valid": false
+    },
+    {
+      "name": "low-order-r-1-0",
+      "description": "R de ordem baixa e S = h·a: vale só com cofator",
+      "public_key": "2b8522ffcdd11aa90fd151eb2a94840eef2d36936ae7834c0b6b9047744f3a2e",
+      "message": "656432353531392d7374726963742d766563746f72",
+      "signature": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037aa700541cc60629dcf4bb5d6e643ec5d841f9754cad4c53fcf3a8418126b02b05",
+      "valid": false
+    },
+    {
+      "name": "low-order-r-2-0",
+      "description": "R de ordem baixa e S = h·a: vale só com cofator",
+      "public_key": "2b8522ffcdd11aa90fd151eb2a94840eef2d36936ae7834c0b6b9047744f3a2e",
+      "message": "656432353531392d7374726963742d766563746f72",
+      "signature": "00000000000000000000000000000000000000000000000000000000000000809b979fd3aae70f716a5c6707ec834d4ac722498e81561e94cc97336e479cca0f",
+      "valid": false
+    },
+    {
+      "name": "low-order-r-2-1",
+      "description": "R de ordem baixa e S = h·a: vale só com cofator",
+      "public_key": "2b8522ffcdd11aa90fd151eb2a94840eef2d36936ae7834c0b6b9047744f3a2e",
+      "message": "656432353531392d7374726963742d766563746f72",
+      "signature": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff817af512c02d54e68a97f97593350f371b219cb3d3651584513725cb6c3bef09",
+      "valid": false
+    },
+    {
+      "name": "low-order-r-3-0",
+      "description": "R de ordem baixa e S = h·a: vale só com cofator",
+      "public_key": "2b8522ffcdd11aa90fd151eb2a94840eef2d36936ae7834c0b6b9047744f3a2e",
+      "message": "656432353531392d7374726963742d766563746f72",
+      "signature": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc052b35f388f54f5798447298c71997310705d4691bc27bc394f8903b39c263450a",
+      "valid": false
+    },
+    {
+      "name": "low-order-r-4-0",
+      "description": "R de ordem baixa e S = h·a: vale só com cofator",
+      "public_key": "2b8522ffcdd11aa90fd151eb2a94840eef2d36936ae7834c0b6b9047744f3a2e",
+      "message": "656432353531392d7374726963742d766563746f72",
+      "signature": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f1a09a8eaf687f806d3d52674348cb7f69ca3571cada558900a4c8f783f918b0a",
+      "valid": false
+    },
+    {
+      "name": "low-order-r-4-1",
+      "description": "R de ordem baixa e S = h·a: vale só com cofator",
+      "public_key": "2b8522ffcdd11aa90fd151eb2a94840eef2d36936ae7834c0b6b9047744f3a2e",
+      "message": "656432353531392d7374726963742d766563746f72",
+      "signature": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff5bdd1c765eaa3818b4ca4a65758c950622464466708a8671ce3d2d6de4cbc002",
+      "valid": false
+    },
+    {
+      "name": "low-order-r-5-0",
+      "description": "R de ordem baixa e S = h·a: vale só com cofator",
+      "public_key": "2b8522ffcdd11aa90fd151eb2a94840eef2d36936ae7834c0b6b9047744f3a2e",
+      "message": "656432353531392d7374726963742d766563746f72",
+      "signature": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc85be42a4f5214d3ebb952f4b99b039fd9b1c8ffc6bffca80ae104011b1e75ccc08",
+      "valid": false
+    },
+    {
+      "name": "low-order-r-6-0",
+      "description": "R de ordem baixa e S = h·a: vale só com cofator",
+      "public_key": "2b8522ffcdd11aa90fd151eb2a94840eef2d36936ae7834c0b6b9047744f3a2e",
+      "message": "656432353531392d7374726963742d766563746f72",
+      "signature": "0000000000000000000000000000000000000000000000000000000000000000fbd07e82bb8d48393463324118755d42680d607c0807a256bdb467318bc0700c",
+      "valid": false
+    },
+    {
+      "name": "low-order-r-6-1",
+      "description": "R de ordem baixa e S = h·a: vale só com cofator",
+      "public_key": "2b8522ffcdd11aa90fd151eb2a94840eef2d36936ae7834c0b6b9047744f3a2e",
+      "message": "656432353531392d7374726963742d766563746f72",
+      "signature": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f1cbba02e26cdfa07f4d397c1c57224aa64dfc7a5f615e4546f32198733cf9109",
+      "valid": false
+    },
+    {
+      "name": "low-order-r-7-0",
+      "description": "R de ordem baixa e S = h·a: vale só com cofator",
+      "public_key": "2b8522ffcdd11aa90fd151eb2a94840eef2d36936ae7834c0b6b9047744f3a2e",
+      "message": "656432353531392d7374726963742d766563746f72",
+      "signature": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fafb2e3fb229d3c3bfb0980f481aa6f76923814ee32705549cdcc390b71c1cda08",
+      "valid": false
+    },
+    {
+      "name": "non-canonical-a",
+      "description": "A com y >= p (a identidade, y = p + 1), R identidade, S = 0",
+      "public_key": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "message": "656432353531392d7374726963742d766563746f72",
+      "signature": "01000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "valid": false
+    },
+    {
+      "name": "non-canonical-a-large-order",
+      "description": "A de ordem alta com y + p no lugar de y; a assinatura é lixo e serve para fixar a recusa por forma",
+      "public_key": "f0ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "message": "656432353531392d7374726963742d766563746f72",
+      "signature": "58666666666666666666666666666666666666666666666666666666666666660100000000000000000000000000000000000000000000000000000000000000",
+      "valid": false
+    },
+    {
+      "name": "mixed-order-r",
+      "description": "R = rB + T, de ordem mista: vale só com cofator",
+      "public_key": "2b8522ffcdd11aa90fd151eb2a94840eef2d36936ae7834c0b6b9047744f3a2e",
+      "message": "656432353531392d7374726963742d766563746f72",
+      "signature": "589405e0677c07209359e417baf886c53fd04c3b19fcaeabbf11e2e0a1ac982e7ec813e7910b12ae9aca9c13f900b51d6fe89d0f66c2aab1069bf6e696d40002",
+      "valid": false
+    },
+    {
+      "name": "mixed-order-a",
+      "description": "A = aB + T, de ordem mista, com h fora dos múltiplos de 8: vale só com cofator",
+      "public_key": "0ad380c984d526ab893bcb2c632d53c026b3c315474e96b0bf73a7d0fdd47b79",
+      "message": "656432353531392d7374726963742d766563746f722f30",
+      "signature": "1f5453b0bbfb71abe7ff6c2a7a7fadd2312ce13c7b8d3ea00e631af898198244c36fe7925794923b15423084f297224a126fb25df6f6237c3a012e753517ed0b",
+      "valid": false
+    },
+    {
+      "name": "mixed-order-a-exact",
+      "description": "A = aB + T com h múltiplo de 8: h·T some e a equação fecha sem cofator",
+      "public_key": "0ad380c984d526ab893bcb2c632d53c026b3c315474e96b0bf73a7d0fdd47b79",
+      "message": "656432353531392d7374726963742d766563746f722f33",
+      "signature": "1f5453b0bbfb71abe7ff6c2a7a7fadd2312ce13c7b8d3ea00e631af8981982447040c8d29f1e36ed6e303fa62ecbba118c0cb85adb555c0c8597b79019a04a0a",
+      "valid": true
+    }
+  ]
+}

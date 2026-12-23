@@ -1,0 +1,20 @@
+{
+  "format": "diagnos-envelope-group-key-grant-vectors",
+  "version": 1,
+  "spec": "SPEC do cofre zero-knowledge, §1.2–1.5 e §1.8",
+  "notes": [
+    "crypto_box_seal(binding ‖ group_key, recipient_box_public): o par efêmero é sorteado; confira ABRINDO com o par de semente fixa."
+  ],
+  "box_seed_material": "51388517667d484078647ea61009e57538e5b7cd2a93ed39496ea4e9a0943e21",
+  "recipient_box_public": "493WKghpt1iSMqvboriT9RHtVeQi-pZ2KGLOaoRy-yA",
+  "slot": {
+    "workspaceId": "ws_vector_01",
+    "groupId": "vip",
+    "keyId": "key_vector_01"
+  },
+  "recipient_id": "user_vector_02",
+  "binding": "010007646961676e6f73000f67726f75702d6b65792d6772616e7400027631000c77735f766563746f725f30310003766970000d6b65795f766563746f725f3031000e757365725f766563746f725f3032",
+  "group_material": "611faf51ae064ca97a8c41f7b05fb8a69c64cc8fd449dab8c086dbedf6b59aeb",
+  "sealed": "D5Y5M5FhDM-wVsWItMymjPSyYLXvaPKJgyLstX59vCnJLl-b6YketYuW2yaIUH0jbZboqvX6lPBU5zvihxSMD47Z8duHcRrB-A_woBSLTkI26GNGPaZakzKQS9b5FpVg_T8s_TdGfUcpgj6uX2A8USEwz0cVT0BbakD0v9nzR88WtOSgjmz4H45fZtp8N5JRrqGS3p_1I4PZb3ZbQuVwxx4",
+  "grant_digest": "LRuFBdN67PrP41Td8XqtsODDO16ZTeUDYNj5rBczZvE"
+}

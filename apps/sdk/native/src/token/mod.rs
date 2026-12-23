@@ -1,4 +1,4 @@
-//! 🇺🇸 The service account token (`dgn_sk1_…`, `docs/security/service-account-token.md` v3): one seed, four keys.
+//! 🇺🇸 The service account token (`dgn_sk2_…`, `docs/security/service-account-token.md` v3): one seed, four keys.
 //!
 //! A token is the service account's identity *and* the key to its share of
 //! the vault: its 32-byte seed derives an Ed25519 + ML-DSA-65 pair that signs
@@ -12,7 +12,7 @@
 //! hybrid signature (§3, §4); `python` the classes and functions Python sees.
 //! Opening seals reuses `hybrid::Identity` (§5).
 //!
-//! 🇧🇷 O token de conta de serviço (`dgn_sk1_…`, `docs/security/service-account-token.md` v3): uma semente, quatro chaves.
+//! 🇧🇷 O token de conta de serviço (`dgn_sk2_…`, `docs/security/service-account-token.md` v3): uma semente, quatro chaves.
 //!
 //! Um token é a identidade da conta de serviço *e* a chave da parte dela no
 //! cofre: a semente de 32 bytes deriva um par Ed25519 + ML-DSA-65 que assina
@@ -30,6 +30,9 @@ pub mod codec;
 pub mod keys;
 mod python;
 
-pub use codec::{decode, encode, Decoded, TokenError, KEY_ID_BYTES, PREFIX, SEED_BYTES};
-pub use keys::{derive, verify, Keys, MLDSA65_PUBLIC_BYTES, REQUEST_CONTEXT, SALT, SIGNATURE_BYTES};
-pub use python::{decode_token, encode_token, verify_token_signature, TokenKeys};
+pub use codec::{decode, encode, Decoded, TokenError, IDENTITY_DIGEST_BYTES, KEY_ID_BYTES, PREFIX, SEED_BYTES};
+pub use keys::{
+    derive, verify, verify_ed25519, Domain, Keys, MLDSA65_PUBLIC_BYTES, REQUEST_CONTEXT, SALT, SIGNATURE_BYTES,
+    TRANSCRIPT_CONTEXT,
+};
+pub use python::{decode_token, encode_token, verify_token_signature, verify_transcript_signature, TokenKeys};

@@ -33,6 +33,12 @@ aes-gcm = "0.11"
 # 🇧🇷 `xchacha` expõe o HChaCha20, o passo de subchave do secretstream do libsodium.
 chacha20 = { version = "0.10", features = ["xchacha"] }
 poly1305 = "0.9"
+# 🇺🇸 The vault's envelope (`src/vault.rs`): XChaCha20-Poly1305-IETF, libsodium's construction, and the keyed BLAKE2b
+#    that derives every key under a group (`crypto_generichash`).
+# 🇧🇷 O envelope do cofre (`src/vault.rs`): XChaCha20-Poly1305-IETF, a construção do libsodium, e o BLAKE2b com chave
+#    que deriva toda chave abaixo de um grupo (`crypto_generichash`).
+chacha20poly1305 = { version = "0.11", default-features = false, features = ["alloc"] }
+blake2 = { version = "0.11", default-features = false }
 base64 = "0.23"
 x25519-dalek = { version = "3.0", features = ["static_secrets", "zeroize"] }
 # 🇺🇸 The classic half of the service account token's signature (`src/token/keys.rs`); same dalek family as

@@ -6,7 +6,7 @@
 
 #![no_main]
 
-use _secure::token::{self, Keys, KEY_ID_BYTES, PREFIX, SEED_BYTES};
+use _secure::token::{self, Domain, Keys, IDENTITY_DIGEST_BYTES, KEY_ID_BYTES, PREFIX, SEED_BYTES};
 use libfuzzer_sys::fuzz_target;
 
 fuzz_target!(|data: &[u8]| {
@@ -19,16 +19,18 @@ fuzz_target!(|data: &[u8]| {
 
     // 🇺🇸 The input as token parts: a valid workspace round-trips, and the derived keys sign verifiably.
     // 🇧🇷 A entrada como partes de token: um workspace válido faz a ida e volta, e as chaves derivadas assinam.
-    if let Some((parts, workspace)) = data.split_at_checked(KEY_ID_BYTES + SEED_BYTES) {
-        let (key_id, seed) = parts.split_at(KEY_ID_BYTES);
+    if let Some((parts, workspace)) = data.split_at_checked(KEY_ID_BYTES + SEED_BYTES + IDENTITY_DIGEST_BYTES) {
+        let (key_id, rest) = parts.split_at(KEY_ID_BYTES);
+        let (seed, digest) = rest.split_at(SEED_BYTES);
         let Ok(workspace) = std::str::from_utf8(workspace) else { return };
-        let Ok(text) = token::encode(key_id, seed, workspace) else { return };
+        let Ok(text) = token::encode(key_id, seed, digest, workspace) else { return };
         let decoded = token::decode(&text).expect("an encoded token decodes");
         assert_eq!(decoded.key_id.as_slice(), key_id);
         assert_eq!(decoded.seed.as_slice(), seed);
+        assert_eq!(decoded.identity_digest.as_slice(), digest);
         assert_eq!(decoded.workspace_id, workspace);
         let keys = Keys::from_seed(seed).expect("any 32 bytes are a seed");
-        let signature = keys.sign(data, false).expect("the enclave signs");
-        assert!(token::verify(keys.ed25519_public(), keys.mldsa65_public(), data, &signature));
+        let signature = keys.sign(Domain::Request, data, false).expect("the enclave signs");
+        assert!(token::verify(Domain::Request, keys.ed25519_public(), keys.mldsa65_public(), data, &signature));
     }
 });
