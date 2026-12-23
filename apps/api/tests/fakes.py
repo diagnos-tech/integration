@@ -82,16 +82,17 @@ def _index(document_id: str, *, resource: str, security_group_id: str, **extra: 
     """
     return DocumentIndex.model_validate(
         {
-            "document_id": document_id,
+            "patient_id": document_id,
             "workspace_id": WORKSPACE_ID,
             "resource": resource,
             "security_group_id": security_group_id,
-            "encrypted_keys": {},
+            "encrypted_summary": {"version": 1, "nonce": "n", "ciphertext": "c"},
+            "security_context": {"value": "ctx", "kid": "k1"},
             "streams": {
                 "data": {
                     "latest_version_id": "v1",
                     "versions": [
-                        {"version_id": "v1", "size": 100, "created_at": "2024-01-01T00:00:00Z", "created_by": "t"}
+                        {"version_id": "v1", "size_bytes": 100, "created_at": "2024-01-01T00:00:00Z", "created_by": "t"}
                     ],
                     "pending_version_id": None,
                 }
@@ -180,7 +181,7 @@ class FakePatients:
     def _flag(self, patient_id: str, **flags: bool) -> DocumentIndex:
         """🇺🇸 Applies a flag to the stored index. 🇧🇷 Aplica uma flag ao índice guardado."""
         current = self._find(patient_id)
-        index = current.index.model_copy(update=flags)
+        index = current.index.model_copy(update={"lifecycle": current.index.lifecycle.model_copy(update=flags)})
         self._by_id[patient_id] = current.model_copy(update={"index": index})
         return index
 
@@ -220,17 +221,17 @@ class FakeExams:
         items = [DocumentListItem[ExamSummary](index=e.index, summary=e.summary) for e in self._by_id.values()]
         return Page(items=items, next_cursor=None)
 
-    def create(self, record: ExamRecord, *, patient_id: str, security_group: str) -> Exam:
-        """🇺🇸 Stores `record`, linking only `patient_id` into the clear `meta`, mirroring `Exams.create`.
+    def create(self, record: ExamRecord, *, patient_id: str, security_group: str | None = None) -> Exam:
+        """🇺🇸 Stores `record` in the patient's group, mirroring `Exams.create`.
 
-        🇧🇷 Guarda `record`, ligando só o `patient_id` ao `meta` em claro, espelhando `Exams.create`.
+        🇧🇷 Guarda `record` no grupo do paciente, espelhando `Exams.create`.
         """
         self.calls.append(("create", {"patient_id": patient_id, "security_group": security_group}))
         if self.raise_on_create is not None:
             raise self.raise_on_create
         self._counter += 1
         exam_id = f"exam_{self._counter}"
-        index = _index(exam_id, resource="exams", security_group_id=security_group, meta={"patient_id": patient_id})
+        index = _index(patient_id, resource="exams", security_group_id=security_group or "sg1", exam_id=exam_id)
         exam = Exam(index=index, record=record, summary=ExamSummary.of(record), version_id="v1")
         self._by_id[exam_id] = exam
         return exam
@@ -258,7 +259,7 @@ class FakeExams:
     def _flag(self, exam_id: str, **flags: bool) -> DocumentIndex:
         """🇺🇸 Applies a flag to the stored index. 🇧🇷 Aplica uma flag ao índice guardado."""
         current = self._find(exam_id)
-        index = current.index.model_copy(update=flags)
+        index = current.index.model_copy(update={"lifecycle": current.index.lifecycle.model_copy(update=flags)})
         self._by_id[exam_id] = current.model_copy(update={"index": index})
         return index
 
@@ -287,7 +288,7 @@ class FakeDiagnos:
     """
 
     workspace_id: str = WORKSPACE_ID
-    account_id: str = "acc_test"
+    key_id: str = "svc_test"
     security_groups: list[str] = field(default_factory=lambda: ["sg1", "sg2"])
     patients: FakePatients = field(default_factory=FakePatients)
     exams: FakeExams = field(default_factory=FakeExams)
@@ -297,9 +298,9 @@ class FakeDiagnos:
     lock_calls: int = 0
 
     def unlock(self) -> None:
-        """🇺🇸 Counts the call; a fake session needs no real enrollment.
+        """🇺🇸 Counts the call; a fake session needs no real token.
 
-        🇧🇷 Conta a chamada; uma sessão falsa não precisa de enrollment de verdade.
+        🇧🇷 Conta a chamada; uma sessão falsa não precisa de token de verdade.
         """
         self.unlock_calls += 1
 

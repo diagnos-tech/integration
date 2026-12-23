@@ -29,8 +29,7 @@ from diagnos.token_store import Keychain, OpenBaoTokenStore, location
 
 from .service_token import DiagnosToken
 from .storage_hosts import DEFAULT_STORAGE_HOSTS, parse_storage_hosts
-from .token import redact_api_token
-from .token_sources import NOT_CONFIGURED, FoundIdentity, explicit, find_identity
+from .token_sources import NOT_CONFIGURED, find_token
 
 DEFAULT_VAULT_URL = "https://vault.diagnos.health"
 DEFAULT_TIMEOUT_SECONDS = 30.0
@@ -40,9 +39,9 @@ _TRUE_VALUES = {"1", "true", "yes"}
 
 
 def _redact_opaque(secret: str) -> str:
-    """🇺🇸 Generic secret redaction (not an `apikey-` string) for `repr`.
+    """🇺🇸 Secret redaction for `repr`.
 
-    🇧🇷 Redação genérica de segredo (não é uma string `apikey-`) para `repr`.
+    🇧🇷 Redação de segredo para `repr`.
     """
     tail = secret[-4:] if len(secret) >= 4 else secret
     return f"…{tail}"
@@ -118,9 +117,6 @@ class Settings:
     🇧🇷 Configuração imutável do SDK, normalmente construída por `from_env`.
     """
 
-    # 🇺🇸 The deprecated `apikey-<jwt>` token (accepted until 2027-04-15); `token` wins when both are set.
-    # 🇧🇷 O token `apikey-<jwt>` obsoleto (aceito até 2027-04-15); `token` vence quando os dois existem.
-    api_token: str | None = None
     vault_url: str = DEFAULT_VAULT_URL
     timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS
     openbao_addr: str | None = None
@@ -161,8 +157,7 @@ class Settings:
 
         `env` defaults to `os.environ` but accepts an explicit mapping so
         tests never have to monkeypatch process-global state. An explicit
-        `token` (a `DiagnosToken`, or its text, or a legacy `apikey-` text)
-        replaces discovery; otherwise `token_sources.py` decides. `keyring`
+        `token` (a `DiagnosToken`, or its text) replaces discovery; otherwise `token_sources.py` decides. `keyring`
         says whether to look in the system keyring — by default only when
         reading the real environment, so an explicit mapping stays hermetic.
 
@@ -170,8 +165,8 @@ class Settings:
 
         `env` usa `os.environ` por padrão, mas aceita um mapeamento explícito
         para os testes nunca precisarem de monkeypatch em estado global do
-        processo. Um `token` explícito (um `DiagnosToken`, o texto dele, ou um
-        texto legado `apikey-`) substitui a descoberta; senão o
+        processo. Um `token` explícito (um `DiagnosToken`, ou o texto dele)
+        substitui a descoberta; senão o
         `token_sources.py` decide. `keyring` diz se procura no chaveiro do
         sistema — por padrão só ao ler o ambiente real, para um mapeamento
         explícito continuar hermético.
@@ -180,23 +175,23 @@ class Settings:
         base = Settings._without_identity(source)
         use_keyring = keyring if keyring is not None else env is None
         if isinstance(token, DiagnosToken):
-            found = FoundIdentity(token=token)
+            found: DiagnosToken | None = token
         elif token is not None:
             try:
-                found = explicit(token, "token= · --token")
+                found = DiagnosToken.parse(token, source="token= · --token")
             finally:
                 del token
         else:
-            found = find_identity(
+            found = find_token(
                 source,
                 vault_url=base.vault_url,
                 keychain=Keychain() if use_keyring else None,
                 openbao=base._openbao_loader(),
                 openbao_location=location(base),
             )
-        if found.token is None and found.api_token is None:
+        if found is None:
             raise ConfigError(NOT_CONFIGURED)
-        return dataclasses.replace(base, token=found.token, api_token=found.api_token)
+        return dataclasses.replace(base, token=found)
 
     def _openbao_loader(self) -> Callable[[], str | None] | None:
         """🇺🇸 Reads the token from OpenBao when `OPENBAO_ADDR` is set. 🇧🇷 Lê o token do OpenBao com `OPENBAO_ADDR`."""
@@ -248,9 +243,8 @@ class Settings:
         🇧🇷 Redigido: os dois tokens são capazes de agir como este workspace / path do OpenBao.
         """
         openbao_token = _redact_opaque(self.openbao_token) if self.openbao_token else None
-        api_token = redact_api_token(self.api_token) if self.api_token else None
         return (
-            f"Settings(token={self.token!r}, api_token={api_token!r}, vault_url={self.vault_url!r}, "
+            f"Settings(token={self.token!r}, vault_url={self.vault_url!r}, "
             f"timeout_seconds={self.timeout_seconds!r}, "
             f"openbao_addr={self.openbao_addr!r}, openbao_token={openbao_token!r}, "
             f"openbao_mount={self.openbao_mount!r}, openbao_path_prefix={self.openbao_path_prefix!r}, "

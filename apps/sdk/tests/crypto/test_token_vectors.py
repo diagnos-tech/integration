@@ -1,20 +1,20 @@
 """🇺🇸 The token vectors through the Python wrappers, plus independent oracles and the copy's provenance.
 
-`vectors/service-account-token-v1.json` is a verbatim copy of the monorepo's
-`packages/security-module/test-vectors/service-account-token-v1.json`
+`vectors/sdk-token-v2.json` is a verbatim copy of the monorepo's
+`packages/security-module/test-vectors/sdk-token-v2.json`
 (spec §3: "the SDK copies the same file and fails if it diverges"). The
 Rust core runs it in `apps/sdk/native/tests/token_vectors.rs`; here the same
-file goes through `DiagnosToken` and the session's AADs, and `cryptography`
+file goes through `DiagnosToken` and the session's AAD, and `cryptography`
 recomputes the HKDF outputs on its own. With `DIAGNOS_MONOREPO` pointing at
 a monorepo checkout, the copy is also compared with its source byte for byte.
 
 🇧🇷 Os vetores do token pelos wrappers Python, mais oráculos independentes e a procedência da cópia.
 
-`vectors/service-account-token-v1.json` é uma cópia literal do
-`packages/security-module/test-vectors/service-account-token-v1.json` do
+`vectors/sdk-token-v2.json` é uma cópia literal do
+`packages/security-module/test-vectors/sdk-token-v2.json` do
 monorepo (spec §3: "o SDK copia o mesmo arquivo e reprova se divergir"). O
 núcleo Rust o roda em `apps/sdk/native/tests/token_vectors.rs`; aqui o mesmo
-arquivo passa pelo `DiagnosToken` e pelos AADs da sessão, e o `cryptography`
+arquivo passa pelo `DiagnosToken` e pelo AAD da sessão, e o `cryptography`
 recalcula as saídas do HKDF por conta própria. Com `DIAGNOS_MONOREPO`
 apontando para um checkout do monorepo, a cópia também é comparada com a
 origem byte a byte.
@@ -31,24 +31,29 @@ import pytest
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
-from diagnos.crypto.envelope import EncryptedPayload
-from diagnos.session.token_session import GROUP_KEY_AAD_PREFIX, SESSION_AAD_PREFIX, group_key_aad, session_aad
+from diagnos.crypto.hybrid import HYBRID_SEAL_INFO, HybridSealed
+from diagnos.session.token_session import SESSION_AAD_PREFIX, session_aad
 from diagnos.transport.service_token import DiagnosToken
 
 from conftest import VECTORS
 
-FILE = VECTORS / "service-account-token-v1.json"
+FILE = VECTORS / "sdk-token-v2.json"
 DATA: dict[str, Any] = json.loads(FILE.read_text(encoding="utf-8"))
-SOURCE = Path("packages/security-module/test-vectors/service-account-token-v1.json")
+SOURCE = Path("packages/security-module/test-vectors")
+"""🇺🇸 Where the reference keeps the files copied here verbatim. 🇧🇷 Onde a referência guarda os arquivos copiados."""
+PUBLISHED = sorted(
+    str(path.relative_to(VECTORS))
+    for path in (FILE, VECTORS / "ed25519-strict.json", *(VECTORS / "envelope").glob("*.json"))
+)
 
 
 def test_constants_are_the_sdks() -> None:
-    """🇺🇸 Prefix, AAD prefixes and the frozen seal label agree with the reference. 🇧🇷 Constantes iguais à referência."""
+    """🇺🇸 Prefix, AAD prefix and the frozen seal label agree with the reference. 🇧🇷 Constantes iguais à referência."""
     constants = DATA["constants"]
-    assert constants["token_prefix"] == "dgn_sk1_"  # noqa: S105 — a format prefix, not a secret
+    assert constants["token_prefix"] == "dgn_sk2_"  # noqa: S105 — a format prefix, not a secret
     assert constants["signature_alg"] == "ed25519+ml-dsa-65"
     assert constants["session_seal_aad_prefix"] == SESSION_AAD_PREFIX
-    assert constants["group_kek_seal_aad_prefix"] == GROUP_KEY_AAD_PREFIX
+    assert constants["hybrid_seal_info"] == HYBRID_SEAL_INFO
 
 
 @pytest.mark.parametrize("vector", DATA["vectors"], ids=[vector["name"] for vector in DATA["vectors"]])
@@ -65,27 +70,22 @@ def test_hkdf_outputs_match_an_independent_implementation(vector: dict[str, Any]
         assert derived.hex() == expected, label
 
 
-def test_both_seals_open_with_the_tokens_pair_and_the_sdks_aads() -> None:
-    """🇺🇸 The SDK's AAD strings are the reference's; the group KEK and the session plaintext come out exactly.
+def test_the_session_seal_opens_with_the_tokens_pair_and_the_sdks_aad() -> None:
+    """🇺🇸 The SDK's AAD string is the reference's, and the session comes out exactly.
 
-    🇧🇷 As strings de AAD do SDK são as da referência; a KEK do grupo e o texto da sessão saem exatamente.
+    🇧🇷 A string de AAD do SDK é a da referência, e a sessão sai exatamente.
     """
-    owner = DATA["vectors"][0]
-    token = DiagnosToken.parse(owner["token"])
-    seals = DATA["seals"]
-    group = seals["group_kek"]
-    assert group_key_aad(token.workspace_id, token.key_id, group["security_group_id"]) == group["aad"]
-    assert session_aad(token.workspace_id, token.key_id) == seals["session"]["aad"]
-    pair = token.keypair()
-    kek = pair.open_secret(EncryptedPayload.from_dict(group["sealed"]), group["aad"])
-    assert bytes(kek.reveal()).hex() == group["kek_hex"]
-    opened = pair.open_session(EncryptedPayload.from_dict(seals["session"]["sealed"]), seals["session"]["aad"])
-    plaintext = json.loads(seals["session"]["plaintext_utf8"])
+    seal = DATA["seals"]["session"]
+    token = DiagnosToken.parse(DATA["vectors"][0]["token"])
+    assert session_aad(token.workspace_id, token.key_id) == seal["aad"]
+    opened = token.keypair().open_session(HybridSealed.from_dict(seal["sealed"]), seal["aad"])
+    plaintext = json.loads(seal["plaintext_utf8"])
     assert (opened.session_id, opened.expires_at) == (plaintext["session_id"], plaintext["expires_at"])
 
 
 @pytest.mark.skipif(not os.environ.get("DIAGNOS_MONOREPO"), reason="DIAGNOS_MONOREPO not set · não definida")
-def test_the_copy_is_byte_for_byte_the_monorepos_file() -> None:
-    """🇺🇸 The vendored vectors equal the reference's current file. 🇧🇷 A cópia é igual ao arquivo atual."""
-    source = Path(os.environ["DIAGNOS_MONOREPO"]) / SOURCE
-    assert source.read_bytes() == FILE.read_bytes()
+@pytest.mark.parametrize("name", PUBLISHED)
+def test_the_copies_are_byte_for_byte_the_monorepos_files(name: str) -> None:
+    """🇺🇸 The vendored vectors equal the reference's current files. 🇧🇷 As cópias são iguais aos arquivos atuais."""
+    source = Path(os.environ["DIAGNOS_MONOREPO"]) / SOURCE / name
+    assert source.read_bytes() == (VECTORS / name).read_bytes()

@@ -7,12 +7,12 @@ from __future__ import annotations
 
 import builtins
 import os
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Iterable, Iterator
 from typing import TYPE_CHECKING, BinaryIO
 
 from diagnos.crypto import EntropyMixer
-from diagnos.models import DriveNode, Page
-from diagnos.session.keyring import Keyring
+from diagnos.models import DriveNode, FileMetadata, Page
+from diagnos.resources._key_chain import KeyChain
 
 from ._nodes import DEFAULT_PAGE_SIZE, UploadInput, _Nodes
 from ._source import UploadSource
@@ -39,6 +39,10 @@ class _Reading:
     def name_of(self, node: DriveNode) -> str:
         """🇺🇸 Opens the node's sealed file name. 🇧🇷 Abre o nome de arquivo selado do nó."""
         return self._nodes.name_of(node)
+
+    def metadata_of(self, node: DriveNode) -> FileMetadata:
+        """🇺🇸 Opens the node's sealed name and MIME type. 🇧🇷 Abre o nome e o tipo MIME selados do nó."""
+        return self._nodes.metadata_of(node)
 
     def iter_download(self, node_id: str) -> Iterator[bytes]:
         """🇺🇸 Downloads and decrypts one file lazily, a chunk at a time. 🇧🇷 Baixa e decifra um arquivo aos pedaços."""
@@ -113,15 +117,27 @@ class Drive(_Reading):
         *,
         name: str | None = None,
         mime_type: str | None = None,
+        patient_id: str | None = None,
         exam_id: str | None = None,
         parent_id: str | None = None,
     ) -> DriveNode:
         """🇺🇸 Uploads one file; `name` defaults to the path's file name, `mime_type` to a guess from it.
 
+        `patient_id` makes it that patient's file; `exam_id`, an attachment
+        of that exam (PDF, DICOM, image or video) and so of its patient.
+        Without either it belongs to the group.
+
         🇧🇷 Sobe um arquivo; `name` é, por padrão, o nome do arquivo do path, e `mime_type` um palpite por ele.
+
+        `patient_id` faz dele um arquivo desse paciente; `exam_id`, um anexo
+        desse exame (PDF, DICOM, imagem ou vídeo) e portanto do paciente dele.
+        Sem nenhum dos dois ele é do grupo.
         """
         [node] = self.upload_many(
-            [UploadSource(source, name=name, mime_type=mime_type)], exam_id=exam_id, parent_id=parent_id
+            [UploadSource(source, name=name, mime_type=mime_type)],
+            patient_id=patient_id,
+            exam_id=exam_id,
+            parent_id=parent_id,
         )
         return node
 
@@ -129,29 +145,42 @@ class Drive(_Reading):
         self,
         sources: Iterable[UploadInput],
         *,
+        patient_id: str | None = None,
         exam_id: str | None = None,
         parent_id: str | None = None,
     ) -> builtins.list[DriveNode]:
-        """🇺🇸 Uploads a batch (reserved 100 at a time), optionally linked to an exam or placed in a folder.
+        """🇺🇸 Uploads a batch (reserved 100 at a time) to one place: see `upload` for what each argument means.
 
-        🇧🇷 Sobe um lote (reservado de 100 em 100), opcionalmente ligado a um exame ou dentro de uma pasta.
+        🇧🇷 Sobe um lote (reservado de 100 em 100) para um lugar só: ver `upload` para o que cada argumento significa.
         """
         return self._nodes.upload_many(
-            sources, security_group=self._security_group_id, exam_id=exam_id, parent_id=parent_id
+            sources,
+            security_group=self._security_group_id,
+            patient_id=patient_id,
+            exam_id=exam_id,
+            parent_id=parent_id,
         )
 
-    def create_folder(self, name: str, *, parent_id: str | None = None) -> str:
+    def create_folder(self, name: str, *, patient_id: str | None = None, parent_id: str | None = None) -> str:
         """🇺🇸 Creates a folder and returns its node id — pass it as `parent_id` to upload into it.
+
+        A folder and what goes in it share one owner: pass the same
+        `patient_id` to both.
 
         The vault cannot tell two folder names apart (it only sees
         ciphertext), so calling this twice creates two folders.
 
         🇧🇷 Cria uma pasta e devolve o id do nó — passe-o como `parent_id` para subir dentro dela.
 
+        Uma pasta e o que vai dentro dela têm um dono só: passe o mesmo
+        `patient_id` para os dois.
+
         O cofre não distingue dois nomes de pasta (só vê ciphertext), então
         chamar isto duas vezes cria duas pastas.
         """
-        return self._nodes.create_folder(name, security_group=self._security_group_id, parent_id=parent_id)
+        return self._nodes.create_folder(
+            name, security_group=self._security_group_id, patient_id=patient_id, parent_id=parent_id
+        )
 
 
 class Drives(_Reading):
@@ -163,13 +192,11 @@ class Drives(_Reading):
     def __init__(
         self,
         transport: VaultTransport,
-        keyring_provider: Callable[[], Keyring],
+        keys: KeyChain,
         entropy: EntropyMixer,
-        *,
-        workspace_id: str,
     ) -> None:
         """🇺🇸 One `_Nodes` engine shared by every `Drive` it hands out. 🇧🇷 Um motor `_Nodes` compartilhado."""
-        self._nodes = _Nodes(transport, keyring_provider, entropy, workspace_id=workspace_id)
+        self._nodes = _Nodes(transport, keys, entropy)
 
     def drive(self, security_group_id: str) -> Drive:
         """🇺🇸 The files of one security group. 🇧🇷 Os arquivos de um security group."""

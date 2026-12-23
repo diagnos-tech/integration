@@ -60,6 +60,7 @@ class _StorageMixin:
     _signed_sizes: dict[str, int]
     put_requests: list[httpx.Request]
     get_requests: list[httpx.Request]
+    multipart_requests: list[httpx.Request]
 
     def _object_url(self, key: str) -> str:
         """🇺🇸 A stable, opaque presigned-looking URL for one storage key.
@@ -68,7 +69,7 @@ class _StorageMixin:
         """
         return f"https://storage.diagnosusercontent.com/objects/{key}"
 
-    def _signed_upload(self, url: str, size: int) -> dict[str, Any]:
+    def _signed_upload(self, url: str, size: int, fixed: dict[str, str] | None = None) -> dict[str, Any]:
         """🇺🇸 `SignedUploadResponse`: the size is locked into the URL; SSE-C names ride alongside.
 
         🇧🇷 `SignedUploadResponse`: o tamanho fica travado na URL; os nomes de SSE-C vão junto.
@@ -77,7 +78,7 @@ class _StorageMixin:
         return {
             "url": url,
             "method": "PUT",
-            "headers": {"content-length": str(size), _SSE_C_ALGORITHM_HEADER: "AES256"},
+            "headers": {"content-length": str(size), _SSE_C_ALGORITHM_HEADER: "AES256", **(fixed or {})},
             "client_headers": list(_SSE_C_CLIENT_HEADERS),
             "expires_at": 9_999_999_999,
         }
@@ -96,16 +97,18 @@ class _StorageMixin:
     def handle_storage(self, request: httpx.Request) -> httpx.Response:
         """🇺🇸 A `PUT`/`GET` against a presigned R2 URL, with R2's rules for size and SSE-C.
 
-        A `PUT` must match the size the URL was signed for; an SSE-C key must
-        match its MD5; a `GET` must present the same SSE-C key the object was
-        written with (or none, if none) — R2 answers `400` otherwise.
+        A `PUT` must match the size the URL was signed for and carry an SSE-C
+        key that matches its MD5; `If-None-Match: *` never overwrites; a `GET`
+        must present the same SSE-C key the object was written with — R2
+        answers `400` otherwise. `POST …?uploads` opens a multipart upload.
 
         🇧🇷 Um `PUT`/`GET` contra uma URL pré-assinada do R2, com as regras do R2 para tamanho e SSE-C.
 
-        Um `PUT` precisa bater com o tamanho assinado; uma chave de SSE-C
-        precisa bater com o MD5 dela; um `GET` precisa apresentar a mesma
-        chave de SSE-C com que o objeto foi gravado (ou nenhuma, se nenhuma)
-        — o R2 responde `400` do contrário.
+        Um `PUT` precisa bater com o tamanho assinado e levar uma chave de
+        SSE-C que bate com o MD5 dela; `If-None-Match: *` nunca regrava; um
+        `GET` precisa apresentar a mesma chave de SSE-C com que o objeto foi
+        gravado — o R2 responde `400` do contrário. `POST …?uploads` abre um
+        upload multipart.
         """
         url = str(request.url)
         sse_key = _sse_c_key_of(request)
@@ -116,6 +119,10 @@ class _StorageMixin:
             signed = self._signed_sizes.get(url)
             if signed is not None and signed != len(request.content):
                 return httpx.Response(403)
+            if sse_key is None:
+                return httpx.Response(400)
+            if request.headers.get("if-none-match") == "*" and url in self._objects:
+                return httpx.Response(412)
             self._objects[url] = request.content
             self._sse_keys[url] = sse_key  # type: ignore[assignment]
             etag = f'"{secrets.token_hex(8)}"'
@@ -128,4 +135,10 @@ class _StorageMixin:
             if self._sse_keys.get(url) != sse_key:
                 return httpx.Response(400)
             return httpx.Response(200, content=data)
+        if request.method == "POST" and request.url.query == b"uploads":
+            if sse_key is None or not request.headers.get("authorization", "").startswith("AWS4-HMAC-SHA256 "):
+                return httpx.Response(403)
+            self.multipart_requests.append(request)
+            upload_id = f"mpu_{len(self.multipart_requests)}"
+            return httpx.Response(200, text=f"<R><UploadId>{upload_id}</UploadId></R>")
         raise AssertionError(f"FakeVault: unexpected storage method {request.method}")

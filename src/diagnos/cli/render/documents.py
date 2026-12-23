@@ -3,7 +3,7 @@
 By default the table (`render_index_table`) shows only `DocumentIndex`
 fields — ids, dates, group, version counts — the same anonymous metadata the
 vault itself can see. Names (or exam titles) appear only with `--summary`,
-decrypted from each row's sealed `encrypted_index`; full content appears
+decrypted from each row's sealed `encrypted_summary`; full content appears
 only in the panel (`render_patient`/`render_exam`), because a caller asked
 for one document with `get`. A terminal is a shared screen and a scrollback
 buffer: clinical data is printed on request, never as a side effect.
@@ -13,7 +13,7 @@ buffer: clinical data is printed on request, never as a side effect.
 Por padrão a tabela (`render_index_table`) mostra só campos de
 `DocumentIndex` — ids, datas, grupo, contagem de versões — o mesmo metadado
 anônimo que o próprio cofre enxerga. Nomes (ou títulos de exame) só
-aparecem com `--summary`, decifrados do `encrypted_index` selado de cada
+aparecem com `--summary`, decifrados do `encrypted_summary` selado de cada
 linha; o conteúdo completo só aparece no painel (`render_patient`/
 `render_exam`), porque quem chamou pediu um documento com `get`. Um
 terminal é uma tela compartilhada e um histórico de rolagem: dado clínico é
@@ -138,19 +138,21 @@ def _address(address: PatientAddress | None) -> str | None:
 def render_patient(console: Console, patient: Patient, *, json_output: bool) -> None:
     """🇺🇸 The decrypted `PatientRecord`, in a panel — content only ever printed on explicit request (`get`).
 
-    Identity documents are listed by name only: their values are sealed by
-    the vault and opening one is an audited operation of the web app.
+    Identity documents are listed by name only: the values are in `--json`,
+    for whoever asks for them, not on a shared screen.
 
     🇧🇷 O `PatientRecord` decifrado, num painel — conteúdo só é impresso sob pedido explícito (`get`).
 
-    Documentos de identidade aparecem só pelo nome: os valores são selados
-    pelo cofre e abrir um é uma operação auditada do app web.
+    Documentos de identidade aparecem só pelo nome: os valores estão no
+    `--json`, para quem os pede, não numa tela compartilhada.
     """
     if json_output:
         print_json(patient)
         return
     record = patient.record
-    identifiers = ", ".join(f"{item.name} (sealed · selado)" for item in record.identifiers or []) or None
+    identifiers = (
+        ", ".join(f"{item.name} (--json shows it · --json mostra)" for item in record.identifiers or []) or None
+    )
     record_panel(
         console,
         f"Patient · Paciente {patient.id}",

@@ -6,7 +6,7 @@ wire (`model_validate`) or is about to go on it (`model_dump_json`), and
 pydantic is what turns "the vault sent a dict" into "either a typed object or
 a `ValidationError` that names the exact field" without the SDK writing that
 check by hand for every resource. Nothing here ever holds key material — a
-`Patient`/`Exam` wraps an already-*decrypted* record, but the DEK that opened
+`Patient`/`Exam` wraps an already-*decrypted* record, but the key that opened
 it lives only in the `Keyring` (`session/keyring.py`) and is never a field on
 any of these models, so a stray `repr()`, log line or `model_dump()` of one
 of these objects can never leak a secret.
@@ -18,9 +18,7 @@ parsing/writing) are the foundation; `_index.py` is the vault's own
 bookkeeping (streams, versions, drafts, pagination); `_patients.py`/
 `_exams.py` hold each domain's sealed record and summary; `_opened.py`
 composes an index with a decrypted record into `Patient`/`Exam`; `_drives.py`
-is the unrelated drive-node domain (`docs/PROTOCOL.md §9`). Every name a
-caller could import from `diagnos.models` before this split is re-exported
-here unchanged.
+is the unrelated drive-node domain (`docs/PROTOCOL.md §9`).
 
 🇧🇷 As formas tipadas que uma aplicação de fato guarda: documentos, registros,
 nós de drive, páginas.
@@ -31,7 +29,7 @@ mão: a superfície externa inteira do SDK é dado que acabou de chegar do fio
 que transforma "o cofre mandou um dict" em "ou um objeto tipado ou um
 `ValidationError` que nomeia o campo exato" sem o SDK escrever essa checagem
 à mão para cada recurso. Nada aqui guarda material de chave — um
-`Patient`/`Exam` embrulha um registro já *decifrado*, mas a DEK que o abriu
+`Patient`/`Exam` embrulha um registro já *decifrado*, mas a chave que o abriu
 vive só no `Keyring` (`session/keyring.py`) e nunca é campo de nenhum destes
 modelos, então um `repr()`, linha de log ou `model_dump()` acidental de um
 destes objetos jamais consegue vazar um segredo.
@@ -44,8 +42,7 @@ controle que o próprio cofre mantém (fluxos, versões, rascunhos, paginação)
 `_patients.py`/`_exams.py` guardam o registro selado e o resumo de cada
 domínio; `_opened.py` compõe um índice com um registro decifrado em
 `Patient`/`Exam`; `_drives.py` é o domínio à parte de nó de drive
-(`docs/PROTOCOL.md §9`). Todo nome que quem chama pudesse importar de
-`diagnos.models` antes desta divisão é reexportado aqui sem mudanças.
+(`docs/PROTOCOL.md §9`).
 """
 
 from __future__ import annotations
@@ -56,15 +53,17 @@ from ._drives import (
     DriveNodeKind,
     DriveNodeStatus,
     DriveUploadMode,
-    OptimizedVariant,
-    SecurityContext,
+    FileMetadata,
+    MultipartCreate,
     StagedNode,
 )
 from ._exams import ExamRecord, ExamSummary
 from ._index import (
     DocumentDraft,
     DocumentIndex,
+    DocumentLifecycle,
     DocumentListItem,
+    DocumentReport,
     DocumentStream,
     DocumentVersion,
     Page,
@@ -83,6 +82,7 @@ from ._patients import (
     PersonalIdentifier,
     RaceIdentity,
 )
+from ._sealed import Envelope, SecurityContext
 from ._shared import TYPO_CUTOFF, vault_context
 from ._temporal import IsoInstant
 
@@ -104,6 +104,8 @@ __all__ = [
     "BiologicalSex",
     "DocumentDraft",
     "DocumentIndex",
+    "DocumentLifecycle",
+    "DocumentReport",
     "DocumentListItem",
     "DocumentStream",
     "DocumentVersion",
@@ -112,13 +114,15 @@ __all__ = [
     "DriveNodeKind",
     "DriveNodeStatus",
     "DriveUploadMode",
+    "Envelope",
     "Exam",
     "ExamListItem",
     "ExamRecord",
     "ExamSummary",
+    "FileMetadata",
     "GenderIdentity",
     "IsoInstant",
-    "OptimizedVariant",
+    "MultipartCreate",
     "Page",
     "Patient",
     "PatientAddress",

@@ -5,7 +5,7 @@
 `resources/` builds a request (a wrong path, a missing field, a `content-length` that does not match
 the body it sends) shows up as a real HTTP-shaped failure, the same way it would against the vault. The
 document half follows `routes/factories/versionedDocuments.ts` and `services/documents/store.ts` rule
-for rule: stream-aware paths, the singular `security_group_id`, required `encrypted_index`, a signed
+for rule: stream-aware paths, the singular `security_group_id`, required `encrypted_summary`, a signed
 `PUT` locked to the declared size, one pending slot per stream, patch-only reservations,
 `expected_latest_version_id`, and the draft head. `Keyring`s in these tests are built by hand with
 known group keys — the whole point of `resources/` is that it never invents keys of its own.
@@ -23,7 +23,7 @@ file: only the names re-exported below are public.
 com o corpo que manda) aparecer como uma falha HTTP de verdade, do mesmo jeito que apareceria contra o
 cofre. A metade de documentos segue `routes/factories/versionedDocuments.ts` e
 `services/documents/store.ts` regra por regra: paths cientes de fluxo, `security_group_id` no singular,
-`encrypted_index` obrigatório, `PUT` assinado travado no tamanho declarado, um slot pendente por fluxo,
+`encrypted_summary` obrigatório, `PUT` assinado travado no tamanho declarado, um slot pendente por fluxo,
 reservas só de patch, `expected_latest_version_id` e a cabeça de rascunho. Os `Keyring`s destes testes
 são montados à mão com chaves de grupo conhecidas — o ponto inteiro de `resources/` é nunca inventar
 chave própria.

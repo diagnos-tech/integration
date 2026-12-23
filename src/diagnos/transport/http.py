@@ -42,7 +42,7 @@ from ._retry import MAX_RATE_LIMIT_RETRIES, SERVER_ERROR_BACKOFF_SECONDS, rate_l
 from ._send import _SendMixin
 from .config import Settings
 from .envelope import unwrap_result
-from .identity import RequestIdentity
+from .service_token import DiagnosToken
 from .storage import _StorageMixin
 from .timesync import ClockSync
 
@@ -86,7 +86,7 @@ class VaultTransport(_StorageMixin, _SendMixin):
     def __init__(
         self,
         settings: Settings,
-        identity: RequestIdentity,
+        identity: DiagnosToken,
         *,
         session_keys: Callable[[], SessionKeys | None],
         on_seed: Callable[[SecretBox], None] | None = None,
@@ -101,10 +101,10 @@ class VaultTransport(_StorageMixin, _SendMixin):
         🇧🇷 Envolve `settings`/`identity` com os callbacks e clients de que uma sessão viva precisa.
         """
         # 🇺🇸 `session_keys` is a callback, not a value, because the keys can
-        # rotate (re-enrollment, seed-derived refresh) after this transport is
+        # change (a renewed session) after this transport is
         # built; the transport must always ask for the current ones.
         # 🇧🇷 `session_keys` é um callback, não um valor, porque as chaves podem
-        # rotacionar (novo enrollment, refresh via semente) depois do
+        # mudar (uma sessão renovada) depois do
         # transporte pronto; ele sempre precisa pedir as atuais.
         self._settings = settings
         self._identity = identity
@@ -197,7 +197,7 @@ class VaultTransport(_StorageMixin, _SendMixin):
         `SignatureTimestampSkew`) exists precisely because *reusing* a
         `(timestamp, nonce)` pair is what got rejected in the first place.
         A `SessionNotFound` is retried once when the session owner could
-        open a new session (a token can; the legacy one needs a human).
+        open a new session.
 
         🇧🇷 Envia uma chamada de API, retentando os casos que `docs/PROTOCOL.md §12` diz serem seguros.
 
@@ -206,7 +206,7 @@ class VaultTransport(_StorageMixin, _SendMixin):
         `SignatureTimestampSkew`) existe justamente porque *reusar* um par
         `(timestamp, nonce)` foi o que foi rejeitado da primeira vez. Um
         `SessionNotFound` é retentado uma vez quando o dono da sessão
-        conseguiu abrir outra (um token consegue; o legado precisa de pessoa).
+        conseguiu abrir outra.
         """
         body = _encode_json_body(json)
         headers: dict[str, str] = {}

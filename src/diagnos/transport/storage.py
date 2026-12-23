@@ -23,14 +23,22 @@ que um self-type explícito seja um *supertipo* da classe que o define, e
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable, Iterator, Mapping
-from typing import Protocol
+from html import unescape
+from typing import TYPE_CHECKING, Final, Protocol
 
 import httpx
 
-from diagnos.errors import VaultError
+from diagnos.errors import ProtocolError, VaultError
 
+from .sigv4 import signed_headers
 from .storage_hosts import require_storage_host
+
+if TYPE_CHECKING:
+    from diagnos.models import MultipartCreate
+
+_UPLOAD_ID: Final = re.compile(r"<UploadId>([^<]+)</UploadId>")
 
 
 class _StorageHost(Protocol):
@@ -93,6 +101,34 @@ class _StorageMixin:
         with self._storage_client.stream("GET", url, headers=dict(headers) if headers else None) as response:
             _raise_for_storage_error(response)
             yield from response.iter_bytes()
+
+    def open_multipart(self: _StorageHost, permission: MultipartCreate, headers: Mapping[str, str]) -> str:
+        """🇺🇸 `CreateMultipartUpload`, signed here with the vault's temporary credential; returns the upload id.
+
+        `headers` are the SSE-C ones: storage binds the whole upload to that key.
+
+        🇧🇷 `CreateMultipartUpload`, assinado aqui com a credencial temporária do cofre; devolve o id do upload.
+
+        `headers` são os de SSE-C: o armazenamento prende o upload inteiro a essa chave.
+        """
+        require_storage_host(permission.url, self._storage_hosts)
+        url = httpx.URL(permission.url)
+        signed = signed_headers(
+            url,
+            {**permission.headers, **headers},
+            region=permission.region,
+            access_key_id=permission.access_key_id,
+            secret_access_key=permission.secret_access_key,
+            session_token=permission.session_token,
+        )
+        response = self._storage_client.post(url, headers=signed)
+        _raise_for_storage_error(response)
+        found = _UPLOAD_ID.search(response.text)
+        if found is None:
+            raise ProtocolError(
+                "🇺🇸 storage opened no multipart upload. 🇧🇷 o armazenamento não abriu o upload multipart."
+            )
+        return unescape(found.group(1))
 
 
 def _raise_for_storage_error(response: httpx.Response) -> None:

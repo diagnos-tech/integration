@@ -17,11 +17,22 @@ import secrets
 
 import pytest
 
-from diagnos.crypto.content import derive_content_key
+from diagnos.crypto import labels
+from diagnos.crypto.encoding import b64url_encode
 from diagnos.crypto.entropy import EntropyMixer
-from diagnos.crypto.envelope import EncryptedPayload, decrypt_content, encrypt_content, unwrap_key, wrap_key
-from diagnos.crypto.hybrid import HybridKeyPair, open_hybrid, seal_hybrid
-from diagnos.crypto.keys import derive_sse_c_key, sse_c_headers
+from diagnos.crypto.envelope import (
+    AeadEnvelope,
+    Binding,
+    open_body,
+    open_json,
+    seal_body,
+    seal_json,
+    sealed_body_size,
+    unwrap_key,
+    wrap_key,
+)
+from diagnos.crypto.hybrid import HybridKeyPair, HybridSealed, seal_hybrid
+from diagnos.crypto.keys import sse_c_headers
 from diagnos.crypto.secretstream import (
     ABYTES,
     CHUNK_SIZE,
@@ -31,108 +42,143 @@ from diagnos.crypto.secretstream import (
     encrypt_stream,
     encrypted_size,
 )
-from diagnos.crypto.secure import SecureError
+from diagnos.crypto.secure import SecretBox, SecureError
+from diagnos.crypto.segments import decrypt_object, encrypt_segment, object_size
 from diagnos.errors import CryptoError
+
+CONTEXT = b64url_encode(bytes(32))
+"""🇺🇸 A well-formed `security_context`. 🇧🇷 Um `security_context` bem formado."""
+PLACE = labels.document_key("ws", "pat", "exam", CONTEXT)
+
 
 # --- envelope.py ---
 
 
-def test_wrap_key_unwrap_key_roundtrip() -> None:
-    """🇺🇸 `unwrap_key(wrap_key(...))` returns the original plaintext, born inside a `SecretBox`.
-
-    🇧🇷 `unwrap_key(wrap_key(...))` devolve o texto claro original, nascido dentro de um `SecretBox`.
-    """
-    wrapping_key = secrets.token_bytes(32)
-    plaintext = secrets.token_bytes(32)
-    payload = wrap_key(wrapping_key, plaintext, "imgexam-patient-dek-v1")
-    unwrapped = unwrap_key(wrapping_key, payload, "imgexam-patient-dek-v1")
-    assert bytes(unwrapped.reveal()) == plaintext
+def test_a_wrapped_key_opens_to_the_same_key_inside_a_box() -> None:
+    """🇺🇸 `unwrap_key(wrap_key(...))` gives the key back, born inside a `SecretBox`. 🇧🇷 A chave volta numa caixa."""
+    parent, key = SecretBox.random(32), SecretBox.random(32)
+    assert unwrap_key(parent, PLACE, wrap_key(parent, PLACE, key)) == key
 
 
-def test_encrypt_content_decrypt_content_roundtrip() -> None:
-    """🇺🇸 Same as above, for the content-encryption pair. 🇧🇷 O mesmo, para o par de cifragem de conteúdo."""
-    dek = secrets.token_bytes(32)
-    plaintext = b'{"legal_name":"Joana"}'
-    payload = encrypt_content(dek, plaintext, "imgexam-patient-record-v1")
-    assert decrypt_content(dek, payload, "imgexam-patient-record-v1") == plaintext
+@pytest.mark.parametrize("size", [0, 1, 255, 256, 257, 5000])
+def test_a_sealed_summary_opens_and_hides_its_size(size: int) -> None:
+    """🇺🇸 Both forms round-trip, and the body's size is known before sealing. 🇧🇷 O tamanho é sabido antes de selar."""
+    key, plaintext = SecretBox.random(32), secrets.token_bytes(size)
+    summary = labels.patient_summary("ws", "pat", CONTEXT)
+    assert open_json(key, summary, seal_json(key, summary, plaintext)) == plaintext
+    body = seal_body(key, summary, plaintext)
+    assert open_body(key, summary, body) == plaintext
+    assert len(body) == sealed_body_size(size, labels.SUMMARY_PADDING)
+    assert sealed_body_size(1, labels.SUMMARY_PADDING) == sealed_body_size(200, labels.SUMMARY_PADDING)
 
 
-def test_unwrap_key_wrong_key_raises_crypto_error() -> None:
-    """🇺🇸 A wrong wrapping key must fail closed, never return garbage.
-
-    🇧🇷 Uma chave de embrulho errada precisa falhar fechado, nunca devolver lixo.
-    """
-    payload = wrap_key(secrets.token_bytes(32), b"secret", "imgexam-patient-dek-v1")
+@pytest.mark.parametrize(
+    "elsewhere",
+    [
+        labels.document_key("ws2", "pat", "exam", CONTEXT),
+        labels.document_key("ws", "pat2", "exam", CONTEXT),
+        labels.document_key("ws", "pat", "exam2", CONTEXT),
+        labels.document_key("ws", "pat", "exam", b64url_encode(b"\x01" * 32)),
+        labels.patient_file_key("ws", "pat", "exam", CONTEXT),
+    ],
+    ids=["workspace", "patient", "exam", "context", "purpose"],
+)
+def test_an_envelope_opens_in_its_place_only(elsewhere: Binding) -> None:
+    """🇺🇸 Changing any one id, the context or the purpose is a `CryptoError`. 🇧🇷 Mudar qualquer um deles falha."""
+    parent = SecretBox.random(32)
+    wrapped = wrap_key(parent, PLACE, SecretBox.random(32))
     with pytest.raises(CryptoError):
-        unwrap_key(secrets.token_bytes(32), payload, "imgexam-patient-dek-v1")
-
-
-def test_unwrap_key_wrong_info_raises_crypto_error() -> None:
-    """🇺🇸 `info` is domain separation — the wrong purpose string must not open it.
-
-    🇧🇷 `info` é separação de domínio — a string de propósito errada não pode abrir.
-    """
-    wrapping_key = secrets.token_bytes(32)
-    payload = wrap_key(wrapping_key, b"secret", "imgexam-patient-dek-v1")
+        unwrap_key(parent, elsewhere, wrapped)
     with pytest.raises(CryptoError):
-        unwrap_key(wrapping_key, payload, "imgexam-exam-dek-v1")
+        unwrap_key(SecretBox.random(32), PLACE, wrapped)
 
 
-def test_encrypted_payload_from_dict_requires_all_fields() -> None:
-    """🇺🇸 A malformed payload must raise `CryptoError`, not `KeyError`.
-
-    🇧🇷 Um payload malformado precisa lançar `CryptoError`, não `KeyError`.
-    """
+@pytest.mark.parametrize(
+    "raw",
+    [
+        {"nonce": "a", "ciphertext": "b"},
+        {"version": 2, "nonce": "a", "ciphertext": "b"},
+        {"version": 1, "nonce": 1, "ciphertext": "b"},
+        {"version": 1, "nonce": "a"},
+    ],
+    ids=["no_version", "other_version", "not_text", "missing"],
+)
+def test_an_envelope_of_another_shape_is_refused(raw: dict[str, object]) -> None:
+    """🇺🇸 `CryptoError`, never `KeyError` or a silent coercion. 🇧🇷 `CryptoError`, nunca `KeyError` nem conversão."""
     with pytest.raises(CryptoError):
-        EncryptedPayload.from_dict({"salt": "a", "nonce": "b"})
+        AeadEnvelope.from_dict(raw)
 
 
-def test_encrypted_payload_to_dict_from_dict_roundtrip() -> None:
-    """🇺🇸 `from_dict(to_dict(x)) == x`. 🇧🇷 `from_dict(to_dict(x)) == x`."""
-    payload = EncryptedPayload(salt="s", nonce="n", ciphertext="c")
-    assert EncryptedPayload.from_dict(payload.to_dict()) == payload
+def test_ids_are_checked_before_they_bind_anything() -> None:
+    """🇺🇸 An empty id, a separator, a short context, generation 0: refused. 🇧🇷 Id vazio, separador, geração 0: não."""
+    for build in (
+        lambda: labels.patient_summary("ws", "", CONTEXT),
+        lambda: labels.patient_summary("ws", "a/b", CONTEXT),
+        lambda: labels.patient_summary("ws", "pat", "short"),
+        lambda: labels.patient_key("ws", "sg", "pat", 0, CONTEXT),
+    ):
+        with pytest.raises(CryptoError):
+            build()
 
 
-def test_encrypted_payload_from_dict_rejects_non_string_fields() -> None:
-    """🇺🇸 A field present but not a string (a number, a list) is rejected, not silently coerced.
-
-    🇧🇷 Um campo presente mas que não é string (um número, uma lista) é rejeitado, não convertido em silêncio.
-    """
-    with pytest.raises(CryptoError):
-        EncryptedPayload.from_dict({"salt": "a", "nonce": 123, "ciphertext": "c"})
+# --- segments.py ---
 
 
-def test_encrypted_payload_decode_rejects_invalid_b64url() -> None:
-    """🇺🇸 A field that is a string but not valid b64url fails at `decode()`, not with a bare `binascii.Error`.
+@pytest.mark.parametrize("size", [0, 1, 70_000])
+def test_an_object_of_one_segment_round_trips(size: int) -> None:
+    """🇺🇸 The declared size is exact and any network split opens. 🇧🇷 O tamanho é exato e qualquer corte abre."""
+    key, plaintext = SecretBox.random(32), secrets.token_bytes(size)
+    sealed = encrypt_segment(key, b"ad", plaintext, 0, 1)
+    assert len(sealed) == object_size(size)
+    pieces = [sealed[i : i + 777] for i in range(0, len(sealed), 777)]
+    assert b"".join(decrypt_object(key, b"ad", pieces, len(sealed))) == plaintext
 
-    🇧🇷 Um campo que é string mas não é b64url válido falha em `decode()`, não com um `binascii.Error` cru.
-    """
-    payload = EncryptedPayload(salt="not base64url!!", nonce="n", ciphertext="c")
-    with pytest.raises(CryptoError):
-        payload.decode()
+
+def test_an_object_cut_or_padded_does_not_open() -> None:
+    """🇺🇸 Missing bytes, extra bytes, another object's data: refused. 🇧🇷 Bytes a menos, a mais, de outro objeto: não."""
+    key = SecretBox.random(32)
+    sealed = encrypt_segment(key, b"ad", b"exam", 0, 1)
+    for ad, body in ((b"ad", sealed[:-1]), (b"ad", sealed + b"x"), (b"other", sealed)):
+        with pytest.raises(CryptoError):
+            b"".join(decrypt_object(key, ad, [body], len(sealed)))
 
 
 # --- hybrid.py ---
 
 
-def test_seal_hybrid_open_hybrid_roundtrip() -> None:
+def test_a_hybrid_seal_opens_for_its_recipient() -> None:
     """🇺🇸 A freshly generated keypair can open what was sealed to its public keys.
 
     🇧🇷 Um par gerado na hora consegue abrir o que foi selado para as chaves públicas dele.
     """
     keypair = HybridKeyPair.generate()
     plaintext = b'{"session_id":"sess-1"}'
-    sealed = seal_hybrid(keypair.x25519_public, keypair.mlkem768_public, plaintext, aad="enrollment-1")
-    assert open_hybrid(keypair, sealed, aad="enrollment-1") == plaintext
+    sealed = seal_hybrid(keypair.x25519_public, keypair.mlkem768_public, plaintext, aad="place-1")
+    assert keypair.open(sealed, "place-1") == plaintext
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        {"salt": "a", "nonce": "b"},
+        {"salt": "a", "nonce": 1, "ciphertext": "c"},
+        {"salt": "!!", "nonce": "b", "ciphertext": "c"},
+    ],
+    ids=["missing", "not_text", "not_base64url"],
+)
+def test_a_malformed_seal_is_a_crypto_error(raw: dict[str, object]) -> None:
+    """🇺🇸 Never a `KeyError` or a bare `binascii.Error`. 🇧🇷 Nunca um `KeyError` nem um `binascii.Error` cru."""
+    with pytest.raises(CryptoError):
+        HybridSealed.from_dict(raw).decode()
 
 
 def test_open_hybrid_wrong_keypair_raises_crypto_error() -> None:
     """🇺🇸 A seal only opens under the keypair it was addressed to. 🇧🇷 Um selo só abre sob o par a que foi endereçado."""
     recipient = HybridKeyPair.generate()
     other = HybridKeyPair.generate()
-    sealed = seal_hybrid(recipient.x25519_public, recipient.mlkem768_public, b"data", aad="enrollment-1")
+    sealed = seal_hybrid(recipient.x25519_public, recipient.mlkem768_public, b"data", aad="place-1")
     with pytest.raises(CryptoError):
-        open_hybrid(other, sealed, aad="enrollment-1")
+        other.open(sealed, "place-1")
 
 
 def test_from_secrets_reproduces_generate_public_keys() -> None:
@@ -273,16 +319,13 @@ def test_decrypt_stream_rejects_truncated_stream() -> None:
 # --- keys.py ---
 
 
-def test_sse_c_key_is_a_sister_of_the_content_key() -> None:
-    """🇺🇸 Same DEK, id and context, different `info`: the SSE-C key never equals the content key.
-
-    🇧🇷 Mesma DEK, id e contexto, `info` diferente: a chave de SSE-C nunca é igual à chave de conteúdo.
-    """
-    dek = secrets.token_bytes(32)
-    sister = derive_sse_c_key(dek, "node-1", "ctx")
-    assert sister == derive_sse_c_key(dek, "node-1", "ctx")
-    assert sister != derive_sse_c_key(dek, "node-2", "ctx")
-    assert sister != bytes(derive_content_key(dek, "node-1", "ctx").reveal())
+def test_storage_keys_differ_per_version_and_from_the_records_key() -> None:
+    """🇺🇸 Each object has its own SSE-C key, never the key it derives from. 🇧🇷 Cada objeto tem a sua chave de SSE-C."""
+    key = SecretBox.random(32)
+    first = labels.record_sse_c(key, "ws", "pat", "data", "v1")
+    assert first == labels.record_sse_c(key, "ws", "pat", "data", "v1")
+    others = (labels.record_sse_c(key, "ws", "pat", "data", "v2"), labels.file_sse_c(key, "ws", "pat", "v1"), key)
+    assert all(first != other for other in others)
 
 
 def test_sse_c_headers_shape_and_md5() -> None:
@@ -291,7 +334,7 @@ def test_sse_c_headers_shape_and_md5() -> None:
     🇧🇷 Chave em base64 padrão (com padding) e MD5 correspondente, conforme PROTOCOL §10.
     """
     key = secrets.token_bytes(32)
-    headers = sse_c_headers(key)
+    headers = sse_c_headers(SecretBox.from_bytes(key))
     assert headers["x-amz-server-side-encryption-customer-algorithm"] == "AES256"
     assert base64.b64decode(headers["x-amz-server-side-encryption-customer-key"]) == key
     expected_md5 = hashlib.md5(key, usedforsecurity=False).digest()

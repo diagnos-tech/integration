@@ -5,13 +5,16 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
+from typing import Any
 
-from diagnos.crypto import draft_key_id, open_draft_content, open_version_content
+from diagnos.crypto import labels
 from diagnos.models import DocumentIndex, DocumentListItem, Page, vault_context
-from diagnos.session.keyring import Keyring
+from diagnos.session.keyring import GroupKeyUnavailable, Keyring
 
+from .._key_chain import segment
 from ._base import _DocumentsBase
+from ._ciphers import RecordCipher
 from ._support import DATA_STREAM, DEFAULT_PAGE_SIZE, OpenedDocument, RecordT, SummaryT
 
 
@@ -33,14 +36,14 @@ class _Reading(_DocumentsBase[RecordT, SummaryT]):
     ) -> Page[DocumentListItem[SummaryT]]:
         """🇺🇸 One page of the index (`GET {base}`), each row with its summary already decrypted.
 
-        No version is downloaded: the summary comes from `encrypted_index`,
+        No version is downloaded: the summary comes from `encrypted_summary`,
         which is what lets the web app render a list of names offline. A row
         whose group key this session does not hold keeps `summary=None`
         instead of failing the whole page.
 
         🇧🇷 Uma página do índice (`GET {base}`), cada linha com o resumo já decifrado.
 
-        Nenhuma versão é baixada: o resumo vem do `encrypted_index`, que é o
+        Nenhuma versão é baixada: o resumo vem do `encrypted_summary`, que é o
         que deixa o app web mostrar uma lista de nomes offline. Uma linha
         cujo grupo esta sessão não tem chave fica com `summary=None` em vez
         de derrubar a página inteira.
@@ -49,7 +52,7 @@ class _Reading(_DocumentsBase[RecordT, SummaryT]):
         #    signed request cannot go out before there is a session — so `list()` may be a program's first call.
         # 🇧🇷 O keyring primeiro: pedi-lo é o que desbloqueia de forma preguiçosa (`Diagnos._keyring_provider`), e
         #    uma requisição assinada não sai antes de existir sessão — então `list()` pode ser a primeira chamada.
-        keyring = self._keyring_provider()
+        keyring = self._keys.keyring()
         query: dict[str, str | int | bool] = {"limit": limit}
         if security_group is not None:
             query["security_group_id"] = security_group
@@ -66,10 +69,13 @@ class _Reading(_DocumentsBase[RecordT, SummaryT]):
 
         🇧🇷 Uma linha da lista: o índice mais o resumo quando esta sessão consegue abri-lo.
         """
-        if index.encrypted_index is None or index.security_group_id not in keyring.security_group_ids:
+        if index.security_group_id not in keyring.security_group_ids:
             return self._item_model(index=index)
-        summary = self._open_summary(index, self._document_dek(index, keyring))
-        return self._item_model(index=index, summary=summary)
+        try:
+            return self._item_model(index=index, summary=self._open_summary(index, self._cipher(index)))
+        except GroupKeyUnavailable:
+            # 🇺🇸 The group is open but not the generation this row needs. 🇧🇷 O grupo abre, a geração desta linha não.
+            return self._item_model(index=index)
 
     def iter_all(
         self,
@@ -109,28 +115,34 @@ class _Reading(_DocumentsBase[RecordT, SummaryT]):
         senão a versão corrente. `include_draft=False` sempre lê a última
         versão confirmada.
         """
-        keyring = self._keyring_provider()  # 🇺🇸 lazy unlock first (see `list`) 🇧🇷 unlock preguiçoso antes
-        query = self._stream_query() or {}
+        self._keys.keyring()  # 🇺🇸 lazy unlock first (see `list`) 🇧🇷 unlock preguiçoso antes
+        query = self._stream_query()
         if version_id is not None:
             query["version_id"] = version_id
-        result = self._transport.get(f"{self._base}/{document_id}", query=query or None)
+        result = self._transport.get(f"{self._base}/{segment(document_id)}", query=query or None)
         index = DocumentIndex.model_validate(result["document"])
-        dek = self._document_dek(index, keyring)
-        summary = self._open_summary(index, dek)
+        cipher = self._cipher(index)
+        summary = self._open_summary(index, cipher)
 
         if version_id is None and include_draft and index.stream(DATA_STREAM).draft_is_newer:
             draft = self._transport.get(f"{self._stream_path(document_id)}/draft")
             if draft is not None:
-                sealed = self._transport.download_bytes(draft["download"]["url"])
-                key_id = draft_key_id(DATA_STREAM, multi_stream=self._multi_stream)
-                plaintext = open_draft_content(dek, key_id, draft["security_context"]["value"], sealed)
-                record = self._parse_record(plaintext)
-                return OpenedDocument(index, record, summary, version_id=None, draft_rev=int(draft["draft_rev"]))
+                sealed = self._download(draft["download"], cipher, labels.DRAFT_VERSION)
+                record = self._parse_record(cipher.open_draft(draft["security_context"]["value"], sealed))
+                return OpenedDocument(index, record, summary, version_id=None, draft_rev=int(draft["draft_revision"]))
 
         opened_version_id = str(result["version"]["version_id"])
-        sealed = self._transport.download_bytes(result["download"]["url"])
-        plaintext = open_version_content(dek, opened_version_id, result["security_context"]["value"], sealed)
+        sealed = self._download(result["download"], cipher, opened_version_id)
+        plaintext = cipher.open_version(opened_version_id, result["security_context"]["value"], sealed)
         return OpenedDocument(index, self._parse_record(plaintext), summary, version_id=opened_version_id)
+
+    def _download(self, download: Mapping[str, Any], cipher: RecordCipher, version_id: str) -> bytes:
+        """🇺🇸 The sealed object behind a signed `GET`, with the headers the vault fixed and the SSE-C key.
+
+        🇧🇷 O objeto selado por trás de um `GET` assinado, com os headers que o cofre fixou e a chave de SSE-C.
+        """
+        fixed = {str(name): str(value) for name, value in (download.get("headers") or {}).items()}
+        return self._transport.download_bytes(download["url"], {**fixed, **cipher.storage_headers(version_id)})
 
     def _parse_record(self, plaintext: bytes) -> RecordT:
         """🇺🇸 Validates decrypted plaintext, tolerant of fields the SDK does not model yet.

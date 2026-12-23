@@ -4,16 +4,17 @@ It follows the web app's upload pipeline (`@repo/magic-files`) step for
 step, so a file the SDK uploads is one the web app and the vault's
 processor can open:
 
-- **Keys.** Every node (file or folder) gets its own DEK, wrapped for its
-  security group with `imgexam-node-dek-v1`; its name is sealed under that
-  DEK with `imgexam-node-name-v1`. The body is sealed under a content key
-  derived from the DEK, the node id and the `security_context` the vault
-  returns at staging — the same derivation as documents (§7).
-- **Body.** libsodium secretstream, 1 MiB chunks, `[len][frame]` framing;
-  the declared size is computed before any byte is encrypted.
-- **SSE-C.** R2's second layer uses the content key's *sister*
-  (`derive_sse_c_key`), sent on the single `PUT`, on every multipart part
-  and on the `GET`, exactly as the web app does.
+- **Keys.** Every node (file or folder) gets its own key, wrapped under its
+  owner's: the patient's when the file is a patient's (or an exam's), the
+  group's otherwise (`_owner.py`). Name and MIME type are sealed under the
+  file's key, and so is the body, under a key derived from it.
+- **Context first.** The SDK picks the node id and asks the vault for its
+  `security_context` (`POST …/reserve`) before sealing anything.
+- **Body.** 5 MiB segments, each a libsodium secretstream of 64 KiB frames
+  (`crypto/segments.py`); the declared size is computed before any byte is
+  encrypted.
+- **SSE-C.** R2's second layer uses a sister of the content key, sent on the
+  single `PUT`, on opening a multipart upload, on every part and on the `GET`.
 - **Batches.** Up to 100 files per reservation; small files go up in one
   signed `PUT` and are confirmed together; large ones go up in parts,
   signed in waves of up to 200 as the upload advances.
@@ -32,16 +33,17 @@ Segue o pipeline de upload do app web (`@repo/magic-files`) passo a passo,
 para um arquivo que o SDK sobe ser um que o app web e o processador do
 cofre conseguem abrir:
 
-- **Chaves.** Todo nó (arquivo ou pasta) ganha a própria DEK, embrulhada
-  para o security group com `imgexam-node-dek-v1`; o nome é selado sob
-  essa DEK com `imgexam-node-name-v1`. O corpo é selado sob uma chave de
-  conteúdo derivada da DEK, do id do nó e do `security_context` que o
-  cofre devolve na reserva — a mesma derivação dos documentos (§7).
-- **Corpo.** secretstream da libsodium, chunks de 1 MiB, enquadramento
-  `[len][frame]`; o tamanho declarado é calculado antes de cifrar um byte.
-- **SSE-C.** A segunda camada do R2 usa a *irmã* da chave de conteúdo
-  (`derive_sse_c_key`), mandada no `PUT` único, em toda parte de multipart
-  e no `GET`, exatamente como o app web faz.
+- **Chaves.** Todo nó (arquivo ou pasta) ganha a própria chave, embrulhada
+  pela do dono: a do paciente quando o arquivo é de um paciente (ou de um
+  exame), a do grupo no resto (`_owner.py`). Nome e tipo MIME são selados sob
+  a chave do arquivo, e o corpo também, sob uma chave derivada dela.
+- **Contexto antes.** O SDK escolhe o id do nó e pede ao cofre o
+  `security_context` dele (`POST …/reserve`) antes de selar qualquer coisa.
+- **Corpo.** Segmentos de 5 MiB, cada um um secretstream da libsodium com
+  frames de 64 KiB (`crypto/segments.py`); o tamanho declarado é calculado
+  antes de cifrar um byte.
+- **SSE-C.** A segunda camada do R2 usa uma irmã da chave de conteúdo, mandada
+  no `PUT` único, ao abrir um upload multipart, em toda parte e no `GET`.
 - **Lotes.** Até 100 arquivos por reserva; arquivos pequenos sobem num
   `PUT` assinado e são confirmados juntos; os grandes sobem por partes,
   assinadas em ondas de até 200 conforme o upload avança.

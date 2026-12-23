@@ -1,40 +1,26 @@
-"""🇺🇸 Every crypto primitive against the TypeScript-generated vectors (PROTOCOL is normative, vectors are the proof).
+"""🇺🇸 Every crypto primitive against the vectors the vault's own code generates (PROTOCOL is normative).
 
-🇧🇷 Toda primitiva de cripto contra os vetores gerados do TypeScript (PROTOCOL é normativo, os vetores são a prova).
+🇧🇷 Toda primitiva de cripto contra os vetores que o próprio código do cofre gera (o PROTOCOL é normativo).
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 from typing import Any
 
 import pytest
 
-from diagnos.crypto import (
-    DOCUMENT_DEK_INFO,
-    INDEX_INFO,
-    NODE_DEK_INFO,
-    NODE_NAME_INFO,
-    derive_sse_c_key,
-    encrypt_stream,
-    encrypted_size,
-    sse_c_headers,
-)
-from diagnos.crypto.content import (
-    DRAFT_CONTENT_INFO,
-    SEALED_OVERHEAD_BYTES,
-    VERSION_CONTENT_INFO,
-    derive_content_key,
-    draft_key_id,
-    open_draft_content,
-    open_version_content,
-    seal_version_content,
-)
-from diagnos.crypto.encoding import b64url_decode
-from diagnos.crypto.envelope import EncryptedPayload, decrypt_content, unwrap_key
+from diagnos import _secure
+from diagnos.crypto import labels
+from diagnos.crypto.canonical import associated_data, body_digest, canonical
+from diagnos.crypto.encoding import b64url_decode, b64url_encode
+from diagnos.crypto.envelope import AeadEnvelope, Binding, derive
 from diagnos.crypto.hkdf import hkdf_sha256
-from diagnos.crypto.hybrid import HybridKeyPair, open_hybrid
+from diagnos.crypto.hybrid import HybridKeyPair, HybridSealed
 from diagnos.crypto.secretstream import decrypt_bytes, decrypt_stream
+from diagnos.crypto.secure import SecretBox
+from diagnos.crypto.segments import decrypt_object, encrypt_segment, object_size, segment_count
 from diagnos.errors import CryptoError
 
 from conftest import VECTORS
@@ -45,261 +31,158 @@ def load_vector(name: str) -> dict[str, Any]:
 
     🇧🇷 Lê e faz o parse de um arquivo `tests/vectors/<name>.json`.
     """
-    return json.loads((VECTORS / f"{name}.json").read_text("utf-8"))
+    parsed: dict[str, Any] = json.loads((VECTORS / f"{name}.json").read_text("utf-8"))
+    return parsed
 
 
-def test_hkdf_with_salt_matches_vector() -> None:
-    """🇺🇸 Same `ikm`/`info`/`salt` as the vault's HKDF reference must yield the same 32 bytes.
+def box(hex_text: str) -> SecretBox:
+    """🇺🇸 A vector's key, boxed. 🇧🇷 A chave de um vetor, numa caixa."""
+    return SecretBox.from_bytes(bytes.fromhex(hex_text))
 
-    🇧🇷 O mesmo `ikm`/`info`/`salt` da referência de HKDF do cofre precisa gerar os mesmos 32 bytes.
-    """
+
+def test_hkdf_matches_vector() -> None:
+    """🇺🇸 HKDF with and without salt gives the vault's bytes. 🇧🇷 HKDF com e sem salt dá os bytes do cofre."""
     vector = load_vector("aes_gcm_envelope")["hkdf"]
-    okm = hkdf_sha256(
-        ikm=b64url_decode(vector["ikm_b64url"]),
-        info=vector["info"],
-        length=32,
-        salt=b64url_decode(vector["salt_b64url"]),
-    )
-    assert bytes(okm.reveal()) == b64url_decode(vector["okm_32_b64url"])
+    ikm, salt = b64url_decode(vector["ikm_b64url"]), b64url_decode(vector["salt_b64url"])
+    assert bytes(hkdf_sha256(ikm, vector["info"], 32, salt).reveal()) == b64url_decode(vector["okm_32_b64url"])
+    assert bytes(hkdf_sha256(ikm, vector["info"], 32).reveal()) == b64url_decode(vector["okm_no_salt_b64url"])
 
 
-def test_hkdf_without_salt_matches_vector() -> None:
-    """🇺🇸 `salt=None` must reproduce RFC 5869's "no salt" output.
+@pytest.mark.parametrize("case", load_vector("envelope/canonical")["canonical"], ids=lambda case: case["purpose"])
+def test_canonical_bytes(case: dict[str, Any]) -> None:
+    """🇺🇸 Purpose, fields, accents and long fields encode alike. 🇧🇷 Propósito, campos, acentos e campos longos."""
+    assert canonical(case["purpose"], *case["fields"]).hex() == case["bytes"]
 
-    🇧🇷 `salt=None` precisa reproduzir a saída "sem salt" da RFC 5869.
+
+def test_associated_data_bytes() -> None:
+    """🇺🇸 The associated data carries `ad/` and the format version. 🇧🇷 A AD leva `ad/` e a versão do formato."""
+    for case in load_vector("envelope/canonical")["ad"]:
+        assert associated_data(case["purpose"], *case["fields"]).hex() == case["bytes"]
+
+
+# 🇺🇸 The rows the SDK uses, by the vault's names: the function and the ids it takes from the vector's fields.
+# 🇧🇷 As linhas que o SDK usa, pelos nomes do cofre: a função e os ids que ela tira dos campos do vetor.
+_BINDINGS: dict[str, Any] = {
+    "group-key-chain-wrap": lambda f: labels.group_key_chain(f[0], f[1], int(f[2]), f[3]),
+    "patient-key-wrap": lambda f: labels.patient_key(f[0], f[1], f[2], int(f[3]), f[4]),
+    "patient-summary": lambda f: labels.patient_summary(*f),
+    "patient-record-content": lambda f: labels.patient_content(*f),
+    "patient-record-draft": lambda f: labels.patient_draft(*f),
+    "document-key-wrap": lambda f: labels.document_key(*f),
+    "media-output-key-wrap": lambda f: labels.media_output_key(*f),
+    "document-summary": lambda f: labels.document_summary(*f),
+    "document-content": lambda f: labels.document_content(*f),
+    "document-draft": lambda f: labels.document_draft(*f),
+    "file-key-wrap/group": lambda f: labels.group_file_key(f[0], f[2], f[3], int(f[4]), f[5]),
+    "file-key-wrap/patient": lambda f: labels.patient_file_key(f[0], f[2], f[3], f[4]),
+    "file-metadata": lambda f: labels.file_metadata(*f),
+    "file-content-stream": lambda f: labels.file_content(*f),
+}
+_ROWS: dict[str, dict[str, Any]] = {row["name"]: row for row in load_vector("envelope/derivations")["rows"]}
+
+
+@pytest.mark.parametrize("name", list(_BINDINGS))
+def test_binding_matches_the_vaults_row(name: str) -> None:
+    """🇺🇸 Label, id order, padding, derived key and associated data of a row are the vault's.
+
+    🇧🇷 Rótulo, ordem dos ids, preenchimento, chave derivada e AD de uma linha são os do cofre.
     """
-    vector = load_vector("aes_gcm_envelope")["hkdf"]
-    okm = hkdf_sha256(ikm=b64url_decode(vector["ikm_b64url"]), info=vector["info"], length=32, salt=None)
-    assert bytes(okm.reveal()) == b64url_decode(vector["okm_no_salt_b64url"])
+    row = _ROWS[name]
+    binding: Binding = _BINDINGS[name](row["ad_fields"])
+    assert (binding.label, binding.padding) == (row["label"], row["padding"])
+    assert canonical(f"kdf/{binding.label}", *binding.kdf_fields).hex() == row["kdf_input"]
+    assert bytes(binding.key(box(row["parent_material"])).reveal()).hex() == row["derived"]
+    assert binding.ad().hex() == row["ad"]
 
 
-def test_unwrap_key_opens_vector_payload() -> None:
-    """🇺🇸 `unwrap_key` must open a payload sealed by the TypeScript `wrapKey`.
+@pytest.mark.parametrize("name", ["record-sse-c/patient", "record-sse-c/document", "file-sse-c"])
+def test_storage_keys_match_the_vaults_row(name: str) -> None:
+    """🇺🇸 The SSE-C keys are the vault's. 🇧🇷 As chaves de SSE-C são as do cofre."""
+    row = _ROWS[name]
+    function = labels.file_sse_c if name == "file-sse-c" else labels.record_sse_c
+    key = function(box(row["parent_material"]), *row["kdf_fields"])
+    assert bytes(key.reveal()).hex() == row["derived"]
 
-    🇧🇷 `unwrap_key` precisa abrir um payload selado pelo `wrapKey` em TypeScript.
+
+def test_derive_is_keyed_blake2b() -> None:
+    """🇺🇸 The enclave's derivation equals `hashlib`'s keyed BLAKE2b-256. 🇧🇷 A derivação é o BLAKE2b do `hashlib`."""
+    parent = bytes(range(32))
+    expected = hashlib.blake2b(canonical("kdf/x", "a", "b"), key=parent, digest_size=32).digest()
+    assert bytes(derive(SecretBox.from_bytes(parent), "x", "a", "b").reveal()) == expected
+
+
+@pytest.mark.parametrize("case", load_vector("envelope/aead")["cases"], ids=lambda case: case["row"])
+def test_the_vaults_envelopes_open_in_both_forms(case: dict[str, Any]) -> None:
+    """🇺🇸 JSON and binary envelopes sealed by the vault open to the same plaintext.
+
+    🇧🇷 Envelopes JSON e binário selados pelo cofre abrem no mesmo texto claro.
     """
-    vector = load_vector("aes_gcm_envelope")["wrap_key"]
-    unwrapped = unwrap_key(
-        wrapping_key=b64url_decode(vector["wrapping_key_b64url"]),
-        payload=EncryptedPayload.from_dict(vector["payload"]),
-        info=vector["info"],
-    )
-    assert bytes(unwrapped.reveal()) == b64url_decode(vector["plaintext_b64url"])
+    key, ad, padding = box(case["aead_material"]), bytes.fromhex(case["ad"]), case["padding"]
+    nonce, ciphertext = AeadEnvelope.from_dict(case["json"]).decode()
+    assert _secure.vault_open(key, nonce, ciphertext, ad, padding).hex() == case["plaintext"]
+    binary = bytes.fromhex(case["binary"])
+    assert binary[0] == 1
+    assert _secure.vault_open(key, binary[1:25], binary[25:], ad, padding).hex() == case["plaintext"]
 
 
-def test_decrypt_content_opens_vector_payload() -> None:
-    """🇺🇸 `decrypt_content` must open a payload sealed by the TypeScript `encryptContent`.
-
-    🇧🇷 `decrypt_content` precisa abrir um payload selado pelo `encryptContent` em TypeScript.
-    """
-    vector = load_vector("aes_gcm_envelope")["encrypt_content"]
-    plaintext = decrypt_content(
-        dek=b64url_decode(vector["dek_b64url"]),
-        payload=EncryptedPayload.from_dict(vector["payload"]),
-        info=vector["info"],
-    )
-    assert plaintext.decode("utf-8") == vector["plaintext_utf8"]
+def test_a_long_body_is_hashed_in_pieces() -> None:
+    """🇺🇸 A log entry over 64 KiB splits the way the vault splits it. 🇧🇷 Uma entrada acima de 64 KiB se divide igual."""
+    vector = load_vector("envelope/trust-log")["long_body"]
+    rule = vector["body_rule"]
+    body = {"padding": rule["padding_repeat"] * rule["padding_length"]}
+    assert body_digest(vector["purpose"], tuple(vector["fields"]), body) == vector["digest"]
 
 
-def _hybrid_keypair_from_vector(vector: dict[str, object]) -> HybridKeyPair:
+def _vector_keypair(vector: dict[str, Any]) -> HybridKeyPair:
     recipient = vector["recipient"]
-    assert isinstance(recipient, dict)
     return HybridKeyPair.from_secrets(
         x25519_secret=b64url_decode(recipient["x25519_secret_b64url"]),
         mlkem768_secret=b64url_decode(recipient["mlkem768_secret_b64url"]),
     )
 
 
-def test_open_hybrid_opens_vector_seal() -> None:
-    """🇺🇸 `open_hybrid`, given the vector's secret keys, must open `sealed` to `plaintext_utf8`.
-
-    🇧🇷 `open_hybrid`, com as chaves secretas do vetor, precisa abrir `sealed` para `plaintext_utf8`.
-    """
+def test_the_session_seal_opens_only_under_its_aad() -> None:
+    """🇺🇸 A seal bound to one place opens there and nowhere else. 🇧🇷 Um selo preso a um lugar só abre nele."""
     vector = load_vector("hybrid_seal")
-    keypair = _hybrid_keypair_from_vector(vector)
-    plaintext = open_hybrid(keypair, EncryptedPayload.from_dict(vector["sealed"]), aad=vector["aad"])
-    assert plaintext.decode("utf-8") == vector["plaintext_utf8"]
-
-
-def test_open_hybrid_rejects_wrong_aad() -> None:
-    """🇺🇸 A seal bound to one `enrollment_id` must not open under another.
-
-    🇧🇷 Um selo amarrado a um `enrollment_id` não pode abrir sob outro.
-    """
-    vector = load_vector("hybrid_seal")
-    keypair = _hybrid_keypair_from_vector(vector)
+    keypair = _vector_keypair(vector)
+    sealed = HybridSealed.from_dict(vector["sealed"])
+    assert keypair.open(sealed, vector["aad"]).decode("utf-8") == vector["plaintext_utf8"]
     with pytest.raises(CryptoError):
-        open_hybrid(keypair, EncryptedPayload.from_dict(vector["sealed"]), aad="wrong-enrollment-id")
+        keypair.open(sealed, "another-place")
 
 
-def test_decrypt_bytes_matches_vector_plaintext() -> None:
-    """🇺🇸 `decrypt_bytes` on the full framed body must equal the concatenated plaintext chunks.
+def test_secretstream_body_opens_at_any_boundary() -> None:
+    """🇺🇸 The framed body opens whole and one byte at a time — the network never respects our frames.
 
-    🇧🇷 `decrypt_bytes` sobre o corpo framed inteiro precisa dar a concatenação dos chunks de texto claro.
+    🇧🇷 O corpo framed abre inteiro e um byte por vez — a rede nunca respeita os nossos frames.
     """
     vector = load_vector("secretstream")
-    key = b64url_decode(vector["key_b64url"])
-    framed_body = b64url_decode(vector["framed_body_b64url"])
+    key, framed = b64url_decode(vector["key_b64url"]), b64url_decode(vector["framed_body_b64url"])
     expected = "".join(vector["plaintext_chunks_utf8"]).encode("utf-8")
-    assert decrypt_bytes(key, framed_body) == expected
+    assert decrypt_bytes(key, framed) == expected
+    assert b"".join(decrypt_stream(key, (framed[i : i + 1] for i in range(len(framed))))) == expected
 
 
-def test_decrypt_stream_at_arbitrary_boundaries_matches_vector() -> None:
-    """🇺🇸 Feeding the framed body one byte at a time must still reassemble correctly.
+def test_object_sizes_match_the_vaults_layout() -> None:
+    """🇺🇸 The size declared at reservation is the vault's, at every boundary. 🇧🇷 O tamanho declarado é o do cofre."""
+    for case in load_vector("node_object")["sizes"]:
+        assert (object_size(case["plaintext"]), segment_count(case["plaintext"])) == (case["cipher"], case["segments"])
 
-    This is the whole point of the length-prefix framing (PROTOCOL §9): the
-    network never respects our chunk boundaries, so the reader must not
-    either.
 
-    🇧🇷 Alimentar o corpo framed um byte por vez ainda precisa remontar corretamente.
+def test_the_web_apps_last_segment_opens_only_in_its_place() -> None:
+    """🇺🇸 A segment sealed by the web app opens at its index and count, and at no other.
 
-    Esse é o ponto inteiro do framing por prefixo de tamanho (PROTOCOL §9): a
-    rede nunca respeita nossas fronteiras de chunk, então o leitor também não pode.
+    🇧🇷 Um segmento selado pelo app web abre no índice e no total dele, e em nenhum outro.
     """
-    vector = load_vector("secretstream")
-    key = b64url_decode(vector["key_b64url"])
-    framed_body = b64url_decode(vector["framed_body_b64url"])
-    expected = "".join(vector["plaintext_chunks_utf8"]).encode("utf-8")
+    vector = load_vector("node_object")
+    key, ad = SecretBox.from_bytes(b64url_decode(vector["stream_key_b64url"])), b64url_decode(vector["ad_b64url"])
+    sealed = b64url_decode(vector["last_segment_b64url"])
+    count, total = vector["segment_count"], vector["plaintext_length"]
+    plaintext = bytes((i * 31 + 1) & 0xFF for i in range(5 * 1024 * 1024, total))
 
-    one_byte_at_a_time = (framed_body[i : i + 1] for i in range(len(framed_body)))
-    assembled = b"".join(decrypt_stream(key, one_byte_at_a_time))
-    assert assembled == expected
-
-
-def test_document_dek_unwraps_with_the_document_label() -> None:
-    """🇺🇸 A document DEK the web app sealed opens with `DOCUMENT_DEK_INFO` — one label for every resource.
-
-    🇧🇷 Uma DEK de documento que o app web selou abre com `DOCUMENT_DEK_INFO` — um rótulo para todo recurso.
-    """
-    vector = load_vector("document_content")
-    assert vector["dek_info"] == DOCUMENT_DEK_INFO
-    dek = unwrap_key(
-        b64url_decode(vector["group_kek_b64url"]), EncryptedPayload.from_dict(vector["wrapped_dek"]), DOCUMENT_DEK_INFO
-    )
-    assert bytes(dek.reveal()) == b64url_decode(vector["document_dek_b64url"])
-
-
-def test_content_key_and_version_body_match_the_web_app() -> None:
-    """🇺🇸 Content key = HKDF(dek, salt=version_id, info=security_context); the raw sealed body opens.
-
-    🇧🇷 Chave de conteúdo = HKDF(dek, salt=version_id, info=security_context); o corpo selado cru abre.
-    """
-    vector = load_vector("document_content")
-    dek = b64url_decode(vector["document_dek_b64url"])
-    version = vector["version"]
-    assert version["info"] == VERSION_CONTENT_INFO
-    key = derive_content_key(dek, version["version_id"], version["security_context"])
-    assert bytes(key.reveal()) == b64url_decode(version["content_key_b64url"])
-    sealed = b64url_decode(version["sealed_b64url"])
-    plaintext = open_version_content(dek, version["version_id"], version["security_context"], sealed)
-    assert plaintext.decode("utf-8") == version["plaintext_utf8"]
-    assert len(sealed) - len(plaintext) == version["sealed_overhead_bytes"] == SEALED_OVERHEAD_BYTES
-
-
-def test_draft_body_matches_the_web_app() -> None:
-    """🇺🇸 The draft head opens with its fixed key id (`draft:data` on patients) and the draft label.
-
-    🇧🇷 A cabeça de rascunho abre com o id fixo (`draft:data` em pacientes) e o rótulo de rascunho.
-    """
-    vector = load_vector("document_content")
-    draft = vector["draft"]
-    assert draft["info"] == DRAFT_CONTENT_INFO
-    assert draft["draft_key_id"] == draft_key_id("data", multi_stream=True)
-    plaintext = open_draft_content(
-        b64url_decode(vector["document_dek_b64url"]),
-        draft["draft_key_id"],
-        draft["security_context"],
-        b64url_decode(draft["sealed_b64url"]),
-    )
-    assert json.loads(plaintext)["legal_name"] == "Maria da Silva"
-
-
-@pytest.mark.parametrize(("name", "resource"), [("patient_index", "patients"), ("exam_index", "exams")])
-def test_encrypted_index_matches_the_web_app(name: str, resource: str) -> None:
-    """🇺🇸 `encrypted_index` opens under the DEK with the resource's index label.
-
-    🇧🇷 O `encrypted_index` abre sob a DEK com o rótulo de índice do recurso.
-    """
-    vector = load_vector("document_content")
-    entry = vector[name]
-    assert entry["info"] == INDEX_INFO[resource]
-    plaintext = decrypt_content(
-        b64url_decode(vector["document_dek_b64url"]), EncryptedPayload.from_dict(entry["encrypted"]), entry["info"]
-    )
-    assert plaintext.decode("utf-8") == entry["plaintext_utf8"]
-
-
-def test_version_body_rejects_the_wrong_context_and_short_frames() -> None:
-    """🇺🇸 A different `security_context` or a truncated frame never opens.
-
-    🇧🇷 Outro contexto ou quadro curto nunca abre.
-    """
-    vector = load_vector("document_content")
-    dek = b64url_decode(vector["document_dek_b64url"])
-    version = vector["version"]
-    sealed = b64url_decode(version["sealed_b64url"])
+    first = bytes((i * 31 + 1) & 0xFF for i in range(5 * 1024 * 1024))
+    own = encrypt_segment(key, ad, first, 0, count)
+    assert b"".join(decrypt_object(key, ad, [own, sealed], vector["cipher_length"])) == first + plaintext
     with pytest.raises(CryptoError):
-        open_version_content(dek, version["version_id"], "another-context", sealed)
-    with pytest.raises(CryptoError):
-        open_version_content(dek, version["version_id"], version["security_context"], sealed[:28])
-
-
-def test_seal_version_content_round_trips_with_fresh_salt() -> None:
-    """🇺🇸 Sealing twice gives different bytes (fresh salt/nonce) that both open.
-
-    🇧🇷 Selar duas vezes dá bytes diferentes que abrem.
-    """
-    vector = load_vector("document_content")
-    dek = b64url_decode(vector["document_dek_b64url"])
-    first = seal_version_content(dek, "v1", "ctx", b"{}")
-    second = seal_version_content(dek, "v1", "ctx", b"{}")
-    assert first != second
-    assert open_version_content(dek, "v1", "ctx", first) == open_version_content(dek, "v1", "ctx", second) == b"{}"
-
-
-def test_node_dek_and_name_match_the_web_app() -> None:
-    """🇺🇸 A node DEK unwraps with `imgexam-node-dek-v1`; its name opens under it with `imgexam-node-name-v1`.
-
-    🇧🇷 A DEK de um nó abre com `imgexam-node-dek-v1`; o nome abre sob ela com `imgexam-node-name-v1`.
-    """
-    vector = load_vector("node_content")
-    assert (vector["dek_info"], vector["name_info"]) == (NODE_DEK_INFO, NODE_NAME_INFO)
-    dek = unwrap_key(
-        b64url_decode(vector["group_kek_b64url"]), EncryptedPayload.from_dict(vector["wrapped_dek"]), NODE_DEK_INFO
-    )
-    assert bytes(dek.reveal()) == b64url_decode(vector["node_dek_b64url"])
-    name = decrypt_content(dek, EncryptedPayload.from_dict(vector["encrypted_name"]), NODE_NAME_INFO)
-    assert name.decode("utf-8") == vector["name"]
-
-
-def test_node_content_and_sse_c_keys_match_the_web_app() -> None:
-    """🇺🇸 Content key and its SSE-C sister (and headers) byte for byte with `@repo/magic-files`.
-
-    🇧🇷 Chave de conteúdo e a irmã de SSE-C (e os headers) byte a byte com `@repo/magic-files`.
-    """
-    vector = load_vector("node_content")
-    dek = b64url_decode(vector["node_dek_b64url"])
-    context = vector["security_context"]["value"]
-    content_key = derive_content_key(dek, vector["node_id"], context)
-    assert bytes(content_key.reveal()) == b64url_decode(vector["content_key_b64url"])
-    sister = derive_sse_c_key(dek, vector["node_id"], context)
-    assert sister == b64url_decode(vector["sse_c_key_b64url"])
-    assert sse_c_headers(sister) == vector["sse_c_headers"]
-
-
-@pytest.mark.parametrize("index", [0, 1, 2], ids=["remainder", "exact_multiple", "empty"])
-def test_node_bodies_match_the_web_app_framing(index: int) -> None:
-    """🇺🇸 Web-app bodies decrypt, and the SDK's own sealing has exactly the web app's length.
-
-    🇧🇷 Corpos do app web decifram, e a selagem do próprio SDK tem exatamente o tamanho do app web.
-    """
-    vector = load_vector("node_content")
-    body = vector["bodies"][index]
-    key = b64url_decode(vector["content_key_b64url"])
-    framed = b64url_decode(body["framed_b64url"])
-    plaintext = body["plaintext_utf8"].encode("utf-8")
-    assert b"".join(decrypt_stream(key, [framed])) == plaintext
-    own = b"".join(encrypt_stream(key, [plaintext], chunk_size=vector["chunk_size"]))
-    assert len(own) == len(framed) == body["encrypted_length"] == encrypted_size(len(plaintext), vector["chunk_size"])
-    for size, expected in vector["encrypted_length_default_chunk"].items():
-        assert encrypted_size(int(size)) == expected
+        b"".join(decrypt_object(key, ad, [sealed], len(sealed)))
+    assert b64url_encode(ad) in vector["ad_b64url"]

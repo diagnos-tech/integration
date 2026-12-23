@@ -7,14 +7,9 @@ from __future__ import annotations
 
 import httpx
 
-from diagnos.models import ExamRecord, ExamSummary, PatientRecord, PatientSummary
-from diagnos.resources.exams import Exams
-from diagnos.resources.patients import Patients
-
 from vault_double import (  # noqa: F401 — `harness` is a fixture, used by name as a parameter
     Harness,
     harness,
-    make_documents,
 )
 
 
@@ -23,8 +18,7 @@ def test_patient_index_reports_the_group_without_touching_storage(harness: Harne
 
     🇧🇷 O grupo, a versão corrente e as flags voltam; nenhum objeto é baixado.
     """
-    documents = make_documents(harness, resource="patients", record_model=PatientRecord, summary_model=PatientSummary)
-    patients = Patients(documents)
+    patients = harness.patients()
     created = patients.create({"legal_name": "Jane Doe", "display_name": "Jane"}, security_group="sg1")
     storage_calls: list[str] = []
     real_storage = harness.vault.handle_storage
@@ -45,15 +39,15 @@ def test_patient_index_reports_the_group_without_touching_storage(harness: Harne
 
 
 def test_exam_index_carries_the_clear_patient_link(harness: Harness) -> None:  # noqa: F811
-    """🇺🇸 An exam's index exposes `meta.patient_id`, the one field sent in clear.
+    """🇺🇸 An exam's index exposes `patient_id`, the one field sent in clear.
 
-    🇧🇷 O índice de um exame expõe `meta.patient_id`, o único campo mandado em claro.
+    🇧🇷 O índice de um exame expõe `patient_id`, o único campo mandado em claro.
     """
-    documents = make_documents(harness, resource="exams", record_model=ExamRecord, summary_model=ExamSummary)
-    exams = Exams(documents)
-    created = exams.create({"title": "CT"}, patient_id="pat_1", security_group="sg1")
+    patient = harness.patients().create({"legal_name": "Jane Doe", "display_name": "Jane"}, security_group="sg1")
+    exams = harness.exams()
+    created = exams.create({"title": "CT"}, patient_id=patient.id)
 
     index = exams.index(created.id)
 
-    assert index.meta["patient_id"] == "pat_1"
+    assert index.patient_id == patient.id
     assert index.security_group_id == "sg1"

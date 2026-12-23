@@ -1,7 +1,7 @@
 """🇺🇸 What wins when two ways of saying the same thing disagree, and what the CLI deliberately never validates.
 
 `--file` versus inline flags (refused together), `--all` versus `--cursor`,
-and a boolean pair like `--auto-unseal`/`--no-auto-unseal` each have one
+and a flag that turns another off each have one
 documented or `click`-given rule; this file locks each one down end to end
 (through the real Typer app, not by calling a helper function directly) so a
 change to option wiring in `commands/*.py` breaks a test here before it
@@ -34,7 +34,6 @@ import pytest
 from typer.testing import CliRunner
 
 from diagnos import Page
-from diagnos.cli import context as context_module
 from diagnos.cli.main import typer_app
 
 from .conftest import DRIVE_NODE, PATIENT_ITEM, FakeDiagnos
@@ -123,41 +122,6 @@ def test_files_list_all_flag_ignores_cursor(runner: CliRunner, patched_build_cli
     assert result.exit_code == 0
     names = [name for name, _ in patched_build_client.drives.calls]
     assert names == ["iter_all"]
-
-
-def test_session_start_last_auto_unseal_flag_on_the_command_line_wins(
-    runner: CliRunner, monkeypatch: pytest.MonkeyPatch, fake_vault: FakeDiagnos
-) -> None:
-    """🇺🇸 `click`'s own rule for a `--flag/--no-flag` pair: whichever spelling comes last decides the value.
-
-    Bypasses `patched_build_client` on purpose (it ignores every argument) to
-    capture the actual `auto_unseal` value `session start` passes through —
-    `--auto-unseal --no-auto-unseal` and its reverse must disagree, or this
-    "last one wins" precedence would not be locked down at all.
-
-    🇧🇷 A própria regra do `click` para um par `--flag/--no-flag`: a grafia
-    que vier por último decide o valor.
-
-    Contorna `patched_build_client` de propósito (ele ignora todo argumento)
-    para capturar o valor real de `auto_unseal` que `session start` repassa —
-    `--auto-unseal --no-auto-unseal` e o inverso precisam discordar, senão
-    esta precedência de "o último vence" não estaria travada de jeito nenhum.
-    """
-    seen: list[bool | None] = []
-
-    def _capturing_build_client(
-        options: object, *, on_prompt: object = None, auto_unseal: bool | None = None
-    ) -> object:
-        """🇺🇸 Records `auto_unseal` and hands back the shared fake. 🇧🇷 Registra `auto_unseal` e devolve o fake."""
-        seen.append(auto_unseal)
-        return fake_vault
-
-    monkeypatch.setattr(context_module, "build_client", _capturing_build_client)
-
-    runner.invoke(typer_app, ["session", "start", "--auto-unseal", "--no-auto-unseal"])
-    runner.invoke(typer_app, ["session", "start", "--no-auto-unseal", "--auto-unseal"])
-
-    assert seen == [False, True]
 
 
 def test_a_misspelled_record_field_is_forwarded_to_the_sdk_unvalidated(

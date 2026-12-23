@@ -19,7 +19,7 @@ import pytest
 from diagnos.errors import ConflictError, ProtocolError, VaultError
 from diagnos.models import PatientRecord, PatientSummary
 
-from _documents_common import _JANE, _dek, _json_bodies, _patients
+from _documents_common import _JANE, _json_bodies, _patient_key, _patients
 from vault_double import Harness, harness  # noqa: F401 — `harness` is a fixture, used by name as a parameter
 
 # -- list --------------------------------------------------------------------
@@ -33,7 +33,7 @@ def test_list_decrypts_summaries_and_paginates(harness: Harness) -> None:  # noq
     documents = _patients(harness)
     for i in range(5):
         record = PatientRecord(legal_name=f"Patient {i}", display_name=f"P{i}")
-        documents.create(record, security_group="sg1", summary=PatientSummary.of(record, []))
+        harness.patients().create(record, security_group="sg1")
 
     first = documents.list(limit=2)
     names = [item.summary.display_name for item in documents.iter_all(limit=2) if item.summary is not None]
@@ -50,8 +50,8 @@ def test_list_leaves_summary_empty_when_the_group_key_is_missing(harness: Harnes
     🇧🇷 Uma linha de um grupo sem chave fica com `summary=None` em vez de derrubar a página.
     """
     documents = _patients(harness)
-    documents.create(_JANE, security_group="sg1", summary=PatientSummary.of(_JANE, []))
-    documents.create(_JANE, security_group="sg2", summary=PatientSummary.of(_JANE, []))
+    harness.patients().create(_JANE, security_group="sg1")
+    harness.patients().create(_JANE, security_group="sg2")
     del harness.keyring.group_keys["sg2"]
 
     by_group = {item.index.security_group_id: item.summary for item in documents.list()}
@@ -63,7 +63,7 @@ def test_list_leaves_summary_empty_when_the_group_key_is_missing(harness: Harnes
 def test_list_sends_the_filters(harness: Harness) -> None:  # noqa: F811
     """🇺🇸 `security_group`/`include_deleted` become the vault's query. 🇧🇷 Os filtros viram a query do cofre."""
     documents = _patients(harness)
-    documents.create(_JANE, security_group="sg1", summary=PatientSummary.of(_JANE, []))
+    harness.patients().create(_JANE, security_group="sg1")
 
     page = documents.list(security_group="sg2", include_deleted=True)
 
@@ -76,30 +76,29 @@ def test_list_sends_the_filters(harness: Harness) -> None:  # noqa: F811
 # -- update ------------------------------------------------------------------
 
 
-def test_update_reuses_the_dek_and_carries_the_summary_forward(harness: Harness) -> None:  # noqa: F811
-    """🇺🇸 Same DEK, a second version, and the summary callback sees the current summary.
+def test_update_reuses_the_key_and_carries_the_summary_forward(harness: Harness) -> None:  # noqa: F811
+    """🇺🇸 Same key, a second version, and the summary callback sees the current summary.
 
-    🇧🇷 Mesma DEK, uma segunda versão, e o callback de resumo vê o resumo atual.
+    🇧🇷 Mesma chave, uma segunda versão, e o callback de resumo vê o resumo atual.
     """
     documents = _patients(harness)
-    created = documents.create(_JANE, security_group="sg1", summary=PatientSummary.of(_JANE, ["vip"]))
-    seen: list[PatientSummary | None] = []
+    created = harness.patients().create(_JANE, security_group="sg1", tags=["vip"])
+    seen: list[PatientSummary] = []
     renamed = _JANE.model_copy(update={"display_name": "Jane D."})
 
-    def summary(current: PatientSummary | None) -> PatientSummary:
+    def summary(current: PatientSummary) -> PatientSummary:
         """🇺🇸 Records what the engine passed in, then carries the current tags forward.
 
         🇧🇷 Registra o que o motor passou, depois carrega as tags atuais adiante.
         """
         seen.append(current)
-        return PatientSummary.of(renamed, current.tags if current else [])
+        return PatientSummary.of(renamed, current.tags)
 
     updated = documents.update(created.index.document_id, renamed, summary=summary)
 
-    assert seen[0] is not None
     assert seen[0].tags == ["vip"]
     assert len(updated.index.versions) == 2
-    assert _dek(harness, updated.index) == _dek(harness, created.index)
+    assert _patient_key(harness, updated.index) == _patient_key(harness, created.index)
     assert documents.read(created.index.document_id).summary == PatientSummary.of(renamed, ["vip"])
 
 
@@ -109,15 +108,15 @@ def test_update_sends_the_conflict_guard_and_surfaces_a_mismatch(harness: Harnes
     🇧🇷 `expected_latest_version_id` chega ao cofre; um desatualizado vira `ConflictError`.
     """
     documents = _patients(harness)
-    created = documents.create(_JANE, security_group="sg1", summary=PatientSummary.of(_JANE, []))
+    created = harness.patients().create(_JANE, security_group="sg1")
     stale = created.index.latest_version_id
-    documents.update(created.index.document_id, _JANE, summary=lambda c: c or PatientSummary())
+    documents.update(created.index.document_id, _JANE, summary=lambda current: current)
 
     with pytest.raises(ConflictError) as raised:
         documents.update(
             created.index.document_id,
             _JANE,
-            summary=lambda c: c or PatientSummary(),
+            summary=lambda current: current,
             expected_latest_version_id=stale,
         )
 
@@ -134,12 +133,12 @@ def test_update_retries_briefly_while_another_writer_holds_the_pending_slot(
     🇧🇷 `DocumentVersionPending` é retentado (1,5 s, 3 s) como o app web, depois exposto.
     """
     documents = _patients(harness)
-    created = documents.create(_JANE, security_group="sg1", summary=PatientSummary.of(_JANE, []))
+    created = harness.patients().create(_JANE, security_group="sg1")
     document_id = created.index.document_id
     harness.vault.stage_version("patients", document_id, "data", {"content_length": 100})  # 🇺🇸/🇧🇷 another writer
 
     with pytest.raises(ConflictError) as raised:
-        documents.update(document_id, _JANE, summary=lambda c: c or PatientSummary())
+        documents.update(document_id, _JANE, summary=lambda current: current)
     assert raised.value.code == "DocumentVersionPending"
     assert harness.sleeps == [1.5, 3.0]
 
@@ -159,7 +158,7 @@ def test_update_retries_briefly_while_another_writer_holds_the_pending_slot(
         return real(*args)  # type: ignore[arg-type]
 
     monkeypatch.setattr(harness.vault, "stage_version", clears_after_one_refusal)
-    documents.update(document_id, _JANE, summary=lambda c: c or PatientSummary())
+    documents.update(document_id, _JANE, summary=lambda current: current)
     assert harness.sleeps == [1.5]
 
 
@@ -168,17 +167,16 @@ def test_commit_is_retried_across_server_failures(harness: Harness) -> None:  # 
 
     🇧🇷 Um commit perdido em 5xx é reenviado com backoff; depois de três tentativas o erro aparece.
     """
-    documents = _patients(harness)
     # 🇺🇸 The transport itself retries a 5xx once, so each engine attempt consumes two failures.
     # 🇧🇷 O transporte já retenta um 5xx uma vez, então cada tentativa do motor consome duas falhas.
     harness.vault.fail_next_commits = 4
-    documents.create(_JANE, security_group="sg1", summary=PatientSummary.of(_JANE, []))
+    harness.patients().create(_JANE, security_group="sg1")
     assert harness.sleeps == [0.5, 1.0]
 
     harness.sleeps.clear()
     harness.vault.fail_next_commits = 6
     with pytest.raises(VaultError) as raised:
-        documents.create(_JANE, security_group="sg1", summary=PatientSummary.of(_JANE, []))
+        harness.patients().create(_JANE, security_group="sg1")
     assert raised.value.status == 503
     assert harness.sleeps == [0.5, 1.0]
 
@@ -188,7 +186,6 @@ def test_commit_is_retried_after_a_network_error(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """🇺🇸 A dropped connection on commit is replayed; a 4xx is not. 🇧🇷 Conexão caída no commit é reenviada; 4xx não."""
-    documents = _patients(harness)
     real = harness.vault.commit_version
     drops = {"left": 1}
 
@@ -203,7 +200,7 @@ def test_commit_is_retried_after_a_network_error(
         return real(*args)  # type: ignore[arg-type]
 
     monkeypatch.setattr(harness.vault, "commit_version", flaky)
-    documents.create(_JANE, security_group="sg1", summary=PatientSummary.of(_JANE, []))
+    harness.patients().create(_JANE, security_group="sg1")
     assert harness.sleeps == [0.5]
 
 
@@ -213,7 +210,7 @@ def test_update_refuses_a_patch_only_answer(harness: Harness, monkeypatch: pytes
     🇧🇷 Reserva respondida só-patch quebra o contrato.
     """
     documents = _patients(harness)
-    created = documents.create(_JANE, security_group="sg1", summary=PatientSummary.of(_JANE, []))
+    created = harness.patients().create(_JANE, security_group="sg1")
     monkeypatch.setattr(
         harness.vault,
         "stage_version",
@@ -221,7 +218,7 @@ def test_update_refuses_a_patch_only_answer(harness: Harness, monkeypatch: pytes
     )
 
     with pytest.raises(ProtocolError):
-        documents.update(created.index.document_id, _JANE, summary=lambda c: c or PatientSummary())
+        documents.update(created.index.document_id, _JANE, summary=lambda current: current)
 
 
 # -- flags -------------------------------------------------------------------
@@ -233,7 +230,7 @@ def test_flags_are_patch_only(harness: Harness) -> None:  # noqa: F811
     🇧🇷 Arquivar/apagar mandam só a flag: sem `content_length`, sem versão nova, sem upload.
     """
     documents = _patients(harness)
-    created = documents.create(_JANE, security_group="sg1", summary=PatientSummary.of(_JANE, []))
+    created = harness.patients().create(_JANE, security_group="sg1")
     document_id = created.index.document_id
     uploads = len(harness.vault.put_requests)
 

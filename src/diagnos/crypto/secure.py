@@ -4,9 +4,9 @@ A `SecretBox` is bytes in page-locked memory (`mlock`), fenced by guard
 pages, excluded from core dumps, wiped in a `fork()` child and zeroed the
 moment the box is dropped. It never comes back as `bytes`: HMAC, HKDF,
 AES-GCM, the hybrid seal and the secretstream all run inside the enclave,
-against the locked page. The single exit is `SecretBox.reveal()`, reserved
-for the OpenBao export (`session/unseal.py`), and every caller of it zeroes
-the `bytearray` it gets. `apps/sdk/native/README.md` has the threat model.
+against the locked page. The single exit is `SecretBox.reveal()`, used only
+for the storage-side key that travels in a header (`crypto/keys.py`), and
+every caller of it zeroes the `bytearray` it gets. `apps/sdk/native/README.md` has the threat model.
 
 🇧🇷 A ponte para `diagnos._secure`, o enclave de memória em Rust em que todo segredo deste SDK mora.
 
@@ -15,8 +15,8 @@ por guard pages, excluídos de core dumps, apagados num filho de `fork()` e
 zerados no instante em que a caixa é descartada. Ele nunca volta como
 `bytes`: HMAC, HKDF, AES-GCM, o selo híbrido e o secretstream rodam dentro
 do enclave, contra a página travada. A única saída é `SecretBox.reveal()`,
-reservada à exportação para o OpenBao (`session/unseal.py`), e todo
-chamador dela zera o `bytearray` que recebe. `apps/sdk/native/README.md` tem o
+usada só para a chave do armazenamento que viaja num header
+(`crypto/keys.py`), e todo chamador dela zera o `bytearray` que recebe. `apps/sdk/native/README.md` tem o
 modelo de ameaça.
 """
 

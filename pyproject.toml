@@ -186,24 +186,24 @@ convention = "google"
 # 🇧🇷 Helpers de teste importados pelo nome (o pytest põe cada pasta de teste
 #    no `sys.path`) ordenam como código local, depois de `diagnos` e terceiros.
 known-first-party = ["diagnos"]
-known-local-folder = ["_crypto", "_documents", "_documents_common", "_enrollment", "_identity", "_wire", "conftest", "fakes", "fakes_drives", "vault_double"]
+known-local-folder = ["_crypto", "_documents", "_documents_common", "_identity", "_wire", "conftest", "fakes", "fakes_drives", "vault_double"]
 
 [tool.mypy]
 python_version = "3.11"
 strict = true
 warn_unused_ignores = true
 # 🇺🇸 The contract suite imports its helpers by bare name, as pytest runs it; the docs sandbox
-#    (`scripts/docs/sandbox.py`) imports the SDK's vault double the same way.
+#    (`scripts/docs/sandbox.py`) imports the SDK's vault doubles the same way.
 # 🇧🇷 A suíte de contrato importa os helpers pelo nome, como o pytest a roda; o sandbox da doc
-#    (`scripts/docs/sandbox.py`) importa o duplo do cofre do SDK do mesmo jeito.
-mypy_path = "contracts/tests:apps/sdk/tests/resources"
+#    (`scripts/docs/sandbox.py`) importa os duplos do cofre do SDK do mesmo jeito.
+mypy_path = "contracts/tests:apps/sdk/tests/resources:apps/sdk/tests"
 
 [[tool.mypy.overrides]]
-# 🇺🇸 The SDK's vault double is a test fixture, outside what `make types` holds to `--strict`: its types are
-#    followed where `scripts` uses them, its own findings are not reported.
-# 🇧🇷 O duplo do cofre do SDK é uma fixture de teste, fora do que o `make types` cobra em `--strict`: os tipos
-#    dele são seguidos onde `scripts` os usa, os achados dele não são reportados.
-module = ["vault_double", "vault_double.*"]
+# 🇺🇸 The SDK's vault doubles are test fixtures, outside what `make types` holds to `--strict`: their types
+#    are followed where `scripts` uses them, their own findings are not reported.
+# 🇧🇷 Os duplos do cofre do SDK são fixtures de teste, fora do que o `make types` cobra em `--strict`: os tipos
+#    deles são seguidos onde `scripts` os usa, os achados deles não são reportados.
+module = ["vault_double", "vault_double.*", "_stores", "_token_vault", "_tokens", "_trust_world"]
 follow_imports = "silent"
 
 [[tool.mypy.overrides]]

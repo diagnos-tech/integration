@@ -38,14 +38,14 @@ class EntropyMixer:
     block is `SHA-256(os_random(32) ‖ state ‖ counter)`, so a caller that
     never invokes `mix()` gets output indistinguishable from
     `secrets.token_bytes`. `random_secret()` writes straight into a locked
-    box: a DEK born here never exists on the Python heap.
+    box: a key born here never exists on the Python heap.
 
     🇧🇷 Misturador com estado: guarda a última semente do servidor (em hash, numa página travada), nunca o RNG do SO.
 
     Ele aumenta o RNG do SO; nunca o substitui — todo bloco de 32 bytes é
     `SHA-256(os_random(32) ‖ estado ‖ contador)`, então quem nunca chama
     `mix()` recebe uma saída indistinguível de `secrets.token_bytes`.
-    `random_secret()` escreve direto numa caixa travada: uma DEK nascida
+    `random_secret()` escreve direto numa caixa travada: uma chave nascida
     aqui nunca existe no heap do Python.
     """
 

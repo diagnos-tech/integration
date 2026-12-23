@@ -27,6 +27,7 @@ from collections.abc import Callable
 
 import httpx
 import pytest
+from _tokens import parsed
 
 from diagnos.errors import RateLimitError
 from diagnos.transport._retry import (
@@ -37,7 +38,6 @@ from diagnos.transport._retry import (
 )
 from diagnos.transport.config import Settings
 from diagnos.transport.http import VaultTransport
-from diagnos.transport.token import ServiceAccountToken
 
 # -- retry_after_seconds / rate_limit_wait_seconds: pure unit tests -----------
 
@@ -103,13 +103,7 @@ def test_rate_limit_wait_seconds_without_retry_after_uses_a_jittered_backoff(att
 
 # -- end-to-end: a 429 storm with no Retry-After header ------------------------
 
-_TOKEN = ServiceAccountToken(
-    raw="apikey-test",
-    key_id="key_1",
-    account_id="acc_1",
-    workspace_id="ws_1",
-    name="svc@ws_1.diagnos.health",
-)
+_TOKEN = parsed("ws_1")
 _WIDGET_PATH = "/api/external/v1/workspaces/ws_1/widgets"
 
 
@@ -156,7 +150,7 @@ def test_a_429_storm_with_no_retry_after_still_retries_and_then_raises() -> None
         attempts["n"] += 1
         return _envelope_error("RateLimitExceeded", status=429)
 
-    settings = Settings(api_token="apikey-test", vault_url="https://vault.example.test")  # noqa: S106
+    settings = Settings(token=_TOKEN, vault_url="https://vault.example.test")
     sleeps: list[float] = []
     transport = VaultTransport(
         settings,

@@ -26,6 +26,7 @@ from keyring.backends import fail
 from diagnos import ConfigError
 from diagnos.api.app import create_app
 from diagnos.api.settings import ApiSettings
+from diagnos.crypto.encoding import b64url_encode
 from diagnos.crypto.secure import SecretBox
 from diagnos.crypto.token_keys import encode_token
 
@@ -35,7 +36,8 @@ _ADDR = "http://openbao:8200"
 def _mint(workspace_id: str) -> str:
     """🇺🇸 A fresh token for `workspace_id` — a fixture, never a real secret. 🇧🇷 Um token novo — fixture."""
     seed = SecretBox.from_bytes(bytearray(secrets.token_bytes(32)))
-    return encode_token(f"svc_{secrets.token_hex(16)}", seed, workspace_id)
+    identity_digest = b64url_encode(secrets.token_bytes(32))
+    return encode_token(f"svc_{secrets.token_hex(16)}", seed, identity_digest, workspace_id)
 
 
 class _Bao:
@@ -60,7 +62,7 @@ def _server_environment(monkeypatch: pytest.MonkeyPatch) -> None:
 
     🇧🇷 Um servidor: sem variáveis de token, sem chaveiro, OpenBao em `_ADDR` com um token só de leitura.
     """
-    for name in ("DIAGNOS_TOKEN", "DIAGNOS_API_TOKEN", "OPENBAO_TOKEN_FILE", "OPENBAO_MOUNT", "OPENBAO_PATH_PREFIX"):
+    for name in ("DIAGNOS_TOKEN", "OPENBAO_TOKEN_FILE", "OPENBAO_MOUNT", "OPENBAO_PATH_PREFIX"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setattr(keyring, "get_keyring", fail.Keyring)
     monkeypatch.setenv("OPENBAO_ADDR", _ADDR)
@@ -82,7 +84,7 @@ def test_the_api_reads_the_token_from_openbao(monkeypatch: pytest.MonkeyPatch, a
     text = _mint("wsDeploy")
     reads = _openbao(monkeypatch, {"secret/diagnos/token": {"v": 1, "token": text, "saved_at": 0}})
     vault = create_app(api_settings).state.vault
-    assert (vault.workspace_id, vault.token_kind) == ("wsDeploy", "hybrid")
+    assert vault.workspace_id == "wsDeploy"
     assert vault.token_source == f"OpenBao {_ADDR} secret/diagnos/token"
     assert reads == [("secret/diagnos/token", "s.reader")]
     assert text[8:] not in repr(vault)

@@ -24,7 +24,7 @@ import typer
 
 from diagnos.cli import context
 from diagnos.cli.context import CliOptions
-from diagnos.cli.render import get_console, get_err_console, print_json
+from diagnos.cli.render import get_console, print_json
 
 
 def whoami(ctx: typer.Context) -> None:
@@ -34,15 +34,14 @@ def whoami(ctx: typer.Context) -> None:
     """
     opts: CliOptions = ctx.obj
     console = get_console(opts)
-    with context.enrollment_progress(get_err_console(opts), quiet=opts.quiet) as on_prompt:
-        vault = context.build_client(opts, on_prompt=on_prompt)
-        who = vault.whoami()
+    vault = context.build_client(opts)
+    who = vault.whoami()
     if opts.json_output:
         print_json(dataclasses.asdict(who))
         return
     expires = datetime.fromtimestamp(who.session_expires_at, UTC).isoformat(timespec="seconds")
-    console.print(f"  identity · identidade:   {who.identity or who.key_id}")
+    console.print(f"  identity · identidade:   {who.identity}")
     console.print(f"  workspace_id:            {who.workspace_id}")
-    console.print(f"  token:                   {who.token_kind} — {who.token_source}")
+    console.print(f"  token:                   {who.token_source}")
     console.print(f"  groups · grupos:         {', '.join(who.security_groups) or '—'}")
     console.print(f"  session until · sessão:  {expires}")

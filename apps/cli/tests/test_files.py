@@ -213,7 +213,7 @@ def test_upload_into_a_folder_and_mkdir(runner: CliRunner, patched_build_client:
     drive = patched_build_client.drives.handed_out["sg1"]
     assert made.output.strip() == "folder_1"
     assert json.loads(made_json.output) == {"node_id": "folder_1"}
-    assert drive.calls[0] == ("create_folder", {"name": "Series 1", "parent_id": "root_1"})
+    assert drive.calls[0] == ("create_folder", {"name": "Series 1", "patient_id": None, "parent_id": "root_1"})
     assert drive.calls[-1][1]["parent_id"] == "folder_1"
 
 

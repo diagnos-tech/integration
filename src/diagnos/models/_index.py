@@ -1,14 +1,14 @@
 """🇺🇸 The vault's index of a document (`docs/PROTOCOL.md §8`): streams, versions, drafts, pagination.
 
 Everything here is what the vault itself reads to route and authorize a
-patient/exam/template — never the clinical content, which lives only in a
+patient/exam — never the clinical content, which lives only in a
 sealed version object (`resources/_documents.py`) or the caller's decrypted
 record (`_patients.py`/`_exams.py`).
 
 🇧🇷 O índice que o cofre tem de um documento (`docs/PROTOCOL.md §8`): fluxos, versões, rascunhos, paginação.
 
 Tudo aqui é o que o próprio cofre lê para rotear e autorizar um
-paciente/exame/modelo — nunca o conteúdo clínico, que vive só num objeto de
+paciente/exame — nunca o conteúdo clínico, que vive só num objeto de
 versão selado (`resources/_documents.py`) ou no registro decifrado de quem
 chama (`_patients.py`/`_exams.py`).
 """
@@ -16,15 +16,14 @@ chama (`_patients.py`/`_exams.py`).
 from __future__ import annotations
 
 from collections.abc import Iterator
-from typing import Any, Generic, Literal, TypeVar
+from typing import Generic, Literal, TypeVar
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, computed_field
 
-from diagnos.crypto import EncryptedPayload
-
+from ._sealed import Envelope, SecurityContext
 from ._temporal import _instant
 
-ResourceKind = Literal["patients", "exams", "templates"]
+ResourceKind = Literal["patients", "exams"]
 StreamName = Literal["data", "file"]
 
 T = TypeVar("T")
@@ -40,7 +39,7 @@ class DocumentVersion(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     version_id: str
-    size: int
+    size_bytes: int
     created_at: str
     created_by: str
 
@@ -53,8 +52,8 @@ class DocumentDraft(BaseModel):
 
     model_config = ConfigDict(frozen=True)
 
-    rev: int
-    size: int
+    revision: int
+    size_bytes: int
     updated_at: str
     updated_by: str
 
@@ -62,13 +61,13 @@ class DocumentDraft(BaseModel):
 class DocumentStream(BaseModel):
     """🇺🇸 One independent line of versions inside a document (`docs/PROTOCOL.md §8`).
 
-    Exams and templates have a single stream, `data`. Patients have two:
+    Exams have a single stream, `data`. Patients have two:
     `data` (the structured record this SDK reads and writes) and `file` (the
     web editor's rich document, not exposed by the SDK yet).
 
     🇧🇷 Uma linha independente de versões dentro de um documento (`docs/PROTOCOL.md §8`).
 
-    Exames e modelos têm um fluxo só, `data`. Pacientes têm dois: `data` (o
+    Exames têm um fluxo só, `data`. Pacientes têm dois: `data` (o
     registro estruturado que este SDK lê e grava) e `file` (o documento rico
     do editor web, ainda não exposto pelo SDK).
     """
@@ -113,50 +112,92 @@ class DocumentStream(BaseModel):
         return draft_at is not None and latest_at is not None and draft_at > latest_at
 
 
-class DocumentIndex(BaseModel):
-    """🇺🇸 What the vault knows about a patient/exam/template (`docs/PROTOCOL.md §8`): keys, streams, clear metadata.
+class DocumentLifecycle(BaseModel):
+    """🇺🇸 Whether the document is archived or in the trash, and since when.
 
-    Every field here is something the vault itself reads to route and
-    authorize. The clinical content never appears on this model: it lives in
-    the sealed object of each version, and a short sealed summary (name,
-    title) lives in `encrypted_index`, which only a DEK holder opens.
-
-    Exactly one `security_group_id` per document: sharing a patient with
-    another team means copying it, never sharing its key.
-
-    🇧🇷 O que o cofre sabe sobre um paciente/exame/modelo (`docs/PROTOCOL.md §8`): chaves, fluxos, metadado em claro.
-
-    Todo campo aqui é algo que o próprio cofre lê para rotear e autorizar. O
-    conteúdo clínico nunca aparece neste modelo: ele vive no objeto selado de
-    cada versão, e um resumo selado curto (nome, título) vive em
-    `encrypted_index`, que só quem tem a DEK abre.
-
-    Exatamente um `security_group_id` por documento: compartilhar um
-    paciente com outra equipe é copiá-lo, nunca compartilhar a chave.
+    🇧🇷 Se o documento está arquivado ou na lixeira, e desde quando.
     """
 
     model_config = ConfigDict(frozen=True)
 
-    document_id: str
+    is_archived: bool = False
+    is_deleted: bool = False
+    archived_at: str | None = None
+    deleted_at: str | None = None
+
+
+class DocumentReport(BaseModel):
+    """🇺🇸 Whether an exam's report is published, and which version was. 🇧🇷 Se o laudo está publicado, e que versão."""
+
+    model_config = ConfigDict(frozen=True)
+
+    status: Literal["draft", "published"]
+    published_at: str | None = None
+    published_by: str | None = None
+    published_version_id: str | None = None
+
+
+class DocumentIndex(BaseModel):
+    """🇺🇸 What the vault knows about a patient/exam (`docs/PROTOCOL.md §8`): wrapped keys, streams, clear metadata.
+
+    Every field here is something the vault itself reads to route and
+    authorize. The clinical content never appears on this model: it lives in
+    the sealed object of each version, and a short sealed summary (name,
+    title) lives in `encrypted_summary`, which only a holder of the record's
+    key opens. A patient's key is wrapped under its group's key
+    (`wrapped_patient_key`, at `key_generation`); an exam's, under its
+    patient's (`wrapped_document_key`).
+
+    🇧🇷 O que o cofre sabe de um paciente/exame (`docs/PROTOCOL.md §8`): chaves embrulhadas, fluxos, metadado em claro.
+
+    Todo campo aqui é algo que o próprio cofre lê para rotear e autorizar. O
+    conteúdo clínico nunca aparece neste modelo: ele vive no objeto selado de
+    cada versão, e um resumo selado curto (nome, título) vive em
+    `encrypted_summary`, que só quem tem a chave do registro abre. A chave de
+    um paciente vem embrulhada pela do grupo (`wrapped_patient_key`, na
+    `key_generation`); a de um exame, pela do paciente dele
+    (`wrapped_document_key`).
+    """
+
+    model_config = ConfigDict(frozen=True)
+
     workspace_id: str
     resource: ResourceKind
     security_group_id: str
-    encrypted_keys: dict[str, EncryptedPayload]
-    encrypted_index: EncryptedPayload | None = None
+    patient_id: str
+    exam_id: str | None = None
+    wrapped_patient_key: Envelope | None = None
+    key_generation: int | None = None
+    wrapped_document_key: Envelope | None = None
+    wrapped_media_output_key: Envelope | None = None
+    encrypted_summary: Envelope
+    security_context: SecurityContext
     streams: dict[StreamName, DocumentStream] = Field(default_factory=dict)
-    meta: dict[str, Any] = Field(default_factory=dict)
+    lifecycle: DocumentLifecycle = Field(default_factory=DocumentLifecycle)
+    report: DocumentReport | None = None
+    assigned_specialist_ids: list[str] = Field(default_factory=list)
     created_at: str
     created_by: str
     updated_at: str
     updated_by: str | None = None
-    is_archived: bool = False
-    is_deleted: bool = False
 
-    @field_validator("meta", mode="before")
-    @classmethod
-    def _meta_absent_is_empty(cls, value: Any) -> Any:
-        """🇺🇸 The vault omits `meta` when a document has none. 🇧🇷 O cofre omite `meta` quando o documento não tem."""
-        return {} if value is None else value
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def document_id(self) -> str:
+        """🇺🇸 The record's own id: the exam's, or the patient's. 🇧🇷 O id do exame, ou o do paciente."""
+        return self.exam_id or self.patient_id
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def is_archived(self) -> bool:
+        """🇺🇸 Shorthand for `lifecycle.is_archived`. 🇧🇷 Atalho para `lifecycle.is_archived`."""
+        return self.lifecycle.is_archived
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def is_deleted(self) -> bool:
+        """🇺🇸 Shorthand for `lifecycle.is_deleted`. 🇧🇷 Atalho para `lifecycle.is_deleted`."""
+        return self.lifecycle.is_deleted
 
     def stream(self, name: StreamName = "data") -> DocumentStream:
         """🇺🇸 One stream's state; an empty stream when the vault sent none for `name`.
@@ -215,13 +256,13 @@ class Page(BaseModel, Generic[T]):
 class DocumentListItem(BaseModel, Generic[SummaryT]):
     """🇺🇸 One row of a list: the index plus its decrypted summary — no version downloaded.
 
-    `summary` is `None` when the document predates `encrypted_index` or
-    belongs to a security group this session holds no key for.
+    `summary` is `None` when the document belongs to a security group this
+    session holds no key for.
 
     🇧🇷 Uma linha de lista: o índice mais o resumo decifrado — nenhuma versão baixada.
 
-    `summary` é `None` quando o documento é anterior ao `encrypted_index` ou
-    pertence a um security group para o qual esta sessão não tem chave.
+    `summary` é `None` quando o documento pertence a um security group cuja
+    chave esta sessão não tem.
     """
 
     model_config = ConfigDict(frozen=True)

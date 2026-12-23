@@ -13,9 +13,8 @@ from diagnos.cli import context
 from diagnos.cli.commands._flags import flip
 from diagnos.cli.context import CliOptions
 from diagnos.cli.examples import examples
-from diagnos.cli.group_choice import GROUP_ENV_VAR, resolve_group
 from diagnos.cli.inputs import load_record
-from diagnos.cli.render import get_console, get_err_console, render_exam, render_index_table
+from diagnos.cli.render import get_console, render_exam, render_index_table
 
 app = typer.Typer(help="Exams · Exames")
 
@@ -54,15 +53,13 @@ def list_exams(
     """
     opts: CliOptions = ctx.obj
     console = get_console(opts)
-    err_console = get_err_console(opts)
-    with context.enrollment_progress(err_console, quiet=opts.quiet) as on_prompt:
-        vault = context.build_client(opts, on_prompt=on_prompt)
-        if all_pages:
-            items = list(vault.exams.iter_all(security_group=group, include_deleted=include_deleted, limit=limit))
-            next_cursor = None
-        else:
-            page = vault.exams.list(security_group=group, include_deleted=include_deleted, limit=limit, cursor=cursor)
-            items, next_cursor = list(page.items), page.next_cursor
+    vault = context.build_client(opts)
+    if all_pages:
+        items = list(vault.exams.iter_all(security_group=group, include_deleted=include_deleted, limit=limit))
+        next_cursor = None
+    else:
+        page = vault.exams.list(security_group=group, include_deleted=include_deleted, limit=limit, cursor=cursor)
+        items, next_cursor = list(page.items), page.next_cursor
     render_index_table(console, items, json_output=opts.json_output, next_cursor=next_cursor, show_summary=summary)
 
 
@@ -91,10 +88,8 @@ def get_exam(
     """
     opts: CliOptions = ctx.obj
     console = get_console(opts)
-    err_console = get_err_console(opts)
-    with context.enrollment_progress(err_console, quiet=opts.quiet) as on_prompt:
-        vault = context.build_client(opts, on_prompt=on_prompt)
-        exam = vault.exams.get(exam_id, version_id=version, include_draft=not committed)
+    vault = context.build_client(opts)
+    exam = vault.exams.get(exam_id, version_id=version, include_draft=not committed)
     render_exam(console, exam, json_output=opts.json_output)
 
 
@@ -103,12 +98,11 @@ def get_exam(
     help="Encrypt and create an exam for a patient · Cifra e cria um exame de um paciente",
     epilog=examples(
         (
-            "diagnos exams create --patient PATIENT_ID --group sg_radiology"
-            ' --title "Chest CT" --modality CT --exam-date 2026-09-01',
+            'diagnos exams create --patient PATIENT_ID --title "Chest CT" --modality CT --exam-date 2026-09-01',
             "Inline fields; only the patient id travels in clear · Campos inline; só o id do paciente vai em claro",
         ),
         (
-            "diagnos exams create --patient PATIENT_ID --group sg_radiology --file exam.json",
+            "diagnos exams create --patient PATIENT_ID --file exam.json",
             "With the report, from a JSON file · Com o laudo, de um arquivo JSON",
         ),
     ),
@@ -120,9 +114,7 @@ def create_exam(
         None,
         "--group",
         "-g",
-        envvar=GROUP_ENV_VAR,
-        show_envvar=True,
-        help="Security group to seal under (default: the patient's) · Grupo sob o qual selar (padrão: o do paciente)",
+        help="Refuse unless the patient is in this group · Recusa se o paciente não for deste grupo",
     ),
     file: Path | None = typer.Option(
         None, "--file", help="Record JSON file, `-` for stdin · Arquivo JSON do registro, `-` para stdin"
@@ -131,21 +123,15 @@ def create_exam(
     modality: str | None = typer.Option(None, "--modality", help="e.g. CT, MR, US · ex: CT, MR, US"),
     exam_date: str | None = typer.Option(None, "--exam-date", help="ISO date · Data ISO"),
 ) -> None:
-    """🇺🇸 Encrypts a new exam — by default in its patient's group; only `--patient` goes to clear `meta`.
+    """🇺🇸 Encrypts a new exam, always in its patient's group; only the patient link travels in clear.
 
-    🇧🇷 Cifra um exame novo — por padrão no grupo do paciente; só `--patient` vai ao `meta` em claro.
+    🇧🇷 Cifra um exame novo, sempre no grupo do paciente; só o vínculo com o paciente vai em claro.
     """
     opts: CliOptions = ctx.obj
     console = get_console(opts)
     record = load_record(file, {"title": title, "modality": modality, "exam_date": exam_date})
-    err_console = get_err_console(opts)
-    with context.enrollment_progress(err_console, quiet=opts.quiet) as on_prompt:
-        vault = context.build_client(opts, on_prompt=on_prompt)
-        inferred = (
-            None if group else (vault.patients.index(patient_id).security_group_id, "the patient's · o do paciente")
-        )
-        group = resolve_group(vault, group, err_console=err_console, quiet=opts.quiet, inferred=inferred)
-        exam = vault.exams.create(record, patient_id=patient_id, security_group=group)
+    vault = context.build_client(opts)
+    exam = vault.exams.create(record, patient_id=patient_id, security_group=group)
     render_exam(console, exam, json_output=opts.json_output)
 
 
@@ -167,18 +153,19 @@ def update_exam(
         ..., "--file", help="New record JSON file, `-` for stdin · Arquivo JSON do registro novo, `-` para stdin"
     ),
     expect_version: str | None = typer.Option(None, "--expect-version", help=_EXPECT_HELP),
+    revision: bool = typer.Option(
+        False, "--revision", help="Correct a published exam: back to draft · Retifica um publicado: volta a rascunho"
+    ),
 ) -> None:
-    """🇺🇸 Encrypts a brand new, complete version of the record, reusing the exam's existing DEK.
+    """🇺🇸 Encrypts a brand new, complete version of the record, reusing the exam's existing key.
 
-    🇧🇷 Cifra uma versão nova e completa do registro, reusando a DEK existente do exame.
+    🇧🇷 Cifra uma versão nova e completa do registro, reusando a chave existente do exame.
     """
     opts: CliOptions = ctx.obj
     console = get_console(opts)
     record = load_record(file, {})
-    err_console = get_err_console(opts)
-    with context.enrollment_progress(err_console, quiet=opts.quiet) as on_prompt:
-        vault = context.build_client(opts, on_prompt=on_prompt)
-        exam = vault.exams.update(exam_id, record, expected_latest_version_id=expect_version)
+    vault = context.build_client(opts)
+    exam = vault.exams.update(exam_id, record, expected_latest_version_id=expect_version, revision=revision)
     render_exam(console, exam, json_output=opts.json_output)
 
 

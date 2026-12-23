@@ -9,6 +9,7 @@ import pytest
 
 from diagnos.crypto.secure import SecretBox
 from diagnos.session.keyring import GroupKeyUnavailable, Keyring, SessionKeys
+from diagnos.trust.group_keys import GroupKey
 
 
 def _session_keys(expires_at: int = 1_000) -> SessionKeys:
@@ -74,73 +75,98 @@ def test_session_keys_repr_never_contains_key_bytes() -> None:
     assert "redacted" in rendered
 
 
-def test_keyring_group_key_returns_the_stored_box_itself() -> None:
-    """🇺🇸 `group_key` hands back the exact `SecretBox` stored, not a copy — a box needs no copy to be safe.
+def _group(name: str, byte: int = 0xCC, generation: int = 1) -> GroupKey:
+    """🇺🇸 A group key of one repeated byte, easy to spot in a leak. 🇧🇷 Uma chave de um byte só, fácil de ver vazar."""
+    return GroupKey(name, generation, f"key_{name}_{generation}", SecretBox.from_bytes(bytearray([byte]) * 32))
 
-    🇧🇷 `group_key` devolve exatamente o `SecretBox` guardado, não uma cópia — a caixa não precisa de cópia.
+
+def _keyring(*groups: GroupKey) -> Keyring:
+    """🇺🇸 A keyring with no key source, holding exactly `groups`. 🇧🇷 Um chaveiro sem fonte, só com `groups`."""
+    return Keyring(session=_session_keys(), group_keys={group.group_id: group for group in groups})
+
+
+def test_keyring_group_key_returns_the_stored_key_itself() -> None:
+    """🇺🇸 `group_key` hands back the held key, not a copy — a box needs no copy to be safe.
+
+    🇧🇷 `group_key` devolve a chave guardada, não uma cópia — a caixa não precisa de cópia.
     """
-    dek = SecretBox.from_bytes(bytearray(b"\xcc" * 32))
-    keyring = Keyring(enrollment_id="enroll_1", session=_session_keys(), group_keys={"sg1": dek})
+    held = _group("sg1")
+    keyring = _keyring(held)
 
-    returned = keyring.group_key("sg1")
+    assert keyring.group_key("sg1") is held
+    assert keyring.group_key_at("sg1", 1) is held.key
 
-    assert returned is dek
-    assert bytes(returned.reveal()) == b"\xcc" * 32
+
+def test_a_generation_nobody_can_reach_is_unavailable() -> None:
+    """🇺🇸 Neither newer nor older generations are guessed. 🇧🇷 Nem geração mais nova nem mais antiga é adivinhada."""
+    keyring = _keyring(_group("sg1", generation=2))
+    for generation in (1, 3):
+        with pytest.raises(GroupKeyUnavailable, match=str(generation)):
+            keyring.group_key_at("sg1", generation)
+
+
+def test_a_group_taken_away_takes_its_patients_along() -> None:
+    """🇺🇸 A refresh without the group wipes its keys, older ones and patients' included; the other group stays.
+
+    🇧🇷 Uma releitura sem o grupo apaga as chaves dele, as antigas e as de pacientes também; o outro grupo fica.
+    """
+    keyring = _keyring(_group("sg1", generation=1), _group("sg2"))
+    first, other = keyring.group_key("sg1"), keyring.group_key("sg2")
+    newer = _group("sg1", generation=2)
+    patient, kept = SecretBox.random(32), SecretBox.random(32)
+    keyring.keep_patient_key("pat_1", "sg1", patient)
+    keyring.keep_patient_key("pat_2", "sg2", kept)
+
+    keyring.replace_group_keys({"sg1": newer, "sg2": other}, {})
+    assert keyring.group_key_at("sg1", 1) is first.key
+
+    keyring.replace_group_keys({"sg2": other}, {"sg1": "revoked"})
+    assert first.key.is_wiped
+    assert newer.key.is_wiped
+    assert patient.is_wiped
+    assert keyring.patient_key("pat_1") is None
+    assert keyring.patient_key("pat_2") is kept
+    with pytest.raises(GroupKeyUnavailable, match="revoked"):
+        keyring.group_key("sg1")
 
 
 def test_keyring_group_key_missing_raises_group_key_unavailable() -> None:
-    """🇺🇸 A security group with no DEK raises `GroupKeyUnavailable`, not `KeyError`.
+    """🇺🇸 A security group with no key raises `GroupKeyUnavailable`, not `KeyError`.
 
-    🇧🇷 Um security group sem DEK lança `GroupKeyUnavailable`, não `KeyError`.
+    🇧🇷 Um security group sem chave lança `GroupKeyUnavailable`, não `KeyError`.
     """
-    keyring = Keyring(enrollment_id="enroll_1", session=_session_keys(), group_keys={})
     with pytest.raises(GroupKeyUnavailable):
-        keyring.group_key("sg-missing")
+        _keyring().group_key("sg-missing")
 
 
 def test_keyring_security_group_ids_lists_every_group() -> None:
-    """🇺🇸 `security_group_ids` lists exactly the groups this keyring holds a DEK for.
+    """🇺🇸 `security_group_ids` lists exactly the groups this keyring holds a key for.
 
-    🇧🇷 `security_group_ids` lista exatamente os grupos cuja DEK este keyring tem.
+    🇧🇷 `security_group_ids` lista exatamente os grupos cuja chave este chaveiro tem.
     """
-    keyring = Keyring(
-        enrollment_id="enroll_1",
-        session=_session_keys(),
-        group_keys={"sg1": SecretBox.random(32), "sg2": SecretBox.random(32)},
-    )
-    assert sorted(keyring.security_group_ids) == ["sg1", "sg2"]
+    assert sorted(_keyring(_group("sg1"), _group("sg2")).security_group_ids) == ["sg1", "sg2"]
 
 
-def test_keyring_zeroize_wipes_session_and_all_group_keys() -> None:
-    """🇺🇸 `zeroize()` wipes the session keys and every group DEK, not just one.
+def test_keyring_zeroize_wipes_every_key_it_holds() -> None:
+    """🇺🇸 `zeroize()` wipes the session keys, every group's and every patient's, not just one.
 
-    🇧🇷 `zeroize()` apaga as chaves de sessão e toda DEK de grupo, não só uma.
+    🇧🇷 `zeroize()` apaga as chaves de sessão, a de todo grupo e a de todo paciente, não só uma.
     """
-    keyring = Keyring(
-        enrollment_id="enroll_1",
-        session=_session_keys(),
-        group_keys={
-            "sg1": SecretBox.from_bytes(bytearray(b"\xdd" * 32)),
-            "sg2": SecretBox.from_bytes(bytearray(b"\xee" * 32)),
-        },
-    )
+    first, second, patient = _group("sg1"), _group("sg2"), SecretBox.random(32)
+    keyring = _keyring(first, second)
+    keyring.keep_patient_key("pat_1", "sg1", patient)
+
     keyring.zeroize()
-    assert keyring.session.sign_key.is_wiped is True
-    assert keyring.session.enc_key.is_wiped is True
-    assert keyring.group_keys["sg1"].is_wiped is True
-    assert keyring.group_keys["sg2"].is_wiped is True
+
+    boxes = (keyring.session.sign_key, keyring.session.enc_key, first.key, second.key, patient)
+    assert all(box.is_wiped for box in boxes)
 
 
 def test_keyring_repr_never_contains_group_key_bytes() -> None:
-    """🇺🇸 `repr(keyring)` shows group ids (not secret) but never DEK bytes.
+    """🇺🇸 `repr(keyring)` counts the group keys and never shows their bytes.
 
-    🇧🇷 `repr(keyring)` mostra ids de grupo (não secretos) mas nunca bytes de DEK.
+    🇧🇷 `repr(keyring)` conta as chaves de grupo e nunca mostra os bytes delas.
     """
-    keyring = Keyring(
-        enrollment_id="enroll_1",
-        session=_session_keys(),
-        group_keys={"sg1": SecretBox.from_bytes(bytearray(b"\xcc" * 32))},
-    )
-    rendered = repr(keyring)
+    rendered = repr(_keyring(_group("sg1")))
     assert "\\xcc" not in rendered
-    assert "sg1" in rendered  # 🇺🇸 group ids are not secret · 🇧🇷 id de grupo não é segredo
+    assert "1 redacted" in rendered

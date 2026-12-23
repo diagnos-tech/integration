@@ -4,7 +4,7 @@ Callers catch by class, never by message. `VaultError` carries the vault's
 `code`, HTTP status and `trace_id` so a support ticket can find the event on
 the server side; the subclasses map the codes documented in
 `docs/PROTOCOL.md §12` to the decision the caller has to make (retry, wait,
-buy credit, re-enroll, fix the input).
+buy credit, issue a new token, fix the input).
 
 🇧🇷 Toda exceção que o SDK lança, num lugar só.
 
@@ -12,7 +12,7 @@ Quem chama captura por classe, nunca por mensagem. `VaultError` carrega o
 `code` do cofre, o status HTTP e o `trace_id` para um chamado de suporte
 achar o evento do lado do servidor; as subclasses mapeiam os códigos de
 `docs/PROTOCOL.md §12` para a decisão que o chamador precisa tomar (tentar de
-novo, esperar, comprar crédito, refazer o enrollment, corrigir a entrada).
+novo, esperar, comprar crédito, emitir outro token, corrigir a entrada).
 """
 
 from __future__ import annotations
@@ -35,17 +35,15 @@ class ConfigError(DiagnosError):
 class TokenError(ConfigError):
     """🇺🇸 The text given as the service account token is not one; the message says how to fix it.
 
-    Raised before any network call, from the token's own CRC and format
-    (spec §2): a token cut short or pasted with a character wrong says
-    exactly that. Neither the message nor any attribute carries a byte of
-    the text.
+    Raised before any network call, from the token's CRC and format: a token
+    cut short or pasted with a character wrong says exactly that. Neither the
+    message nor any attribute carries a byte of the text.
 
     🇧🇷 O texto dado como token de conta de serviço não é um; a mensagem diz como corrigir.
 
-    Lançado antes de qualquer chamada de rede, pelo próprio CRC e formato do
-    token (spec §2): um token cortado ou colado com um caractere errado diz
-    exatamente isso. Nem a mensagem nem atributo algum carrega um byte do
-    texto.
+    Lançado antes de qualquer chamada de rede, pelo CRC e formato do token: um
+    token cortado ou colado com um caractere errado diz exatamente isso. Nem a
+    mensagem nem atributo algum carrega um byte do texto.
     """
 
     reason: str
@@ -77,6 +75,17 @@ class TokenStoreError(ConfigError):
     """
 
 
+class InputError(DiagnosError, ValueError):
+    """🇺🇸 What was asked cannot be done as asked, found before anything was encrypted; the message says the way out.
+
+    A patient of another group, a file type an exam does not take.
+
+    🇧🇷 O que foi pedido não dá para fazer assim, notado antes de cifrar qualquer coisa; a mensagem diz a saída.
+
+    Um paciente de outro grupo, um tipo de arquivo que um exame não aceita.
+    """
+
+
 class CryptoError(DiagnosError):
     """🇺🇸 An envelope did not open or a format did not match the protocol.
 
@@ -87,6 +96,21 @@ class CryptoError(DiagnosError):
 
     Uma classe só, de propósito: distinguir "chave errada" de "ciphertext
     adulterado" daria um oráculo a quem estiver sondando.
+    """
+
+
+class TrustError(DiagnosError):
+    """🇺🇸 The vault's trust log, roster or a sealed key does not check out; the SDK opened nothing with it.
+
+    The workspace's admins sign the log, so this is never a network glitch:
+    the token was made for another workspace identity, or someone altered
+    what the vault relays. Do not retry; an admin compares the fingerprint.
+
+    🇧🇷 O log de confiança, o rol ou uma chave selada do cofre não confere; o SDK não abriu nada com ele.
+
+    Os admins do workspace assinam o log, então isto nunca é soluço de rede: o
+    token foi feito para outra identidade do workspace, ou alguém alterou o
+    que o cofre repassa. Não retente; um admin compara a impressão digital.
     """
 
 
@@ -159,9 +183,9 @@ class ValidationError(VaultError):
 
 
 class AuthenticationError(VaultError):
-    """🇺🇸 401 — token, session or signature rejected; usually re-enroll.
+    """🇺🇸 401 — token, session or signature rejected.
 
-    🇧🇷 401 — token, sessão ou assinatura recusados; em geral, refaça o enrollment.
+    🇧🇷 401 — token, sessão ou assinatura recusados.
     """
 
 
@@ -267,20 +291,6 @@ class ScopeMissingError(CredentialError, DiagnosPermissionError):
     """🇺🇸 The missing action on it (`details.action`). 🇧🇷 A ação que falta sobre ele (`details.action`)."""
     security_group_id: str | None = None
     """🇺🇸 The group it is missing in, when named. 🇧🇷 O grupo em que ela falta, quando nomeado."""
-
-
-class EnrollmentDeniedError(DiagnosError):
-    """🇺🇸 A person denied this SDK session in the web app (legacy `apikey-` token only).
-
-    🇧🇷 Uma pessoa negou esta sessão de SDK no app web (só o token legado `apikey-`).
-    """
-
-
-class EnrollmentExpiredError(DiagnosError):
-    """🇺🇸 Nobody approved within the window; start again (legacy `apikey-` token only).
-
-    🇧🇷 Ninguém aprovou dentro do prazo; comece de novo (só o token legado `apikey-`).
-    """
 
 
 class SessionExpiredError(DiagnosError):

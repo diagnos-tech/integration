@@ -28,6 +28,7 @@ from collections.abc import Callable
 
 import httpx
 import pytest
+from _tokens import parsed
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 from diagnos.crypto.encoding import b64url_encode
@@ -36,15 +37,8 @@ from diagnos.errors import SessionExpiredError, VaultError
 from diagnos.session.keyring import SessionKeys
 from diagnos.transport.config import Settings
 from diagnos.transport.http import VaultTransport
-from diagnos.transport.token import ServiceAccountToken
 
-_TOKEN = ServiceAccountToken(
-    raw="apikey-test",
-    key_id="key_1",
-    account_id="acc_1",
-    workspace_id="ws_1",
-    name="svc@ws_1.diagnos.health",
-)
+_TOKEN = parsed("ws_1")
 _WIDGET_PATH = "/api/external/v1/workspaces/ws_1/widgets"
 
 
@@ -82,7 +76,7 @@ def _make_transport(
 
     🇧🇷 Um `VaultTransport` cujas únicas peças móveis são `session_keys`/`on_seed`.
     """
-    settings = Settings(api_token="apikey-test", vault_url="https://vault.example.test")  # noqa: S106
+    settings = Settings(token=_TOKEN, vault_url="https://vault.example.test")
     return VaultTransport(
         settings,
         _TOKEN,

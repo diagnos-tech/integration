@@ -24,21 +24,15 @@ from collections.abc import Callable
 
 import httpx
 import pytest
+from _tokens import parsed
 
 from diagnos.crypto.secure import SecretBox
 from diagnos.errors import AuthenticationError
 from diagnos.session.keyring import SessionKeys
 from diagnos.transport.config import Settings
 from diagnos.transport.http import VaultTransport
-from diagnos.transport.token import ServiceAccountToken
 
-_TOKEN = ServiceAccountToken(
-    raw="apikey-test",
-    key_id="key_1",
-    account_id="acc_1",
-    workspace_id="ws_1",
-    name="svc@ws_1.diagnos.health",
-)
+_TOKEN = parsed("ws_1")
 _WIDGET_PATH = "/api/external/v1/workspaces/ws_1/widgets"
 
 
@@ -79,7 +73,7 @@ def _envelope_error(code: str, *, status: int) -> httpx.Response:
 
 def _settings() -> Settings:
     """🇺🇸 Settings pointed at the mock base URL. 🇧🇷 Settings apontando para a base URL mockada."""
-    return Settings(api_token="apikey-test", vault_url="https://vault.example.test")  # noqa: S106
+    return Settings(token=_TOKEN, vault_url="https://vault.example.test")
 
 
 def _keys() -> SessionKeys:
@@ -191,6 +185,8 @@ def test_a_signature_timestamp_skew_on_an_unsigned_call_is_never_retried() -> No
     attempts = {"n": 0}
 
     def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/time":
+            return httpx.Response(200, json={"result": 1_700_000_000_000})
         attempts["n"] += 1
         return _envelope_error("SignatureTimestampSkew", status=401)
 

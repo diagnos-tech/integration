@@ -1,21 +1,31 @@
-"""🇺🇸 The single symmetric envelope of the product: HKDF-SHA256 + AES-256-GCM.
+"""🇺🇸 The vault's data envelope: XChaCha20-Poly1305 under a derived key, bound to its place (PROTOCOL §7).
 
-Mirrors the vault's reference envelope byte for byte (PROTOCOL §7).
-Two purposes share this mechanism — wrapping a key and encrypting a
-record — but keep separate public names on purpose, and now separate
-*types* too: a wrapped key goes in and comes out as a `SecretBox` (it is
-key material and never touches the Python heap), while content goes in and
-comes out as `bytes` (it is the caller's data, meant to be read).
+Every envelope is described by a `Binding`: which key is derived from the
+parent (`label` and `kdf_fields`), which ids go into the associated data
+(`ad_fields`), and the padding block that hides the plaintext's exact size.
+The bindings live in `labels.py`; this module only applies them. An envelope
+moved to another patient, version or workspace does not open: its
+associated data no longer matches.
 
-🇧🇷 O único envelope simétrico do produto: HKDF-SHA256 + AES-256-GCM.
+A key goes in and comes out as a `SecretBox` (it never touches the Python
+heap); content goes in and comes out as `bytes` (it is the caller's data).
+Small envelopes travel as JSON (`AeadEnvelope`); object bodies as raw bytes,
+`0x01 ‖ nonce(24) ‖ ciphertext‖tag`, because base64 would only add a third to
+bandwidth and billable storage.
 
-Espelha o envelope de referência do cofre byte a byte (PROTOCOL §7).
-Dois propósitos compartilham este mecanismo — embrulhar uma chave e cifrar
-um registro — mas mantêm nomes públicos separados de propósito, e agora
-*tipos* separados também: uma chave embrulhada entra e sai como
-`SecretBox` (é material de chave e nunca toca o heap do Python), enquanto
-conteúdo entra e sai como `bytes` (é dado de quem chama, feito para ser
-lido).
+🇧🇷 O envelope de dado do cofre: XChaCha20-Poly1305 sob uma chave derivada, preso ao próprio lugar (PROTOCOL §7).
+
+Todo envelope é descrito por um `Binding`: que chave se deriva da chave-pai
+(`label` e `kdf_fields`), que ids entram na AD (`ad_fields`), e o bloco de
+preenchimento que esconde o tamanho exato do texto claro. Os bindings moram em
+`labels.py`; este módulo só os aplica. Um envelope levado para outro paciente,
+versão ou workspace não abre: a AD dele deixa de bater.
+
+Uma chave entra e sai como `SecretBox` (nunca toca o heap do Python); conteúdo
+entra e sai como `bytes` (é dado de quem chama). Envelopes pequenos viajam em
+JSON (`AeadEnvelope`); corpos de objeto em bytes crus, `0x01 ‖ nonce(24) ‖
+ciphertext‖tag`, porque base64 só somaria um terço à banda e ao armazenamento
+faturável.
 """
 
 from __future__ import annotations
@@ -23,141 +33,149 @@ from __future__ import annotations
 import secrets
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Final
 
+from diagnos import _secure
 from diagnos.errors import CryptoError
 
+from .canonical import associated_data, canonical
 from .encoding import b64url_decode, b64url_encode
-from .hkdf import hkdf_sha256
-from .secure import SecretBox, SecretLike, as_secret
+from .secure import SecretBox, SecureError
 
-SALT_LENGTH = 16
-NONCE_LENGTH = 12
-DERIVED_KEY_LENGTH = 32
+ENVELOPE_VERSION: Final = 1
+NONCE_BYTES: Final = _secure.VAULT_NONCE_BYTES
+TAG_BYTES: Final = _secure.VAULT_TAG_BYTES
+_HEADER_BYTES: Final = 1 + NONCE_BYTES
 
 
 @dataclass(frozen=True, slots=True)
-class EncryptedPayload:
-    """🇺🇸 The `{salt, nonce, ciphertext}` shape (all b64url) that crosses the wire.
+class Binding:
+    """🇺🇸 Where one envelope belongs: the derived key's label and ids, and the ids its associated data carries.
 
-    This is the only envelope shape in the protocol — a `HybridSeal` (§6)
-    reuses these same three field names even though its `salt` carries a KEM
-    encapsulation instead of an HKDF salt, so the wire JSON of both looks
-    identical to anything that doesn't know the difference.
-
-    🇧🇷 O formato `{salt, nonce, ciphertext}` (tudo b64url) que atravessa a rede.
-
-    É o único formato de envelope do protocolo — um `HybridSeal` (§6) reusa
-    os mesmos três nomes de campo mesmo com o `salt` carregando um
-    encapsulamento KEM em vez de um salt de HKDF, então o JSON de ambos é
-    idêntico para quem não sabe da diferença.
+    🇧🇷 A que lugar um envelope pertence: rótulo e ids da chave derivada, e os ids que a AD leva.
     """
 
-    salt: str
+    label: str
+    kdf_fields: tuple[str, ...]
+    ad_fields: tuple[str, ...]
+    padding: int = 0
+
+    def key(self, parent: SecretBox) -> SecretBox:
+        """🇺🇸 The key this envelope is sealed under. 🇧🇷 A chave sob a qual este envelope é selado."""
+        return derive(parent, self.label, *self.kdf_fields)
+
+    def ad(self) -> bytes:
+        """🇺🇸 The associated data. 🇧🇷 A AD."""
+        return associated_data(self.label, *self.ad_fields)
+
+
+@dataclass(frozen=True, slots=True)
+class AeadEnvelope:
+    """🇺🇸 `{version: 1, nonce, ciphertext}` (base64url), the JSON form that crosses the wire.
+
+    🇧🇷 `{version: 1, nonce, ciphertext}` (base64url), a forma JSON que atravessa a rede.
+    """
+
     nonce: str
     ciphertext: str
 
-    def to_dict(self) -> dict[str, str]:
+    def to_dict(self) -> dict[str, Any]:
         """🇺🇸 The exact JSON shape the vault expects. 🇧🇷 O formato de JSON exato que o cofre espera."""
-        return {"salt": self.salt, "nonce": self.nonce, "ciphertext": self.ciphertext}
+        return {"version": ENVELOPE_VERSION, "nonce": self.nonce, "ciphertext": self.ciphertext}
 
     @classmethod
-    def from_dict(cls, mapping: Mapping[str, Any]) -> EncryptedPayload:
-        """🇺🇸 Validates the three required fields before trusting the payload.
+    def from_dict(cls, mapping: Mapping[str, Any]) -> AeadEnvelope:
+        """🇺🇸 Reads the three fields; anything else is a `CryptoError`, like a wrong key.
 
-        A malformed response (missing field, wrong type) is a protocol bug or
-        a corrupted transport, never a signal worth distinguishing from a bad
-        key at decrypt time — so it raises the same `CryptoError`.
-
-        🇧🇷 Valida os três campos obrigatórios antes de confiar no payload.
-
-        Uma resposta malformada (campo faltando, tipo errado) é um bug de
-        protocolo ou um transporte corrompido, nunca um sinal que vale a pena
-        distinguir de uma chave errada na hora de decifrar — por isso lança o
-        mesmo `CryptoError`.
+        🇧🇷 Lê os três campos; qualquer outra coisa é `CryptoError`, como uma chave errada.
         """
+        nonce, ciphertext = mapping.get("nonce"), mapping.get("ciphertext")
+        if mapping.get("version") != ENVELOPE_VERSION or not isinstance(nonce, str) or not isinstance(ciphertext, str):
+            raise CryptoError("envelope: expected {version: 1, nonce, ciphertext} · envelope fora do formato")
+        return cls(nonce=nonce, ciphertext=ciphertext)
+
+    def decode(self) -> tuple[bytes, bytes]:
+        """🇺🇸 Nonce and ciphertext as raw bytes. 🇧🇷 Nonce e ciphertext em bytes crus."""
         try:
-            salt, nonce, ciphertext = mapping["salt"], mapping["nonce"], mapping["ciphertext"]
-        except KeyError as exc:
-            raise CryptoError("EncryptedPayload: campo ausente (salt/nonce/ciphertext)") from exc
-        if not (isinstance(salt, str) and isinstance(nonce, str) and isinstance(ciphertext, str)):
-            raise CryptoError("EncryptedPayload: salt/nonce/ciphertext devem ser strings b64url")
-        return cls(salt=salt, nonce=nonce, ciphertext=ciphertext)
-
-    def decode(self) -> tuple[bytes, bytes, bytes]:
-        """🇺🇸 The three fields as raw bytes; bad base64url is a `CryptoError` like any other failure to open.
-
-        🇧🇷 Os três campos em bytes crus; base64url inválido é `CryptoError` como qualquer outra falha ao abrir.
-        """
-        try:
-            return b64url_decode(self.salt), b64url_decode(self.nonce), b64url_decode(self.ciphertext)
-        except ValueError as exc:
-            raise CryptoError("envelope: salt/nonce/ciphertext não são b64url válidos") from exc
+            nonce, ciphertext = b64url_decode(self.nonce), b64url_decode(self.ciphertext)
+        except ValueError:
+            raise CryptoError("envelope: nonce/ciphertext are not base64url · não são base64url") from None
+        if len(nonce) != NONCE_BYTES:
+            raise CryptoError("envelope: wrong nonce length · nonce de tamanho errado")
+        return nonce, ciphertext
 
 
-def _seal(wrapping_key: SecretLike, plaintext: bytes | SecretBox, info: str) -> EncryptedPayload:
-    """🇺🇸 HKDF-derive a per-call subkey, then AES-256-GCM with no AAD.
+def derive(parent: SecretBox, label: str, *fields: str) -> SecretBox:
+    """🇺🇸 `BLAKE2b-256(key = parent, canonical("kdf/" + label, fields))`, born in the enclave.
 
-    Deriving a fresh subkey per call (instead of using `wrapping_key`
-    directly) means a random 16-byte salt, not nonce discipline alone, is
-    what keeps two encryptions under the same wrapping key independent —
-    cheap insurance against a nonce ever being reused.
-
-    🇧🇷 Deriva uma subchave por chamada via HKDF, depois AES-256-GCM sem AAD.
-
-    Derivar uma subchave nova a cada chamada (em vez de usar `wrapping_key`
-    direto) faz um salt aleatório de 16 bytes, não só a disciplina de nonce,
-    ser o que mantém duas cifragens sob a mesma chave de embrulho
-    independentes — um seguro barato contra um nonce algum dia ser reusado.
+    🇧🇷 `BLAKE2b-256(chave = parent, canonical("kdf/" + rótulo, campos))`, nascida no enclave.
     """
-    salt = secrets.token_bytes(SALT_LENGTH)
-    derived = hkdf_sha256(wrapping_key, info, DERIVED_KEY_LENGTH, salt)
-    nonce = secrets.token_bytes(NONCE_LENGTH)
-    if isinstance(plaintext, SecretBox):
-        ciphertext = derived.aes_gcm_seal_secret(nonce, plaintext)
-    else:
-        ciphertext = derived.aes_gcm_seal(nonce, plaintext)
-    return EncryptedPayload(salt=b64url_encode(salt), nonce=b64url_encode(nonce), ciphertext=b64url_encode(ciphertext))
+    return _secure.vault_kdf(parent, canonical(f"kdf/{label}", *fields))
 
 
-def _derived(wrapping_key: SecretLike, payload: EncryptedPayload, info: str) -> tuple[SecretBox, bytes, bytes]:
-    """🇺🇸 The per-payload subkey plus the raw nonce/ciphertext. 🇧🇷 A subchave do payload mais nonce/ciphertext crus."""
-    salt, nonce, ciphertext = payload.decode()
-    return hkdf_sha256(wrapping_key, info, DERIVED_KEY_LENGTH, salt), nonce, ciphertext
+def wrap_key(parent: SecretBox, binding: Binding, key: SecretBox) -> AeadEnvelope:
+    """🇺🇸 Encrypts a key under its parent; the key never leaves the enclave to be sealed.
 
-
-def wrap_key(wrapping_key: SecretLike, key: SecretLike, info: str) -> EncryptedPayload:
-    """🇺🇸 Encrypts a key under `wrapping_key`; the key never leaves the enclave to be sealed.
-
-    🇧🇷 Cifra uma chave sob `wrapping_key`; a chave nunca sai do enclave para ser selada.
+    🇧🇷 Cifra uma chave sob a chave-pai; a chave nunca sai do enclave para ser selada.
     """
-    return _seal(wrapping_key, as_secret(key), info)
+    nonce = secrets.token_bytes(NONCE_BYTES)
+    sealed = _secure.vault_seal_secret(binding.key(parent), nonce, key, binding.ad())
+    return AeadEnvelope(nonce=b64url_encode(nonce), ciphertext=b64url_encode(sealed))
 
 
-def unwrap_key(wrapping_key: SecretLike, payload: EncryptedPayload, info: str) -> SecretBox:
-    """🇺🇸 The inverse of `wrap_key`; the unwrapped key is born inside a locked box.
+def unwrap_key(parent: SecretBox, binding: Binding, envelope: AeadEnvelope) -> SecretBox:
+    """🇺🇸 The inverse of `wrap_key`; the key is born inside a locked box.
 
-    🇧🇷 O inverso de `wrap_key`; a chave desembrulhada nasce dentro de uma caixa travada.
+    🇧🇷 O inverso de `wrap_key`; a chave nasce dentro de uma caixa travada.
     """
-    derived, nonce, ciphertext = _derived(wrapping_key, payload, info)
-    return derived.aes_gcm_open_secret(nonce, ciphertext)
+    nonce, ciphertext = envelope.decode()
+    try:
+        return _secure.vault_open_secret(binding.key(parent), nonce, ciphertext, binding.ad())
+    except SecureError as exc:
+        raise CryptoError(f"{binding.label}: does not open here · não abre aqui") from exc
 
 
-def encrypt_content(dek: SecretLike, plaintext: bytes, info: str) -> EncryptedPayload:
-    """🇺🇸 Encrypts a record (`plaintext` is document data) under a document DEK.
+def _open(parent: SecretBox, binding: Binding, nonce: bytes, ciphertext: bytes) -> bytes:
+    """🇺🇸 Opens content; one error for every cause. 🇧🇷 Abre conteúdo; um erro só para toda causa."""
+    try:
+        return _secure.vault_open(binding.key(parent), nonce, ciphertext, binding.ad(), binding.padding)
+    except SecureError as exc:
+        raise CryptoError(f"{binding.label}: does not open here · não abre aqui") from exc
 
-    Byte for byte the same operation as `wrap_key` — see the module
-    docstring for why the name still differs.
 
-    🇧🇷 Cifra um registro (`plaintext` é dado de documento) sob uma DEK de documento.
+def seal_json(parent: SecretBox, binding: Binding, plaintext: bytes) -> AeadEnvelope:
+    """🇺🇸 Seals content into the JSON envelope (a summary, a file's name).
 
-    Byte a byte a mesma operação que `wrap_key` — veja a docstring do módulo
-    para o porquê do nome continuar diferente.
+    🇧🇷 Sela conteúdo no envelope JSON (um resumo, o nome de um arquivo).
     """
-    return _seal(dek, plaintext, info)
+    nonce = secrets.token_bytes(NONCE_BYTES)
+    sealed = _secure.vault_seal(binding.key(parent), nonce, plaintext, binding.ad(), binding.padding)
+    return AeadEnvelope(nonce=b64url_encode(nonce), ciphertext=b64url_encode(sealed))
 
 
-def decrypt_content(dek: SecretLike, payload: EncryptedPayload, info: str) -> bytes:
-    """🇺🇸 The inverse of `encrypt_content`. 🇧🇷 O inverso de `encrypt_content`."""
-    derived, nonce, ciphertext = _derived(dek, payload, info)
-    return derived.aes_gcm_open(nonce, ciphertext)
+def open_json(parent: SecretBox, binding: Binding, envelope: AeadEnvelope) -> bytes:
+    """🇺🇸 The inverse of `seal_json`. 🇧🇷 O inverso de `seal_json`."""
+    return _open(parent, binding, *envelope.decode())
+
+
+def seal_body(parent: SecretBox, binding: Binding, plaintext: bytes) -> bytes:
+    """🇺🇸 Seals an object body: `0x01 ‖ nonce ‖ ciphertext‖tag`. 🇧🇷 Sela o corpo de um objeto."""
+    nonce = secrets.token_bytes(NONCE_BYTES)
+    sealed = _secure.vault_seal(binding.key(parent), nonce, plaintext, binding.ad(), binding.padding)
+    return bytes([ENVELOPE_VERSION]) + nonce + sealed
+
+
+def open_body(parent: SecretBox, binding: Binding, sealed: bytes) -> bytes:
+    """🇺🇸 The inverse of `seal_body`. 🇧🇷 O inverso de `seal_body`."""
+    if len(sealed) < _HEADER_BYTES + TAG_BYTES or sealed[0] != ENVELOPE_VERSION:
+        raise CryptoError(f"{binding.label}: not an envelope · não é um envelope")
+    return _open(parent, binding, sealed[1:_HEADER_BYTES], sealed[_HEADER_BYTES:])
+
+
+def sealed_body_size(plaintext_size: int, padding: int) -> int:
+    """🇺🇸 The exact size of `seal_body`'s output. The signed PUT locks it, so it is declared before sealing.
+
+    🇧🇷 O tamanho exato do que `seal_body` produz. O PUT assinado o trava, então ele é declarado antes de selar.
+    """
+    padded = plaintext_size - plaintext_size % padding + padding if padding else plaintext_size
+    return _HEADER_BYTES + padded + TAG_BYTES

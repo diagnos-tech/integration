@@ -38,6 +38,7 @@ from diagnos import (
     Exam,
     ExamRecord,
     ExamSummary,
+    FileMetadata,
     GroupKeyUnavailable,
     NotFoundError,
     Page,
@@ -46,11 +47,13 @@ from diagnos import (
     PatientSummary,
     Whoami,
 )
+from diagnos.crypto.encoding import b64url_encode
 from diagnos.crypto.secure import SecretBox
 from diagnos.crypto.token_keys import encode_token
 
 FIXED_NOW = "2026-09-08T12:00:00.000Z"
 KEY_ID = "svc_" + "ab" * 16
+SEALED = {"version": 1, "nonce": "n", "ciphertext": "c"}
 
 
 def mint_token(workspace_id: str = "ws_1") -> str:
@@ -59,7 +62,8 @@ def mint_token(workspace_id: str = "ws_1") -> str:
     🇧🇷 Um token de conta de serviço criado de bytes aleatórios novos — fixture de teste, nunca um segredo real.
     """
     seed = SecretBox.from_bytes(bytearray(secrets.token_bytes(32)))
-    return encode_token(f"svc_{secrets.token_hex(16)}", seed, workspace_id)
+    identity_digest = b64url_encode(secrets.token_bytes(32))
+    return encode_token(f"svc_{secrets.token_hex(16)}", seed, identity_digest, workspace_id)
 
 
 def _index(document_id: str, resource: str, **extra: Any) -> DocumentIndex:
@@ -69,15 +73,18 @@ def _index(document_id: str, resource: str, **extra: Any) -> DocumentIndex:
     """
     return DocumentIndex.model_validate(
         {
-            "document_id": document_id,
+            "patient_id": document_id,
             "workspace_id": "ws_1",
             "resource": resource,
             "security_group_id": "sg_oncology",
-            "encrypted_keys": {},
+            "encrypted_summary": SEALED,
+            "security_context": {"value": "ctx", "kid": "k1"},
             "streams": {
                 "data": {
                     "latest_version_id": "v1",
-                    "versions": [{"version_id": "v1", "size": 120, "created_at": FIXED_NOW, "created_by": "svc_1"}],
+                    "versions": [
+                        {"version_id": "v1", "size_bytes": 120, "created_at": FIXED_NOW, "created_by": "svc_1"}
+                    ],
                     "pending_version_id": None,
                 }
             },
@@ -95,7 +102,7 @@ PATIENT_SUMMARY = PatientSummary.of(PATIENT_RECORD, ["oncology"])
 PATIENT = Patient(index=PATIENT_INDEX, record=PATIENT_RECORD, summary=PATIENT_SUMMARY, version_id="v1")
 PATIENT_ITEM = DocumentListItem[PatientSummary](index=PATIENT_INDEX, summary=PATIENT_SUMMARY)
 
-EXAM_INDEX = _index("exam_1", "exams", meta={"patient_id": "pat_1"})
+EXAM_INDEX = _index("pat_1", "exams", exam_id="exam_1")
 EXAM_RECORD = ExamRecord(title="Chest CT", modality="CT", report_html="<p>No acute findings.</p>")
 EXAM_SUMMARY = ExamSummary.of(EXAM_RECORD)
 EXAM = Exam(index=EXAM_INDEX, record=EXAM_RECORD, summary=EXAM_SUMMARY, version_id="v1")
@@ -107,16 +114,18 @@ DRIVE_NODE = DriveNode.model_validate(
         "workspace_id": "ws_1",
         "security_group_id": "sg_oncology",
         "kind": "file",
+        "patient_id": "pat_1",
         "exam_id": "exam_1",
-        "status": "ready",
-        "mode": "single",
-        "declared_size": 1234,
-        "size": 1234,
-        "mime_type": "application/dicom",
         "media_kind": "dicom",
-        "encrypted_name": {"salt": "s", "nonce": "n", "ciphertext": "c"},
-        "encrypted_keys": {},
-        "storage_path": "workspaces/ws_1/nodes/node_1",
+        "wrapped_file_key": SEALED,
+        "encrypted_metadata": SEALED,
+        "upload": {"status": "ready", "mode": "single"},
+        "storage": {
+            "object_key": "workspaces/ws_1/nodes/node_1",
+            "security_context": {"value": "ctx", "kid": "k1"},
+            "declared_size_bytes": 1234,
+            "size_bytes": 1234,
+        },
         "created_by": "svc_1",
         "created_at": FIXED_NOW,
     }
@@ -266,6 +275,9 @@ class FakeDrive:
             raise GroupKeyUnavailable(f"no key for {node.security_group_id!r}")
         return self.names.get(node.node_id)
 
+    def metadata_of(self, node: DriveNode) -> FileMetadata:
+        return FileMetadata(name=self.name_of(node) or "", mime_type="application/dicom")
+
 
 class FakeDrives(FakeDrive):
     """🇺🇸 `vault.drives`: workspace-level reads plus `drive(group)`.
@@ -311,24 +323,12 @@ class FakeDiagnos:
         return "ws_1"
 
     @property
-    def account_id(self) -> str | None:
-        return None
-
-    @property
-    def name(self) -> str | None:
-        return None
-
-    @property
     def key_id(self) -> str:
         return KEY_ID
 
     @property
     def identity(self) -> str:
         return f"{KEY_ID}@ws_1.diagnos.health"
-
-    @property
-    def token_kind(self) -> str:
-        return "hybrid"
 
     @property
     def token_source(self) -> str:
@@ -341,7 +341,6 @@ class FakeDiagnos:
             identity=self.identity,
             key_id=KEY_ID,
             workspace_id=self.workspace_id,
-            token_kind="hybrid",  # noqa: S106 — the token's kind, not a secret
             token_source=self.token_source,
             security_groups=self.security_groups,
             session_expires_at=4_000_000_000,
@@ -394,15 +393,6 @@ def runner() -> CliRunner:
 
 
 @pytest.fixture(autouse=True)
-def _no_session_agent(monkeypatch: pytest.MonkeyPatch) -> None:
-    """🇺🇸 Keeps every test in-process even if the developer running them has an agent up for a real token.
-
-    🇧🇷 Mantém todo teste no próprio processo mesmo se quem os roda tiver um agente no ar para um token real.
-    """
-    monkeypatch.setenv("DIAGNOS_AGENT", "off")
-
-
-@pytest.fixture(autouse=True)
 def _no_real_token_store(monkeypatch: pytest.MonkeyPatch) -> None:
     """🇺🇸 No test reads or writes the developer's keyring, OpenBao or exported token.
 
@@ -415,7 +405,7 @@ def _no_real_token_store(monkeypatch: pytest.MonkeyPatch) -> None:
     no OpenBao; um teste que quer um cofre instala um falso.
     """
     monkeypatch.setattr(keyring, "get_keyring", fail.Keyring)
-    for name in ("DIAGNOS_TOKEN", "DIAGNOS_API_TOKEN", "OPENBAO_ADDR", "OPENBAO_TOKEN", "OPENBAO_TOKEN_FILE"):
+    for name in ("DIAGNOS_TOKEN", "OPENBAO_ADDR", "OPENBAO_TOKEN", "OPENBAO_TOKEN_FILE"):
         monkeypatch.delenv(name, raising=False)
 
 

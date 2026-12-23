@@ -109,8 +109,8 @@ def get_patient(
     "/{patient_id}",
     response_model=Patient,
     summary="🇺🇸 Update a patient 🇧🇷 Atualiza um paciente",
-    description="🇺🇸 Seals a complete new version of `record`, reusing the patient's DEK. "
-    "🇧🇷 Sela uma versão nova e completa de `record`, reusando a DEK do paciente.",
+    description="🇺🇸 Seals a complete new version of `record`, reusing the patient's key. "
+    "🇧🇷 Sela uma versão nova e completa de `record`, reusando a chave do paciente.",
 )
 def update_patient(
     patient_id: PatientId,

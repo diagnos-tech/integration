@@ -5,37 +5,44 @@
 
 from __future__ import annotations
 
-from .content import (
-    SEALED_OVERHEAD_BYTES,
-    derive_content_key,
-    draft_key_id,
-    open_draft_content,
-    open_version_content,
-    seal_version_content,
+from . import labels
+from .canonical import (
+    associated_data,
+    body_digest,
+    canonical,
+    digest,
 )
-from .encoding import b64url_decode, b64url_encode
-from .entropy import EntropyMixer
-from .envelope import EncryptedPayload, decrypt_content, encrypt_content, unwrap_key, wrap_key
-from .hkdf import hkdf_sha256
-from .hybrid import HybridKeyPair, OpenedSession, open_hybrid, seal_hybrid
+from .encoding import (
+    b64url_decode,
+    b64url_encode,
+)
+from .entropy import (
+    EntropyMixer,
+)
+from .envelope import (
+    AeadEnvelope,
+    Binding,
+    derive,
+    open_body,
+    open_json,
+    seal_body,
+    seal_json,
+    sealed_body_size,
+    unwrap_key,
+    wrap_key,
+)
+from .hkdf import (
+    hkdf_sha256,
+)
+from .hybrid import (
+    HybridKeyPair,
+    HybridSealed,
+    OpenedSession,
+    seal_hybrid,
+)
 from .keys import (
-    DOCUMENT_DEK_INFO,
-    INDEX_INFO,
-    NODE_DEK_INFO,
-    NODE_NAME_INFO,
-    derive_sse_c_key,
-    generate_dek,
+    generate_key,
     sse_c_headers,
-)
-from .secretstream import (
-    ABYTES,
-    CHUNK_SIZE,
-    HEADER_BYTES,
-    decrypt_bytes,
-    decrypt_stream,
-    encrypt_bytes,
-    encrypt_stream,
-    encrypted_size,
 )
 from .secure import (
     MemoryLockWarning,
@@ -45,51 +52,52 @@ from .secure import (
     as_secret,
     harden_process,
     memory_status,
-    secret_from_b64url,
     warn_if_unlocked,
     zero,
 )
+from .segments import (
+    SEGMENT_BYTES,
+    decrypt_object,
+    encrypt_segment,
+    object_size,
+    segment_count,
+)
 
 __all__ = [
-    "ABYTES",
-    "CHUNK_SIZE",
-    "DOCUMENT_DEK_INFO",
-    "HEADER_BYTES",
-    "INDEX_INFO",
-    "NODE_DEK_INFO",
-    "NODE_NAME_INFO",
-    "SEALED_OVERHEAD_BYTES",
-    "EncryptedPayload",
+    "AeadEnvelope",
+    "Binding",
     "EntropyMixer",
     "HybridKeyPair",
+    "HybridSealed",
     "MemoryLockWarning",
     "OpenedSession",
+    "SEGMENT_BYTES",
     "SecretBox",
     "SecretLike",
     "SecureError",
     "as_secret",
+    "associated_data",
     "b64url_decode",
     "b64url_encode",
-    "decrypt_bytes",
-    "decrypt_content",
-    "decrypt_stream",
-    "derive_content_key",
-    "derive_sse_c_key",
-    "draft_key_id",
-    "encrypt_bytes",
-    "encrypt_content",
-    "encrypt_stream",
-    "encrypted_size",
-    "generate_dek",
+    "body_digest",
+    "canonical",
+    "decrypt_object",
+    "derive",
+    "digest",
+    "encrypt_segment",
+    "generate_key",
     "harden_process",
     "hkdf_sha256",
+    "labels",
     "memory_status",
-    "open_draft_content",
-    "open_hybrid",
-    "open_version_content",
+    "object_size",
+    "open_body",
+    "open_json",
+    "seal_body",
     "seal_hybrid",
-    "seal_version_content",
-    "secret_from_b64url",
+    "seal_json",
+    "sealed_body_size",
+    "segment_count",
     "sse_c_headers",
     "unwrap_key",
     "warn_if_unlocked",

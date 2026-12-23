@@ -8,10 +8,13 @@ from __future__ import annotations
 from collections.abc import Iterator, Mapping
 from typing import Any
 
+from diagnos.crypto import EntropyMixer, generate_key, labels, wrap_key
 from diagnos.dates import TimePrecision, truncate_timestamp
+from diagnos.errors import InputError
 from diagnos.models import DocumentIndex, Exam, ExamListItem, ExamRecord, ExamSummary, Page
 
-from ._documents import DEFAULT_PAGE_SIZE, OpenedDocument, VersionedDocuments, coerce_record
+from ._documents import DEFAULT_PAGE_SIZE, ExamCipher, OpenedDocument, VersionedDocuments, coerce_record
+from ._key_chain import KeyChain, new_id
 from .patients import require_single_group
 
 
@@ -24,6 +27,8 @@ class Exams:
     def __init__(
         self,
         documents: VersionedDocuments[ExamRecord, ExamSummary],
+        keys: KeyChain,
+        entropy: EntropyMixer,
         *,
         time_precision: TimePrecision | None = None,
     ) -> None:
@@ -32,6 +37,8 @@ class Exams:
         🇧🇷 Envolve um `VersionedDocuments` de `exams`; `time_precision` trunca datas antes de selar.
         """
         self._documents = documents
+        self._keys = keys
+        self._entropy = entropy
         self._time_precision = time_precision
 
     def list(
@@ -68,30 +75,58 @@ class Exams:
         return _exam(self._documents.read(exam_id, version_id=version_id, include_draft=include_draft))
 
     def index(self, exam_id: str) -> DocumentIndex:
-        """🇺🇸 The exam's metadata — group, versions, flags, clear `meta` — without opening the record.
+        """🇺🇸 The exam's metadata — group, versions, flags, whether it is published — without opening the record.
 
-        🇧🇷 O metadado do exame — grupo, versões, flags, `meta` em claro — sem abrir o registro.
+        🇧🇷 O metadado do exame — grupo, versões, flags, se está publicado — sem abrir o registro.
         """
         return self._documents.get_index(exam_id)
 
-    def create(self, record: ExamRecord | Mapping[str, Any], *, patient_id: str, security_group: str) -> Exam:
-        """🇺🇸 Seals `record`, links it to `patient_id` in clear `meta`, and creates the exam.
+    def create(
+        self, record: ExamRecord | Mapping[str, Any], *, patient_id: str, security_group: str | None = None
+    ) -> Exam:
+        """🇺🇸 Seals `record` under a new key of `patient_id` and creates the exam with its first version.
 
-        `patient_id` is required and clear on purpose — it is the axis the
-        vault itself uses to route and authorize an exam without ever
-        opening its encrypted content. Everything else, modality included,
-        stays sealed.
+        An exam always lives in its patient's security group, so
+        `security_group` is optional: when given, it must be that one, and a
+        different group is an `InputError` before anything is encrypted.
+        Everything but the patient link stays sealed, modality included.
 
-        🇧🇷 Sela `record`, liga ao `patient_id` no `meta` em claro, e cria o exame.
+        🇧🇷 Sela `record` sob uma chave nova de `patient_id` e cria o exame com a primeira versão.
 
-        `patient_id` é obrigatório e em claro de propósito — é o eixo que o
-        próprio cofre usa para rotear e autorizar um exame sem nunca abrir o
-        conteúdo cifrado. Todo o resto, modalidade inclusive, fica selado.
+        Um exame sempre mora no security group do paciente dele, então
+        `security_group` é opcional: quando dado, precisa ser esse mesmo, e um
+        grupo diferente é um `InputError` antes de qualquer coisa ser cifrada.
+        Tudo menos o vínculo com o paciente fica selado, modalidade inclusive.
         """
-        group = require_single_group(security_group)
         exam_record = self._anonymize(coerce_record(ExamRecord, record))
+        patient = self._keys.index("patients", patient_id)
+        group = patient.security_group_id
+        if security_group is not None and require_single_group(security_group) != group:
+            raise InputError(
+                f"patient {patient_id!r} belongs to security group {group!r}, and its exams live there too, not in "
+                f"{security_group!r} · o paciente {patient_id!r} é do security group {group!r}, e os exames dele "
+                f"também, não de {security_group!r}"
+            )
+        patient_key = self._keys.patient_key(patient)
+
+        def new_record() -> tuple[ExamCipher, str, dict[str, Any]]:
+            """🇺🇸 A new id, key and media key, wrapped under the patient's. 🇧🇷 Id, chave e chave de mídia novos."""
+            exam_id, workspace = new_id(self._entropy), self._keys.workspace_id
+            context = self._documents.reserve({"patient_id": patient_id, "exam_id": exam_id})
+            key = generate_key(self._entropy)
+            place = labels.document_key(workspace, patient_id, exam_id, context.value)
+            media_place = labels.media_output_key(workspace, exam_id, context.value)
+            fields = {
+                "exam_id": exam_id,
+                "patient_id": patient_id,
+                "security_context": context.model_dump(),
+                "wrapped_document_key": wrap_key(patient_key, place, key).to_dict(),
+                "wrapped_media_output_key": wrap_key(key, media_place, generate_key(self._entropy)).to_dict(),
+            }
+            return ExamCipher(workspace, exam_id, patient_id, key), context.value, fields
+
         opened = self._documents.create(
-            exam_record, security_group=group, summary=ExamSummary.of(exam_record), meta={"patient_id": patient_id}
+            exam_record, security_group=group, summary=ExamSummary.of(exam_record), new_record=new_record
         )
         return _exam(opened)
 
@@ -101,16 +136,28 @@ class Exams:
         record: ExamRecord | Mapping[str, Any],
         *,
         expected_latest_version_id: str | None = None,
+        revision: bool = False,
     ) -> Exam:
         """🇺🇸 Seals a new complete version of `record` (see `Patients.update` for the conflict guard).
 
+        A published exam is frozen: the vault refuses new content with a
+        `ConflictError` whose `code` is `"DocumentPublished"`. Pass
+        `revision=True` to open a correction on purpose; the exam goes back
+        to draft and must be published again.
+
         🇧🇷 Sela uma versão nova e completa de `record` (ver `Patients.update` para a trava de conflito).
+
+        Um exame publicado fica congelado: o cofre recusa conteúdo novo com um
+        `ConflictError` cujo `code` é `"DocumentPublished"`. Passe
+        `revision=True` para abrir uma retificação de propósito; o exame volta
+        a rascunho e precisa ser publicado de novo.
         """
         exam_record = self._anonymize(coerce_record(ExamRecord, record))
         opened = self._documents.update(
             exam_id,
             exam_record,
             summary=lambda _current: ExamSummary.of(exam_record),
+            fields={"revision": True} if revision else None,
             expected_latest_version_id=expected_latest_version_id,
         )
         return _exam(opened)

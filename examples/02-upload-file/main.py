@@ -42,7 +42,7 @@ def main() -> int:
                 # 🇺🇸 `name` defaults to the file name, `mime_type` to a guess from it.
                 # 🇧🇷 `name` é, por padrão, o nome do arquivo; `mime_type`, um palpite por ele.
                 node = drive.upload(source, parent_id=folder_id)
-            print(f"uploaded: {drive.name_of(node)} ({node.mime_type}) node={node.node_id}")
+            print(f"uploaded: {drive.name_of(node)} ({drive.metadata_of(node).mime_type}) node={node.node_id}")
 
             names = [drive.name_of(child) for child in drive.iter_all(parent_id=folder_id)]
             print(f"folder has {len(names)} file(s): {', '.join(names)}")

@@ -65,8 +65,8 @@ def list_exams(
     response_model=Exam,
     status_code=201,
     summary="🇺🇸 Create an exam 🇧🇷 Cria um exame",
-    description="🇺🇸 Seals `record`, links it to `patient_id` in clear `meta`, and creates the exam. "
-    "🇧🇷 Sela `record`, liga ao `patient_id` no `meta` em claro, e cria o exame.",
+    description="🇺🇸 Seals `record`, under the key of `patient_id`, in that patient's group, and creates the exam. "
+    "🇧🇷 Sela `record`, liga ao `patient_id` no grupo dele, e cria o exame.",
 )
 def create_exam(
     body: ExamCreateRequest,
@@ -99,8 +99,8 @@ def get_exam(
     "/{exam_id}",
     response_model=Exam,
     summary="🇺🇸 Update an exam 🇧🇷 Atualiza um exame",
-    description="🇺🇸 Seals a complete new version of `record`, reusing the exam's DEK. "
-    "🇧🇷 Sela uma versão nova e completa de `record`, reusando a DEK do exame.",
+    description="🇺🇸 Seals a complete new version of `record`, reusing the exam's key. "
+    "🇧🇷 Sela uma versão nova e completa de `record`, reusando a chave do exame.",
 )
 def update_exam(
     exam_id: ExamId,
@@ -109,7 +109,9 @@ def update_exam(
     _identity: ClientIdentity = Depends(require_client_certificate),
 ) -> Exam:
     """🇺🇸 Delegates to `Exams.update`. 🇧🇷 Delega para `Exams.update`."""
-    return vault.exams.update(exam_id, body.record, expected_latest_version_id=body.expected_latest_version_id)
+    return vault.exams.update(
+        exam_id, body.record, expected_latest_version_id=body.expected_latest_version_id, revision=body.revision
+    )
 
 
 @router.post(

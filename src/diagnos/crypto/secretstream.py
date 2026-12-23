@@ -1,4 +1,4 @@
-"""🇺🇸 Drive file bodies: libsodium `crypto_secretstream_xchacha20poly1305`, length-framed (PROTOCOL §9).
+"""🇺🇸 libsodium `crypto_secretstream_xchacha20poly1305`, length-framed: one segment of a drive file (PROTOCOL §9).
 
 The AEAD primitive demands byte-identical chunks between `push` and `pull` —
 each chunk carries its own authentication tag, so feeding it a
@@ -11,7 +11,7 @@ The vault's web client uses the same framing and the same push/pull
 wrapper, one layer down; `tests/vectors/secretstream.json` pins both. The stream state (the
 ratcheting key) lives inside the enclave; only content crosses into Python.
 
-🇧🇷 Corpo dos arquivos do drive: libsodium `crypto_secretstream_xchacha20poly1305`, framed por tamanho (PROTOCOL §9).
+🇧🇷 `crypto_secretstream_xchacha20poly1305` do libsodium, framed por tamanho: um segmento de arquivo (PROTOCOL §9).
 
 A primitiva AEAD exige chunks idênticos byte a byte entre `push` e `pull` —
 cada chunk carrega sua própria tag de autenticação, então alimentá-la com um
@@ -34,7 +34,8 @@ from diagnos.errors import CryptoError
 
 from .secure import SecretLike, SecureError, as_secret
 
-CHUNK_SIZE = 1024 * 1024
+# 🇺🇸 Plaintext bytes per frame, fixed by the vault. 🇧🇷 Bytes de texto claro por frame, fixados pelo cofre.
+CHUNK_SIZE = 64 * 1024
 HEADER_BYTES = _secure.SECRETSTREAM_HEADER_BYTES
 ABYTES = _secure.SECRETSTREAM_ABYTES
 

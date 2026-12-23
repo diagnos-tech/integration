@@ -1,0 +1,24 @@
+{
+  "url": "https://conta.r2.cloudflarestorage.com/balde/workspaces/ws_vector_01/nodes/n%C3%B3%201?uploads",
+  "region": "auto",
+  "now": "2026-10-17T12:34:56.000Z",
+  "credential": {
+    "accessKeyId": "id-de-vetor",
+    "secretAccessKey": "segredo-de-vetor",
+    "sessionToken": "sessao-de-vetor"
+  },
+  "headers": {
+    "Content-Type": "application/octet-stream",
+    "x-amz-server-side-encryption-customer-algorithm": "AES256",
+    "x-amz-server-side-encryption-customer-key": "Nj1ES1JZYGdudXyDipGYn6attLvCydDX3uXs8/oBCA8="
+  },
+  "signed_headers": {
+    "content-type": "application/octet-stream",
+    "x-amz-server-side-encryption-customer-algorithm": "AES256",
+    "x-amz-server-side-encryption-customer-key": "Nj1ES1JZYGdudXyDipGYn6attLvCydDX3uXs8/oBCA8=",
+    "x-amz-date": "20261017T123456Z",
+    "x-amz-content-sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "x-amz-security-token": "sessao-de-vetor",
+    "authorization": "AWS4-HMAC-SHA256 Credential=id-de-vetor/20261017/auto/s3/aws4_request, SignedHeaders=content-type;host;x-amz-content-sha256;x-amz-date;x-amz-security-token;x-amz-server-side-encryption-customer-algorithm;x-amz-server-side-encryption-customer-key, Signature=2650d99436fe65f9c411605b4682f5af6b995d5eb2491b4afee573cad57149db"
+  }
+}

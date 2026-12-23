@@ -39,6 +39,7 @@ def test_upload_passes_the_exact_bytes_to_drive_upload(client: TestClient, fake_
                 "data": payload,
                 "name": "scan.png",
                 "mime_type": "image/png",
+                "patient_id": None,
                 "exam_id": "exam_1",
                 "parent_id": "folder_1",
             },
@@ -71,7 +72,9 @@ def test_create_folder_returns_its_node_id(client: TestClient, fake_vault: FakeD
     assert response.status_code == 201
     node_id = response.json()["node_id"]
     assert fake_vault.drives.get(node_id).kind == "folder"
-    assert fake_vault.drives.drive("sg1").calls == [("create_folder", {"name": "Tomografias", "parent_id": "folder_0"})]
+    assert fake_vault.drives.drive("sg1").calls == [
+        ("create_folder", {"name": "Tomografias", "patient_id": None, "parent_id": "folder_0"})
+    ]
 
 
 @pytest.mark.parametrize("body", [{"name": ""}, {"name": "x", "unknown": 1}, {}])

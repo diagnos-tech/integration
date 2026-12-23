@@ -89,7 +89,6 @@ def list_files(
     """
     opts: CliOptions = ctx.obj
     console = get_console(opts)
-    err_console = get_err_console(opts)
     filters: dict[str, Any] = {
         "security_group": group,
         "exam_id": exam,
@@ -97,20 +96,19 @@ def list_files(
         "include_pending": include_pending,
         "limit": limit,
     }
-    with context.enrollment_progress(err_console, quiet=opts.quiet) as on_prompt:
-        vault = context.build_client(opts, on_prompt=on_prompt)
-        drives = vault.drives
-        if all_pages:
-            nodes = list(drives.iter_all(**filters))
-            next_cursor = None
-        else:
-            page = drives.list(**filters, cursor=cursor)
-            nodes, next_cursor = list(page.items), page.next_cursor
+    vault = context.build_client(opts)
+    drives = vault.drives
+    if all_pages:
+        nodes = list(drives.iter_all(**filters))
+        next_cursor = None
+    else:
+        page = drives.list(**filters, cursor=cursor)
+        nodes, next_cursor = list(page.items), page.next_cursor
     render_drive_node_table(console, drives, nodes, json_output=opts.json_output, next_cursor=next_cursor)
 
 
 def _upload_with_progress(
-    console: Console, drive: Drive, paths: list[Path], *, exam_id: str | None, parent_id: str | None, quiet: bool
+    console: Console, drive: Drive, paths: list[Path], *, where: dict[str, str | None], quiet: bool
 ) -> list[DriveNode]:
     """🇺🇸 One progress row per file; every row completes together, since `upload_many` is one blocking call.
 
@@ -118,7 +116,7 @@ def _upload_with_progress(
     """
     sources = [str(path) for path in paths]
     if quiet:
-        return drive.upload_many(sources, exam_id=exam_id, parent_id=parent_id)
+        return drive.upload_many(sources, **where)
     with Progress(
         SpinnerColumn(),
         TextColumn("[progress.description]{task.description}"),
@@ -128,7 +126,7 @@ def _upload_with_progress(
         transient=True,
     ) as progress:
         tasks = [progress.add_task(path.name, total=1) for path in paths]
-        nodes = drive.upload_many(sources, exam_id=exam_id, parent_id=parent_id)
+        nodes = drive.upload_many(sources, **where)
         for task_id in tasks:
             progress.update(task_id, completed=1)
     return nodes
@@ -153,6 +151,7 @@ def upload_files(
     paths: list[Path] = typer.Argument(..., help="Files to upload · Arquivos para subir"),
     group: str | None = group_option(),
     exam: str | None = typer.Option(None, "--exam", help="Attach to this exam id · Vincula a este id de exame"),
+    patient: str | None = typer.Option(None, "--patient", help="A file of this patient · Um arquivo deste paciente"),
     folder: str | None = typer.Option(None, "--folder", help=_FOLDER_HELP),
 ) -> None:
     """🇺🇸 Uploads every path (reserved 100 at a time); each file gets its own key, named after its file name.
@@ -165,10 +164,10 @@ def upload_files(
     missing = [path for path in paths if not path.is_file()]
     if missing:
         raise typer.BadParameter(f"not a file · não é um arquivo: {missing[0]}")
-    with context.enrollment_progress(err_console, quiet=opts.quiet) as on_prompt:
-        vault = context.build_client(opts, on_prompt=on_prompt)
-        drive = vault.drives.drive(resolve_group(vault, group, err_console=err_console, quiet=opts.quiet))
-        nodes = _upload_with_progress(err_console, drive, paths, exam_id=exam, parent_id=folder, quiet=opts.quiet)
+    vault = context.build_client(opts)
+    drive = vault.drives.drive(resolve_group(vault, group, err_console=err_console, quiet=opts.quiet))
+    where = {"patient_id": patient, "exam_id": exam, "parent_id": folder}
+    nodes = _upload_with_progress(err_console, drive, paths, where=where, quiet=opts.quiet)
     render_drive_node_table(console, drive, nodes, json_output=opts.json_output)
 
 
@@ -191,6 +190,7 @@ def make_folder(
     name: str = typer.Argument(..., help="Folder name (sealed) · Nome da pasta (selado)"),
     group: str | None = group_option(),
     parent: str | None = typer.Option(None, "--parent", help="Parent folder node id · Id do nó da pasta-mãe"),
+    patient: str | None = typer.Option(None, "--patient", help="A folder of this patient · Uma pasta deste paciente"),
 ) -> None:
     """🇺🇸 Creates a folder and prints its node id — pass it to `upload --folder`.
 
@@ -199,10 +199,9 @@ def make_folder(
     opts: CliOptions = ctx.obj
     console = get_console(opts)
     err_console = get_err_console(opts)
-    with context.enrollment_progress(err_console, quiet=opts.quiet) as on_prompt:
-        vault = context.build_client(opts, on_prompt=on_prompt)
-        group = resolve_group(vault, group, err_console=err_console, quiet=opts.quiet)
-        folder_id = vault.drives.drive(group).create_folder(name, parent_id=parent)
+    vault = context.build_client(opts)
+    group = resolve_group(vault, group, err_console=err_console, quiet=opts.quiet)
+    folder_id = vault.drives.drive(group).create_folder(name, patient_id=patient, parent_id=parent)
     if opts.json_output:
         print_json({"node_id": folder_id})
     else:
@@ -237,19 +236,18 @@ def download_file(
     opts: CliOptions = ctx.obj
     console = get_console(opts)
     err_console = get_err_console(opts)
-    with context.enrollment_progress(err_console, quiet=opts.quiet) as on_prompt:
-        vault = context.build_client(opts, on_prompt=on_prompt)
-        drives = vault.drives
-        if output is None:
-            output = Path(safe_file_name(drives.name_of(drives.get(node_id)), node_id))
-        status = None if opts.quiet else err_console.status("[cyan]downloading… · baixando…[/cyan]", spinner="dots")
+    vault = context.build_client(opts)
+    drives = vault.drives
+    if output is None:
+        output = Path(safe_file_name(drives.name_of(drives.get(node_id)), node_id))
+    status = None if opts.quiet else err_console.status("[cyan]downloading… · baixando…[/cyan]", spinner="dots")
+    if status is not None:
+        status.start()
+    try:
+        drives.download(node_id, output)
+    finally:
         if status is not None:
-            status.start()
-        try:
-            drives.download(node_id, output)
-        finally:
-            if status is not None:
-                status.stop()
+            status.stop()
 
     if opts.json_output:
         print_json({"node_id": node_id, "saved_to": str(output)})
@@ -274,9 +272,7 @@ def get_file(ctx: typer.Context, node_id: str = typer.Argument(..., help=_NODE_H
     """
     opts: CliOptions = ctx.obj
     console = get_console(opts)
-    err_console = get_err_console(opts)
-    with context.enrollment_progress(err_console, quiet=opts.quiet) as on_prompt:
-        vault = context.build_client(opts, on_prompt=on_prompt)
-        drives = vault.drives
-        node = drives.get(node_id)
+    vault = context.build_client(opts)
+    drives = vault.drives
+    node = drives.get(node_id)
     render_drive_node(console, drives, node, json_output=opts.json_output)

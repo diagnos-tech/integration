@@ -84,19 +84,14 @@ class Exam(_OpenedDocument):
     summary: ExamSummary | None = None
 
     @property
-    def patient_id(self) -> str | None:
-        """🇺🇸 The exam's patient, read from clear `meta` (`docs/PROTOCOL.md §8`) — never guessed from content.
+    def patient_id(self) -> str:
+        """🇺🇸 The exam's patient (`docs/PROTOCOL.md §8`); the exam's key only opens under that patient's.
 
-        🇧🇷 O paciente do exame, lido do `meta` em claro (`docs/PROTOCOL.md §8`) — nunca adivinhado do conteúdo.
+        🇧🇷 O paciente do exame (`docs/PROTOCOL.md §8`); a chave do exame só abre sob a desse paciente.
         """
-        patient_id = self.index.meta.get("patient_id")
-        return str(patient_id) if patient_id is not None else None
+        return self.index.patient_id
 
     @property
     def report_status(self) -> str | None:
-        """🇺🇸 `draft` or `published`, from clear `meta`; `None` when never set.
-
-        🇧🇷 `draft` ou `published`, do `meta` em claro; `None` quando nunca definido.
-        """
-        status = self.index.meta.get("report_status")
-        return str(status) if status is not None else None
+        """🇺🇸 `draft` or `published` (`index.report`). 🇧🇷 `draft` ou `published` (`index.report`)."""
+        return self.index.report.status if self.index.report is not None else None

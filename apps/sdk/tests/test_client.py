@@ -26,15 +26,12 @@ seguindo a própria convenção do pacote de ~400 linhas.
 
 from __future__ import annotations
 
-import json
-import os
 from dataclasses import dataclass, field
 from typing import Any
 
-import pytest
+from _tokens import parsed
 
-from diagnos.client import Diagnos, _print_enrollment_prompt_fallback, _resolve_settings
-from diagnos.crypto.encoding import b64url_encode
+from diagnos.client import Diagnos
 from diagnos.crypto.secure import SecretBox
 from diagnos.errors import SessionExpiredError
 from diagnos.models import ExamRecord, ExamSummary, PatientRecord, PatientSummary
@@ -42,35 +39,16 @@ from diagnos.resources.drives import Drives
 from diagnos.resources.exams import Exams
 from diagnos.resources.patients import Patients
 from diagnos.session.keyring import Keyring, SessionKeys
-from diagnos.session.manager import default_prompt
 from diagnos.transport.config import Settings
-
-_VALID_PAYLOAD = {
-    "sub": "key_123",
-    "account_id": "acc_1",
-    "workspace_id": "ws_1",
-    "name": "svc@ws_1.diagnos.health",
-}
-
-
-def _make_apikey(payload: dict[str, object] | None = None) -> str:
-    """🇺🇸 A syntactically valid `apikey-<jwt>`, unsigned — `ServiceAccountToken.parse` never checks it.
-
-    🇧🇷 Um `apikey-<jwt>` sintaticamente válido, sem assinatura — `ServiceAccountToken.parse` nunca a confere.
-    """
-    payload = payload if payload is not None else _VALID_PAYLOAD
-    header_b64 = b64url_encode(json.dumps({"alg": "EdDSA", "typ": "JWT"}).encode("utf-8"))
-    payload_b64 = b64url_encode(json.dumps(payload).encode("utf-8"))
-    signature_b64 = b64url_encode(b"fake-signature")
-    return f"apikey-{header_b64}.{payload_b64}.{signature_b64}"
+from diagnos.trust.group_keys import GroupKey
 
 
 def _settings(**overrides: Any) -> Settings:
-    """🇺🇸 `Settings` with a valid token for `ws_1`/`acc_1`, everything else overridable.
+    """🇺🇸 `Settings` with a valid token for `ws_1`, everything else overridable.
 
-    🇧🇷 `Settings` com um token válido para `ws_1`/`acc_1`, o resto sobrescrevível.
+    🇧🇷 `Settings` com um token válido para `ws_1`, o resto sobrescrevível.
     """
-    return Settings(api_token=_make_apikey(), **overrides)
+    return Settings(token=parsed("ws_1"), **overrides)
 
 
 class _FakeTransport:
@@ -89,9 +67,9 @@ class _FakeTransport:
 
 
 def _fresh_keyring(*, group_ids: tuple[str, ...] = ("sg1",)) -> Keyring:
-    """🇺🇸 A `Keyring` valid far into the future, holding one DEK per `group_ids`.
+    """🇺🇸 A `Keyring` valid far into the future, holding one key per `group_ids`.
 
-    🇧🇷 Um `Keyring` válido bem no futuro, com uma DEK por `group_ids`.
+    🇧🇷 Um `Keyring` válido bem no futuro, com uma chave por `group_ids`.
     """
     session = SessionKeys(
         session_id="sess_1",
@@ -100,9 +78,8 @@ def _fresh_keyring(*, group_ids: tuple[str, ...] = ("sg1",)) -> Keyring:
         expires_at=9_999_999_999,
     )
     return Keyring(
-        enrollment_id="enr_1",
         session=session,
-        group_keys={group_id: SecretBox.from_bytes(bytearray(b"\x03" * 32)) for group_id in group_ids},
+        group_keys={name: GroupKey(name, 1, f"key_{name}", SecretBox.random(32)) for name in group_ids},
     )
 
 
@@ -144,64 +121,20 @@ class _FakeSession:
         return self._keyring.session if self._keyring is not None else None
 
 
-# -- _resolve_settings ---------------------------------------------------------
-
-
-def test_resolve_settings_prefers_explicit_settings_over_token() -> None:
-    """🇺🇸 An explicit `settings` wins outright, even with a `token` also given.
-
-    🇧🇷 Um `settings` explícito vence direto, mesmo com um `token` também dado.
-    """
-    settings = _settings()
-    assert _resolve_settings(settings, "apikey-ignored-token") is settings
-
-
-def test_resolve_settings_token_overrides_env_token_but_keeps_other_vars(monkeypatch: pytest.MonkeyPatch) -> None:
-    """🇺🇸 `token` replaces only `DIAGNOS_API_TOKEN`; every other env var still comes from the real environment.
-
-    🇧🇷 `token` substitui só `DIAGNOS_API_TOKEN`; toda outra env var ainda vem do ambiente real.
-    """
-    monkeypatch.setattr(
-        os, "environ", {"DIAGNOS_API_TOKEN": "apikey-old", "DIAGNOS_VAULT_URL": "https://custom.example.test"}
-    )
-    settings = _resolve_settings(None, "apikey-new")
-    assert settings.api_token == "apikey-new"  # noqa: S105 — fixture, not a real secret
-    assert settings.vault_url == "https://custom.example.test"
-
-
-def test_resolve_settings_falls_back_to_the_environment_when_neither_is_given(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """🇺🇸 Neither `settings` nor `token`: reads `Settings.from_env()` straight from `os.environ`.
-
-    🇧🇷 Nem `settings` nem `token`: lê `Settings.from_env()` direto de `os.environ`.
-    """
-    monkeypatch.setattr(os, "environ", {"DIAGNOS_API_TOKEN": "apikey-from-env"})
-    settings = _resolve_settings(None, None)
-    assert settings.api_token == "apikey-from-env"  # noqa: S105 — fixture, not a real secret
-
-
-def test_print_enrollment_prompt_fallback_returns_the_manager_default() -> None:
-    """🇺🇸 The deferred-import wrapper returns exactly `session.manager.default_prompt`.
-
-    🇧🇷 O wrapper de import adiado devolve exatamente `session.manager.default_prompt`.
-    """
-    assert _print_enrollment_prompt_fallback() is default_prompt
-
-
 # -- identity properties -------------------------------------------------------
 
 
 def test_identity_properties_read_from_the_token_without_unlocking() -> None:
-    """🇺🇸 `workspace_id`/`account_id`/`name`/`key_id` never touch the session.
+    """🇺🇸 `workspace_id`/`key_id`/`identity`/`token_source` never touch the session.
 
-    🇧🇷 `workspace_id`/`account_id`/`name`/`key_id` nunca tocam a sessão.
+    🇧🇷 `workspace_id`/`key_id`/`identity`/`token_source` nunca tocam a sessão.
     """
-    vault = Diagnos(settings=_settings(), transport=_FakeTransport(), session=_FakeSession())
-    assert vault.workspace_id == "ws_1"
-    assert vault.account_id == "acc_1"
-    assert (vault.name, vault.email) == ("svc", "svc@ws_1.diagnos.health")
-    assert vault.key_id == "key_123"
+    settings, session = _settings(), _FakeSession()
+    vault = Diagnos(settings=settings, transport=_FakeTransport(), session=session)
+    assert settings.token is not None
+    assert (vault.workspace_id, vault.key_id) == ("ws_1", settings.token.key_id)
+    assert (vault.identity, vault.token_source) == (settings.token.identity, "test")
+    assert session.unlock_calls == 0
 
 
 def test_security_groups_is_empty_before_unlock_and_populated_after() -> None:
@@ -218,52 +151,22 @@ def test_security_groups_is_empty_before_unlock_and_populated_after() -> None:
     assert vault.security_groups == ["sg1"]
 
 
-def test_repr_never_leaks_the_raw_token_but_shows_the_identity() -> None:
-    """🇺🇸 `repr(vault)` carries `workspace_id`/`account_id`/`name`, never the raw `apikey-<jwt>`.
-
-    🇧🇷 `repr(vault)` carrega `workspace_id`/`account_id`/`name`, nunca o `apikey-<jwt>` cru.
-    """
-    raw = _make_apikey()
-    vault = Diagnos(settings=Settings(api_token=raw), transport=_FakeTransport(), session=_FakeSession())
-
-    rendered = repr(vault)
-
-    assert raw not in rendered
-    assert "ws_1" in rendered
-    assert "acc_1" in rendered
-    assert "apikey-…" in rendered
-
-
 # -- lazy keyring access -------------------------------------------------------
 
 
-def test_keyring_provider_falls_back_to_unlock_when_no_live_session() -> None:
-    """🇺🇸 The private keyring provider unlocks the session on first use, exactly once.
+def test_the_first_use_of_the_keys_unlocks_the_session() -> None:
+    """🇺🇸 The key chain asks the session, which unlocks (`unlock()` itself costs nothing when one is live).
 
-    🇧🇷 O provedor privado de keyring desbloqueia a sessão no primeiro uso, exatamente uma vez.
+    🇧🇷 A cadeia de chaves pede à sessão, que desbloqueia (o próprio `unlock()` não custa nada com uma viva).
     """
     session = _FakeSession()
     vault = Diagnos(settings=_settings(), transport=_FakeTransport(), session=session)
+    assert session.unlock_calls == 0
 
-    keyring = vault._keyring_provider()  # noqa: SLF001 — the lazy-unlock path under test
-
-    assert session.unlock_calls == 1
-    assert keyring is session.keyring
-
-
-def test_keyring_provider_reuses_a_live_keyring_without_unlocking_again() -> None:
-    """🇺🇸 An already-unlocked session is reused; `unlock()` is not called a second time.
-
-    🇧🇷 Uma sessão já desbloqueada é reaproveitada; `unlock()` não é chamado de novo.
-    """
-    session = _FakeSession()
-    session.unlock()
-    vault = Diagnos(settings=_settings(), transport=_FakeTransport(), session=session)
-
-    keyring = vault._keyring_provider()  # noqa: SLF001
+    keyring = vault._keys.keyring()  # noqa: SLF001 — the lazy-unlock path under test
 
     assert session.unlock_calls == 1
-    assert keyring is session.keyring
+    assert vault._keys.keyring() is keyring is session.keyring  # noqa: SLF001
 
 
 # -- lazily built resources -----------------------------------------------------

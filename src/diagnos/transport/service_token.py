@@ -1,19 +1,21 @@
-"""🇺🇸 `DiagnosToken`: the service account token (`dgn_sk1_…`) — identity and vault key in one string.
+"""🇺🇸 `DiagnosToken`: the service account token (`dgn_sk2_…`) — identity and vault key in one string.
 
 The token is one line the browser shows once. It names the key
-(`svc_<hex>`) and the workspace, and carries a 32-byte seed from which the
-enclave derives everything (spec §3): Ed25519 + ML-DSA-65 to sign every
+(`svc_<hex>`) and the workspace, carries the digest of the workspace's
+identity (the anchor of `diagnos.trust`), and a 32-byte seed from which the
+enclave derives everything (PROTOCOL §1): Ed25519 + ML-DSA-65 to sign every
 request, X25519 + ML-KEM-768 to open the session and the group keys sealed
 to it. Parsing moves the seed straight into locked memory; after that, this
 object hands out public keys, signatures and a copy of the seal pair —
 never the seed. `repr`, `str`, pickling and every error are built so the
 token text can never be printed.
 
-🇧🇷 `DiagnosToken`: o token de conta de serviço (`dgn_sk1_…`) — identidade e chave do cofre numa string só.
+🇧🇷 `DiagnosToken`: o token de conta de serviço (`dgn_sk2_…`) — identidade e chave do cofre numa string só.
 
 O token é uma linha que o navegador mostra uma vez. Ele nomeia a chave
-(`svc_<hex>`) e o workspace, e carrega uma semente de 32 bytes da qual o
-enclave deriva tudo (spec §3): Ed25519 + ML-DSA-65 para assinar toda
+(`svc_<hex>`) e o workspace, leva o digest da identidade do workspace (a
+âncora de `diagnos.trust`), e uma semente de 32 bytes da qual o
+enclave deriva tudo (PROTOCOL §1): Ed25519 + ML-DSA-65 para assinar toda
 requisição, X25519 + ML-KEM-768 para abrir a sessão e as chaves de grupo
 seladas para ele. A leitura move a semente direto para memória travada;
 depois disso, este objeto entrega chaves públicas, assinaturas e uma cópia do
@@ -49,13 +51,13 @@ class DiagnosToken:
     🇧🇷 Um token de conta de serviço lido: id da chave e workspace em claro, toda chave no enclave.
     """
 
-    __slots__ = ("_key_id", "_keys", "_source", "_workspace_id")
+    __slots__ = ("_identity_digest", "_key_id", "_keys", "_source", "_workspace_id")
 
-    signs_requests: Final = True
-    """🇺🇸 Every request carries a `created` timestamp. 🇧🇷 Toda requisição leva um timestamp `created`."""
-
-    def __init__(self, key_id: str, workspace_id: str, keys: token_keys.TokenKeys, *, source: str) -> None:
+    def __init__(
+        self, key_id: str, workspace_id: str, keys: token_keys.TokenKeys, *, identity_digest: str, source: str
+    ) -> None:
         """🇺🇸 Use `parse()`; this only assembles already-checked parts. 🇧🇷 Use `parse()`; isto só junta partes."""
+        self._identity_digest = identity_digest
         self._key_id = key_id
         self._workspace_id = workspace_id
         self._keys = keys
@@ -72,18 +74,17 @@ class DiagnosToken:
         # 🇧🇷 Toda local com o texto é apagada antes de qualquer `raise`: um renderizador de traceback que imprime
         #    locais de quadro (Sentry, rich, `cgitb`) nunca pode achá-lo.
         stripped = text.strip()
-        legacy = stripped.startswith("apikey-")
-        decoded = token_keys.decode_token(stripped) if stripped and not legacy else "empty"
+        decoded = token_keys.decode_token(stripped) if stripped else "empty"
         del text, stripped
         if isinstance(decoded, str):
-            refuse(source, "prefix" if legacy else decoded, legacy=legacy)
-        key_id, seed, workspace_id = decoded
+            refuse(source, decoded)
+        key_id, seed, identity_digest, workspace_id = decoded
         del decoded
         try:
             keys = token_keys.TokenKeys.from_seed(seed)
         finally:
             seed.wipe()
-        return cls(key_id, workspace_id, keys, source=source)
+        return cls(key_id, workspace_id, keys, identity_digest=identity_digest, source=source)
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> DiagnosToken:
@@ -110,6 +111,14 @@ class DiagnosToken:
     def workspace_id(self) -> str:
         """🇺🇸 The workspace the token belongs to. 🇧🇷 O workspace a que o token pertence."""
         return self._workspace_id
+
+    @property
+    def identity_digest(self) -> str:
+        """🇺🇸 The workspace's fingerprint when the token was made; the trust log must start from it.
+
+        🇧🇷 A impressão digital do workspace quando o token foi feito; o log de confiança tem de partir dela.
+        """
+        return self._identity_digest
 
     @property
     def identity(self) -> str:

@@ -1,10 +1,10 @@
 """🇺🇸 `Drives`: the workspace's files — upload, list, name and download (`docs/PROTOCOL.md §9`).
 
 Every file (DICOM, image, video, PDF) and every folder is a **node** of the
-workspace, owned by exactly one security group. Each node has its own DEK,
-wrapped for that group, and its name sealed under that DEK — so a node's
-key never depends on anything but itself, and revoking a group is a matter
-of the group's key, as with documents.
+workspace, in exactly one security group, and belongs either to a patient of
+that group or to the group itself. Each node has its own key, wrapped under
+its owner's, and its name sealed under that key — so whoever cannot open the
+patient cannot open the patient's files.
 
 `_nodes.py` holds every byte of protocol (keys, staging, single and
 multipart upload, SSE-C, download); `_source.py` turns any accepted input
@@ -15,10 +15,10 @@ one group's files. Only the names re-exported below are public.
 🇧🇷 `Drives`: os arquivos do workspace — subir, listar, nomear e baixar (`docs/PROTOCOL.md §9`).
 
 Todo arquivo (DICOM, imagem, vídeo, PDF) e toda pasta é um **nó** do
-workspace, de exatamente um security group. Cada nó tem a própria DEK,
-embrulhada para esse grupo, e o nome selado sob essa DEK — então a chave de
-um nó não depende de nada além dele mesmo, e revogar um grupo é questão da
-chave do grupo, como nos documentos.
+workspace, em exatamente um security group, e pertence a um paciente desse
+grupo ou ao próprio grupo. Cada nó tem a própria chave, embrulhada pela do
+dono, e o nome selado sob ela — então quem não abre o paciente não abre os
+arquivos dele.
 
 `_nodes.py` guarda todo byte de protocolo (chaves, reserva, upload único e
 multipart, SSE-C, download); `_source.py` transforma qualquer entrada aceita

@@ -36,11 +36,13 @@ from diagnos import (
     DiagnosError,
     DiagnosPermissionError,
     GroupKeyUnavailable,
+    InputError,
     NotFoundError,
     ProtocolError,
     QuotaError,
     RateLimitError,
     SessionExpiredError,
+    TrustError,
     ValidationError,
     VaultError,
 )
@@ -110,8 +112,10 @@ ERROR_RESPONSES: dict[int | str, dict[str, Any]] = {
         "🇧🇷 Um envelope não abriu (`crypto_error`, sem detalhe de propósito)."
     ),
     502: _documented(
-        "🇺🇸 The vault failed, or answered outside the protocol (`protocol_error`). "
-        "🇧🇷 O cofre falhou, ou respondeu fora do protocolo (`protocol_error`)."
+        "🇺🇸 The vault failed, answered outside the protocol (`protocol_error`), "
+        "or relayed what its trust log denies (`trust_error`). "
+        "🇧🇷 O cofre falhou, respondeu fora do protocolo (`protocol_error`), ou "
+        "repassou o que o log de confiança nega (`trust_error`)."
     ),
 }
 
@@ -168,28 +172,42 @@ async def _crypto_error_handler(request: Request, exc: Exception) -> JSONRespons
 
 
 async def _group_key_unavailable_handler(request: Request, exc: Exception) -> JSONResponse:
-    """🇺🇸 403: this process's enrollment was never handed the key of the group the data belongs to.
+    """🇺🇸 403: this process's token was never handed the key of the group the data belongs to.
 
-    A permission gap, not a crypto failure: an admin approves a new
-    enrollment covering that group, and the same request then succeeds.
+    A permission gap, not a crypto failure: an admin grants the group to
+    the service account, and the same request then succeeds.
 
-    🇧🇷 403: o enrollment deste processo nunca recebeu a chave do grupo a que o dado pertence.
+    🇧🇷 403: o token deste processo nunca recebeu a chave do grupo a que o dado pertence.
 
-    Uma lacuna de permissão, não uma falha de cripto: um admin aprova um
-    enrollment novo cobrindo esse grupo, e a mesma requisição passa.
+    Uma lacuna de permissão, não uma falha de cripto: um admin concede o
+    grupo à conta de serviço, e a mesma requisição passa.
     """
     assert isinstance(exc, GroupKeyUnavailable)
     return JSONResponse(status_code=403, content=_body("group_key_unavailable", str(exc), None))
 
 
-async def _protocol_error_handler(request: Request, exc: Exception) -> JSONResponse:
-    """🇺🇸 502: the vault answered outside the protocol — an upstream fault, not this caller's and not retryable.
+async def _input_error_handler(request: Request, exc: Exception) -> JSONResponse:
+    """🇺🇸 400: the SDK refused the request before encrypting anything; the message says the way out.
 
-    🇧🇷 502: o cofre respondeu fora do protocolo — falha de quem está acima, não de quem chama, e sem retentativa.
+    🇧🇷 400: o SDK recusou o pedido antes de cifrar qualquer coisa; a mensagem diz a saída.
     """
-    assert isinstance(exc, ProtocolError)
-    logger.error("vault protocol violation handling %s %s: %s", request.method, request.url.path, exc)
-    return JSONResponse(status_code=502, content=_body("protocol_error", str(exc), None))
+    assert isinstance(exc, InputError)
+    return JSONResponse(status_code=400, content=_body("invalid_input", str(exc), None))
+
+
+def _upstream_fault_handler(code: str, log_line: str) -> _Handler:
+    """🇺🇸 502, not retryable: the vault answered outside the protocol, or relayed something its trust log denies.
+
+    🇧🇷 502, sem retentativa: o cofre respondeu fora do protocolo, ou repassou algo que o log de confiança nega.
+    """
+
+    async def handler(request: Request, exc: Exception) -> JSONResponse:
+        """🇺🇸 With the SDK's own message. 🇧🇷 Com a mensagem do próprio SDK."""
+        assert isinstance(exc, ProtocolError | TrustError)
+        logger.error("%s handling %s %s: %s", log_line, request.method, request.url.path, exc)
+        return JSONResponse(status_code=502, content=_body(code, str(exc), None))
+
+    return handler
 
 
 async def _http_exception_handler(request: Request, exc: Exception) -> JSONResponse:
@@ -231,8 +249,7 @@ async def _http_exception_handler(request: Request, exc: Exception) -> JSONRespo
 async def _validation_error_handler(request: Request, exc: Exception) -> JSONResponse:
     """🇺🇸 A malformed request body/query — FastAPI's own `RequestValidationError`, folded into the same envelope.
 
-    🇧🇷 Um corpo/query de requisição malformado — o `RequestValidationError`
-    do próprio FastAPI, dobrado no mesmo envelope.
+    🇧🇷 Um corpo/query malformado — o `RequestValidationError` do próprio FastAPI, dobrado no mesmo envelope.
     """
     assert isinstance(exc, RequestValidationError)
     detail = "; ".join(f"{'.'.join(str(part) for part in error['loc'])}: {error['msg']}" for error in exc.errors())
@@ -240,7 +257,7 @@ async def _validation_error_handler(request: Request, exc: Exception) -> JSONRes
 
 
 async def _unexpected_error_handler(request: Request, exc: Exception) -> JSONResponse:
-    """🇺🇸 A fallback for any `DiagnosError` this module did not name explicitly (`ConfigError`, enrollment errors).
+    """🇺🇸 A fallback for any `DiagnosError` this module did not name explicitly (e.g. `ConfigError`).
 
     This process's `Diagnos` is already unlocked by the time any route runs
     (`app.py`'s lifespan), so these are not expected in practice — this
@@ -248,7 +265,7 @@ async def _unexpected_error_handler(request: Request, exc: Exception) -> JSONRes
     of Starlette's raw-traceback 500.
 
     🇧🇷 Um fallback para todo `DiagnosError` que este módulo não nomeou
-    explicitamente (`ConfigError`, erros de enrollment).
+    explicitamente (ex.: `ConfigError`).
 
     O `Diagnos` deste processo já está desbloqueado quando qualquer rota
     roda (o lifespan de `app.py`), então isso não é esperado na prática —
@@ -262,8 +279,7 @@ async def _unexpected_error_handler(request: Request, exc: Exception) -> JSONRes
 def register_exception_handlers(app: FastAPI) -> None:
     """🇺🇸 Wires every mapping above into `app`, most specific first (Starlette walks the MRO to the nearest match).
 
-    🇧🇷 Conecta todo mapeamento acima em `app`, do mais específico primeiro
-    (o Starlette percorre o MRO até o mais próximo).
+    🇧🇷 Conecta todo mapeamento acima em `app`, do mais específico primeiro (o Starlette percorre o MRO).
     """
     app.add_exception_handler(ValidationError, _vault_error_handler(400))
     app.add_exception_handler(AuthenticationError, _vault_error_handler(401))
@@ -275,7 +291,9 @@ def register_exception_handlers(app: FastAPI) -> None:
     app.add_exception_handler(RateLimitError, _vault_error_handler(429))
     app.add_exception_handler(VaultError, _vault_error_handler(502))
     app.add_exception_handler(CryptoError, _crypto_error_handler)
-    app.add_exception_handler(ProtocolError, _protocol_error_handler)
+    app.add_exception_handler(ProtocolError, _upstream_fault_handler("protocol_error", "vault protocol violation"))
+    app.add_exception_handler(InputError, _input_error_handler)
+    app.add_exception_handler(TrustError, _upstream_fault_handler("trust_error", "trust log does not check out"))
     app.add_exception_handler(GroupKeyUnavailable, _group_key_unavailable_handler)
     app.add_exception_handler(StarletteHTTPException, _http_exception_handler)
     app.add_exception_handler(RequestValidationError, _validation_error_handler)

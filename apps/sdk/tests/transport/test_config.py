@@ -1,18 +1,17 @@
 """🇺🇸 `Settings.from_env`: `OPENBAO_TOKEN_FILE` and `DIAGNOS_HARDEN_PROCESS`.
 
-The rest of `Settings.from_env` (the required `DIAGNOS_API_TOKEN`, every
-other env var, the redacted `repr`) is already covered by
-`tests/transport/test_token.py`; this file only adds the two fields that
+The rest of `Settings.from_env` (where the token comes
+from, the redacted `repr`) is already covered by
+`tests/transport/test_token_sources.py`; this file only adds the two fields that
 came with the memory-enclave move: the file-backed OpenBao token
 (`docs/PROTOCOL.md §11`, the form Kubernetes/Docker Compose secrets prefer
 over a plain env var) and the opt-out from process hardening.
 
 🇧🇷 `Settings.from_env`: `OPENBAO_TOKEN_FILE` e `DIAGNOS_HARDEN_PROCESS`.
 
-O resto de `Settings.from_env` (o `DIAGNOS_API_TOKEN` obrigatório, toda outra
-env var, o `repr` redigido) já está coberto por
-`tests/transport/test_token.py`; este arquivo só adiciona os dois campos que
-vieram com a mudança para o enclave de memória: o token do OpenBao com
+O resto de `Settings.from_env` (de onde vem o token, o `repr` redigido) já
+está coberto por `tests/transport/test_token_sources.py`; este arquivo só
+adiciona os dois campos que vieram com a mudança para o enclave de memória: o token do OpenBao com
 origem em arquivo (`docs/PROTOCOL.md §11`, a forma que Kubernetes/Docker
 Compose preferem a uma env var pura) e a saída opcional do hardening de
 processo.
@@ -23,11 +22,12 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from _tokens import mint
 
 from diagnos.errors import ConfigError
 from diagnos.transport.config import Settings
 
-_BASE_ENV = {"DIAGNOS_API_TOKEN": "apikey-abc.def.ghi"}  # noqa: S106 — fixture, not a real secret
+_BASE_ENV = {"DIAGNOS_TOKEN": mint()}
 
 
 def test_openbao_token_file_is_read_and_trimmed(tmp_path: Path) -> None:

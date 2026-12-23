@@ -3,7 +3,7 @@
 `click.testing.CliRunner.invoke`'s result exposes `stdout` and `stderr`
 separately (`result.output` mixes them, the way a real terminal would) —
 every `--json` assertion below reads `result.stdout` alone, so a spinner or
-an enrollment panel accidentally printed to the wrong console would fail the
+a progress panel accidentally printed to the wrong console would fail the
 test even though `result.output` might still "look" fine. `--quiet` and
 `--no-color` get the same treatment: compared against the same command run
 without the flag, not asserted in isolation, so a regression that makes them
@@ -15,7 +15,7 @@ são checados com o mesmo rigor.
 O resultado de `click.testing.CliRunner.invoke` expõe `stdout` e `stderr`
 separados (`result.output` mistura os dois, como um terminal de verdade
 faria) — toda asserção de `--json` abaixo lê só `result.stdout`, então um
-spinner ou um painel de enrollment impresso por engano no console errado
+spinner ou um painel de progresso impresso por engano no console errado
 derrubaria o teste mesmo que `result.output` ainda "parecesse" certo.
 `--quiet` e `--no-color` recebem o mesmo tratamento: comparados contra o
 mesmo comando rodado sem a flag, nunca isolados, para uma regressão que os
@@ -45,7 +45,6 @@ from .conftest import EXAM_INDEX, PATIENT_INDEX, FakeDiagnos
 # documento, nada mais na stdout" ser checado em todo lugar, não só onde um
 # teste de caminho feliz já chamava `json.loads`.
 JSON_COMMANDS: list[list[str]] = [
-    ["session", "start"],
     ["whoami"],
     ["logout"],
     ["status"],
@@ -153,7 +152,7 @@ def test_quiet_suppresses_the_downloaded_confirmation_line(
 
 
 def test_no_color_strips_the_color_codes_readme_promises(
-    runner: CliRunner, patched_build_client: FakeDiagnos, monkeypatch: pytest.MonkeyPatch
+    runner: CliRunner, patched_build_client: FakeDiagnos, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """🇺🇸 With color forced on, `--no-color` removes the SGR color numbers from every styled line.
 
@@ -175,17 +174,17 @@ def test_no_color_strips_the_color_codes_readme_promises(
     esta asserção para um comando que nunca sequer tentou colorir a saída.
     """
     monkeypatch.setenv("FORCE_COLOR", "1")
-    colored = runner.invoke(typer_app, ["session", "start"], color=True)
-    plain = runner.invoke(typer_app, ["--no-color", "session", "start"], color=True)
+    download = ["files", "download", "node_1", "-o", str(tmp_path / "scan.dcm")]
+    colored = runner.invoke(typer_app, download, color=True)
+    plain = runner.invoke(typer_app, ["--no-color", *download], color=True)
 
     assert colored.exit_code == 0
     assert plain.exit_code == 0
-    # 🇺🇸 `32` is the green SGR number `[bold green]Session open...[/bold green]`
+    # 🇺🇸 `32` is the green SGR number `[green]Saved…[/green]`
     # renders as; it must appear with color and never with `--no-color`.
-    # 🇧🇷 `32` é o número SGR do verde que `[bold green]Session open...[/bold green]`
+    # 🇧🇷 `32` é o número SGR do verde que `[green]Saved…[/green]`
     # renderiza; precisa aparecer com cor e nunca com `--no-color`.
-    assert "\x1b[1;32m" in colored.output
-    assert "\x1b[1;32m" not in plain.output
+    assert "\x1b[32m" in colored.output
     assert "32m" not in plain.output
 
 
@@ -212,7 +211,7 @@ def test_no_color_removes_every_ansi_escape_sequence(
     especificamente números de cor) ainda veria sequências de escape.
     """
     monkeypatch.setenv("FORCE_COLOR", "1")
-    result = runner.invoke(typer_app, ["--no-color", "session", "start"], color=True)
+    result = runner.invoke(typer_app, ["--no-color", "whoami"], color=True)
 
     assert result.exit_code == 0
     assert "\x1b[" not in result.output

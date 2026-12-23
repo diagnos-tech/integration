@@ -175,19 +175,21 @@ def get_node(
     response_model=DriveNode,
     status_code=201,
     summary="🇺🇸 Upload a file 🇧🇷 Sobe um arquivo",
-    description="🇺🇸 Encrypts and uploads `file` into security group `sg`, optionally inside folder `parent_id` "
-    "and linked to `exam_id`; single `PUT` or multipart is chosen by the SDK from its size. The whole multipart "
-    "body is buffered (`python-multipart`'s `SpooledTemporaryFile`, 1 MiB in RAM before it spills to disk) "
-    "before this handler even runs, so request size is what bounds memory, not this endpoint's own logic. "
-    "🇧🇷 Cifra e sobe `file` no security group `sg`, opcionalmente dentro da pasta `parent_id` e ligado a "
-    "`exam_id`; `PUT` único ou multipart é escolhido pelo SDK a partir do tamanho. O corpo multipart inteiro é "
-    "bufferizado (`SpooledTemporaryFile` do `python-multipart`, 1 MiB em RAM antes de derramar em disco) antes "
-    "deste handler sequer rodar, então é o tamanho da requisição que limita a memória, não a lógica deste "
-    "endpoint.",
+    description="🇺🇸 Encrypts and uploads `file` into security group `sg`, optionally inside folder `parent_id`, "
+    "as a file of `patient_id` or an attachment of `exam_id`; single `PUT` or multipart is chosen by the SDK from "
+    "its size. The whole multipart body is buffered (`python-multipart`'s `SpooledTemporaryFile`, 1 MiB in RAM "
+    "before it spills to disk) before this handler even runs, so request size is what bounds memory, not this "
+    "endpoint's own logic. "
+    "🇧🇷 Cifra e sobe `file` no security group `sg`, opcionalmente dentro da pasta `parent_id`, como "
+    "arquivo de `patient_id` ou anexo de `exam_id`; `PUT` único ou multipart é escolhido pelo SDK a partir do "
+    "tamanho. O corpo multipart inteiro é bufferizado (`SpooledTemporaryFile` do `python-multipart`, 1 MiB em "
+    "RAM antes de derramar em disco) antes deste handler sequer rodar, então é o tamanho da requisição que "
+    "limita a memória, não a lógica deste endpoint.",
 )
 def upload_node(
     sg: SecurityGroup,
     file: UploadFile = File(...),
+    patient_id: str | None = Form(None),
     exam_id: str | None = Form(None),
     parent_id: str | None = Form(None),
     mime_type: str | None = Form(None),
@@ -204,6 +206,7 @@ def upload_node(
         file.file,
         name=file.filename or _FALLBACK_NAME,
         mime_type=mime_type or file.content_type,
+        patient_id=patient_id,
         exam_id=exam_id,
         parent_id=parent_id,
     )
@@ -226,7 +229,7 @@ def create_folder(
     _identity: ClientIdentity = Depends(require_client_certificate),
 ) -> FolderCreated:
     """🇺🇸 Delegates to `Drive.create_folder`. 🇧🇷 Delega para `Drive.create_folder`."""
-    node_id = vault.drives.drive(sg).create_folder(body.name, parent_id=body.parent_id)
+    node_id = vault.drives.drive(sg).create_folder(body.name, patient_id=body.patient_id, parent_id=body.parent_id)
     return FolderCreated(node_id=node_id)
 
 
@@ -250,6 +253,7 @@ def download_node_content(
     """
     drives = vault.drives
     node = _node_in_group(vault, sg, node_id)
-    headers = {"content-disposition": _content_disposition(drives.name_of(node) or node_id)}
-    media_type = node.mime_type or "application/octet-stream"
+    metadata = drives.metadata_of(node)
+    headers = {"content-disposition": _content_disposition(metadata.name or node_id)}
+    media_type = metadata.mime_type or "application/octet-stream"
     return StreamingResponse(drives.iter_download(node_id), media_type=media_type, headers=headers)

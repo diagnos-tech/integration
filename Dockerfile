@@ -126,12 +126,6 @@ FROM runtime AS cli
 LABEL org.opencontainers.image.title="diagnos" \
       org.opencontainers.image.description="The diagnos vault from your terminal: the full diagnos command line"
 COPY --from=venv-cli /opt/diagnos /opt/diagnos
-# 🇺🇸 One process per `docker run`: a background session agent would die with the container, so it stays off.
-#    Keep a session across runs with OpenBao auto-unseal instead (`OPENBAO_ADDR`, `diagnos[openbao]` is in).
-# 🇧🇷 Um processo por `docker run`: um agente de sessão em segundo plano morreria com o container, então fica
-#    desligado. Para manter a sessão entre execuções, use o auto-unseal do OpenBao (`OPENBAO_ADDR`, o
-#    `diagnos[openbao]` está incluído).
-ENV DIAGNOS_AGENT=off
 # 🇺🇸 The one writable place: mount a folder here for uploads and downloads (`-v "$PWD:/work"`).
 # 🇧🇷 O único lugar gravável: monte uma pasta aqui para uploads e downloads (`-v "$PWD:/work"`).
 RUN install --directory --owner 10001 --group 10001 --mode 0700 /work

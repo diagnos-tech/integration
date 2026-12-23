@@ -58,17 +58,13 @@ def list_patients(
     """
     opts: CliOptions = ctx.obj
     console = get_console(opts)
-    err_console = get_err_console(opts)
-    with context.enrollment_progress(err_console, quiet=opts.quiet) as on_prompt:
-        vault = context.build_client(opts, on_prompt=on_prompt)
-        if all_pages:
-            items = list(vault.patients.iter_all(security_group=group, include_deleted=include_deleted, limit=limit))
-            next_cursor = None
-        else:
-            page = vault.patients.list(
-                security_group=group, include_deleted=include_deleted, limit=limit, cursor=cursor
-            )
-            items, next_cursor = list(page.items), page.next_cursor
+    vault = context.build_client(opts)
+    if all_pages:
+        items = list(vault.patients.iter_all(security_group=group, include_deleted=include_deleted, limit=limit))
+        next_cursor = None
+    else:
+        page = vault.patients.list(security_group=group, include_deleted=include_deleted, limit=limit, cursor=cursor)
+        items, next_cursor = list(page.items), page.next_cursor
     render_index_table(console, items, json_output=opts.json_output, next_cursor=next_cursor, show_summary=summary)
 
 
@@ -110,10 +106,8 @@ def get_patient(
     """
     opts: CliOptions = ctx.obj
     console = get_console(opts)
-    err_console = get_err_console(opts)
-    with context.enrollment_progress(err_console, quiet=opts.quiet) as on_prompt:
-        vault = context.build_client(opts, on_prompt=on_prompt)
-        patient = vault.patients.get(patient_id, version_id=version, include_draft=not committed)
+    vault = context.build_client(opts)
+    patient = vault.patients.get(patient_id, version_id=version, include_draft=not committed)
     render_patient(console, patient, json_output=opts.json_output)
 
 
@@ -171,10 +165,9 @@ def create_patient(
     }
     record = load_record(file, inline)
     err_console = get_err_console(opts)
-    with context.enrollment_progress(err_console, quiet=opts.quiet) as on_prompt:
-        vault = context.build_client(opts, on_prompt=on_prompt)
-        group = resolve_group(vault, group, err_console=err_console, quiet=opts.quiet)
-        patient = vault.patients.create(record, security_group=group, tags=tags or ())
+    vault = context.build_client(opts)
+    group = resolve_group(vault, group, err_console=err_console, quiet=opts.quiet)
+    patient = vault.patients.create(record, security_group=group, tags=tags or ())
     render_patient(console, patient, json_output=opts.json_output)
 
 
@@ -204,17 +197,15 @@ def update_patient(
     ),
     expect_version: str | None = typer.Option(None, "--expect-version", help=_EXPECT_HELP),
 ) -> None:
-    """🇺🇸 Encrypts a brand new, complete version of the record, reusing the patient's existing DEK.
+    """🇺🇸 Encrypts a brand new, complete version of the record, reusing the patient's existing key.
 
-    🇧🇷 Cifra uma versão nova e completa do registro, reusando a DEK existente do paciente.
+    🇧🇷 Cifra uma versão nova e completa do registro, reusando a chave existente do paciente.
     """
     opts: CliOptions = ctx.obj
     console = get_console(opts)
     record = load_record(file, {})
-    err_console = get_err_console(opts)
-    with context.enrollment_progress(err_console, quiet=opts.quiet) as on_prompt:
-        vault = context.build_client(opts, on_prompt=on_prompt)
-        patient = vault.patients.update(patient_id, record, tags=tags, expected_latest_version_id=expect_version)
+    vault = context.build_client(opts)
+    patient = vault.patients.update(patient_id, record, tags=tags, expected_latest_version_id=expect_version)
     render_patient(console, patient, json_output=opts.json_output)
 
 

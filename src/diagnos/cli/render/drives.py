@@ -17,28 +17,35 @@ if TYPE_CHECKING:
     from rich.console import Console
 
     from diagnos import Drive, DriveNode, Drives
+    from diagnos.models import FileMetadata
 
 LOCKED_NAME = "🔒"
 
 
-def readable_name(reader: Drive | Drives, node: DriveNode) -> str | None:
-    """🇺🇸 The node's decrypted name, or `None` when this session holds no key for its group.
+def readable_metadata(reader: Drive | Drives, node: DriveNode) -> FileMetadata | None:
+    """🇺🇸 The node's decrypted name and MIME type, or `None` when this session holds no key for its group.
 
     A workspace-wide listing can include groups the service account may list
-    but whose key its enrollment was never handed; one such row must not
+    but whose key it was never handed; one such row must not
     take the whole table down — the same rule as document summaries.
 
-    🇧🇷 O nome decifrado do nó, ou `None` quando esta sessão não tem chave para o grupo dele.
+    🇧🇷 O nome e o tipo MIME decifrados do nó, ou `None` quando esta sessão não tem chave para o grupo dele.
 
     Uma listagem do workspace inteiro pode incluir grupos que a service
-    account pode listar mas cuja chave o enrollment dela nunca recebeu; uma
+    account pode listar mas cuja chave ela nunca recebeu; uma
     linha dessas não pode derrubar a tabela inteira — a mesma regra dos
     resumos de documento.
     """
     try:
-        return reader.name_of(node)
+        return reader.metadata_of(node)
     except GroupKeyUnavailable:
         return None
+
+
+def readable_name(reader: Drive | Drives, node: DriveNode) -> str | None:
+    """🇺🇸 Just the name of `readable_metadata`. 🇧🇷 Só o nome de `readable_metadata`."""
+    metadata = readable_metadata(reader, node)
+    return metadata.name if metadata is not None else None
 
 
 def _as_json(node: DriveNode, name: str | None) -> dict[str, object]:
@@ -115,7 +122,8 @@ def render_drive_node(console: Console, drive: Drive | Drives, node: DriveNode, 
 
     🇧🇷 Detalhes de um arquivo, num painel — `files get`.
     """
-    name = readable_name(drive, node)
+    metadata = readable_metadata(drive, node)
+    name = metadata.name if metadata is not None else None
     if json_output:
         print_json(_as_json(node, name))
         return
@@ -125,11 +133,12 @@ def render_drive_node(console: Console, drive: Drive | Drives, node: DriveNode, 
         [
             ("name · nome", LOCKED_NAME if name is None else name),
             ("size · tamanho", human_size(node.size)),
-            ("mime_type", node.mime_type),
+            ("mime_type", (metadata.mime_type if metadata is not None else None) or None),
             ("media_kind", node.media_kind),
             ("status", node.status),
-            ("processing", node.processing_status),
+            ("processing", node.media_processing.get("status")),
             ("group · grupo", node.security_group_id),
+            ("patient_id", node.patient_id),
             ("exam_id", node.exam_id),
             ("folder · pasta", node.parent_id),
             ("created_at", node.created_at),

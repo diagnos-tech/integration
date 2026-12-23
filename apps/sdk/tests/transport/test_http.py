@@ -22,6 +22,7 @@ from collections.abc import Callable, Mapping
 
 import httpx
 import pytest
+from _tokens import parsed
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 from diagnos.crypto.encoding import b64url_encode
@@ -30,15 +31,8 @@ from diagnos.errors import QuotaError, RateLimitError, VaultError
 from diagnos.session.keyring import SessionKeys
 from diagnos.transport.config import Settings
 from diagnos.transport.http import VaultTransport
-from diagnos.transport.token import ServiceAccountToken
 
-_TOKEN = ServiceAccountToken(
-    raw="apikey-test",
-    key_id="key_1",
-    account_id="acc_1",
-    workspace_id="ws_1",
-    name="svc@ws_1.diagnos.health",
-)
+_TOKEN = parsed("ws_1")
 _WIDGET_PATH = "/api/external/v1/workspaces/ws_1/widgets"
 
 
@@ -129,7 +123,7 @@ def _make_transport(
     🇧🇷 Um `VaultTransport` com padrões razoáveis, sobrescrevíveis um a um.
     """
     keys = _fresh_session_keys()
-    settings = Settings(api_token="apikey-test", vault_url="https://vault.example.test")  # noqa: S106 — a fake token fixture, not a real secret
+    settings = Settings(token=_TOKEN, vault_url="https://vault.example.test")
     return VaultTransport(
         settings,
         _TOKEN,
@@ -142,9 +136,9 @@ def _make_transport(
 
 
 def test_success_unwraps_result_and_signs_the_request() -> None:
-    """🇺🇸 A 2xx envelope unwraps to `result`, signed with all three headers.
+    """🇺🇸 A 2xx envelope unwraps to `result`, signed by the token and by the session.
 
-    🇧🇷 Um envelope 2xx desembrulha para `result`, assinado com os três headers.
+    🇧🇷 Um envelope 2xx desembrulha para `result`, assinado pelo token e pela sessão.
     """
     seen_headers: dict[str, str] = {}
 
@@ -158,7 +152,8 @@ def test_success_unwraps_result_and_signs_the_request() -> None:
     result = transport.get(_WIDGET_PATH)
 
     assert result == {"ok": True}
-    assert seen_headers["authorization"] == "Bearer apikey-test"
+    assert "signature" in seen_headers
+    assert f'keyid="{_TOKEN.key_id}"' in seen_headers["signature-input"]
     assert "x-signature-hmac" in seen_headers
     assert "x-signature-nonce" in seen_headers
     assert "x-signature-timestamp" in seen_headers
@@ -344,31 +339,32 @@ def test_random_seed_in_the_envelope_opens_and_reaches_on_seed() -> None:
 
 
 def test_unsigned_request_has_no_signature_headers_or_session_dependency() -> None:
-    """🇺🇸 `signed=False` sends no `X-Signature-*` headers and never calls `session_keys`.
+    """🇺🇸 `signed=False` carries only the token's signature and never calls `session_keys`.
 
-    🇧🇷 `signed=False` não manda header `X-Signature-*` nenhum e nunca chama `session_keys`.
+    🇧🇷 `signed=False` leva só a assinatura do token e nunca chama `session_keys`.
     """
     seen_headers: dict[str, str] = {}
 
     def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/time":
+            return _time_response(request)
         seen_headers.update(request.headers)
-        return _envelope_success({"enrollment_id": "e1"}, status=201)
+        return _envelope_success({"session_id": "s1"}, status=201)
 
     def _must_not_be_called() -> SessionKeys | None:
         raise AssertionError("session_keys must not be consulted for signed=False")
 
     transport = _make_transport(client=_client(handler), session_keys=_must_not_be_called)
     result = transport.post(
-        "/api/external/v1/workspaces/ws_1/session/registry",
-        json={"public_keys": {}},
+        "/api/external/v1/workspaces/ws_1/session",
         signed=False,
     )
 
-    assert result == {"enrollment_id": "e1"}
+    assert result == {"session_id": "s1"}
     assert "x-signature-hmac" not in seen_headers
     assert "x-signature-nonce" not in seen_headers
     assert "x-signature-timestamp" not in seen_headers
-    assert seen_headers["authorization"] == "Bearer apikey-test"
+    assert "signature" in seen_headers
 
 
 def test_upload_bytes_puts_directly_and_returns_the_etag() -> None:

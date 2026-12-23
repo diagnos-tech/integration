@@ -6,7 +6,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Literal
 
 
 @dataclass(frozen=True)
@@ -16,14 +15,12 @@ class Whoami:
     🇧🇷 A identidade do token e o que a sessão aberta com ele recebeu. Nada aqui é segredo.
     """
 
-    identity: str | None
-    """🇺🇸 `svc_<hex>@<workspace_id>.diagnos.health`; `None` with the legacy token. 🇧🇷 `None` com o token legado."""
+    identity: str
+    """🇺🇸 `svc_<hex>@<workspace_id>.diagnos.health`, as the panel shows it. 🇧🇷 Como o painel mostra."""
     key_id: str
     """🇺🇸 The key an admin rotates or revokes. 🇧🇷 A chave que um admin gira ou revoga."""
     workspace_id: str
     """🇺🇸 The workspace the token belongs to. 🇧🇷 O workspace a que o token pertence."""
-    token_kind: Literal["hybrid", "legacy_apikey"]
-    """🇺🇸 `hybrid` (`dgn_sk1_…`) or the deprecated `legacy_apikey`. 🇧🇷 `hybrid` ou o obsoleto `legacy_apikey`."""
     token_source: str
     """🇺🇸 Where the token was read from. 🇧🇷 De onde o token foi lido."""
     security_groups: list[str] = field(default_factory=list)

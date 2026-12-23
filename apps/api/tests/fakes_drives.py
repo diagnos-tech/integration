@@ -16,9 +16,10 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any, BinaryIO
 
-from diagnos import DriveNode, GroupKeyUnavailable, NotFoundError, Page
+from diagnos import DriveNode, FileMetadata, GroupKeyUnavailable, NotFoundError, Page
 
 WORKSPACE_ID = "ws_test"
+SEALED = {"version": 1, "nonce": "n", "ciphertext": "c"}
 
 
 class _NodeStore:
@@ -32,9 +33,19 @@ class _NodeStore:
         self.nodes: dict[str, DriveNode] = {}
         self.data: dict[str, bytes] = {}
         self.names: dict[str, str] = {}
+        self.metadata: dict[str, FileMetadata] = {}
         self.counter = 0
 
-    def add(self, security_group_id: str, name: str, *, kind: str = "file", data: bytes = b"", **fields: Any) -> str:
+    def add(
+        self,
+        security_group_id: str,
+        name: str,
+        *,
+        kind: str = "file",
+        data: bytes = b"",
+        mime_type: str = "",
+        **fields: Any,
+    ) -> str:
         """🇺🇸 Stores one node and returns its id. 🇧🇷 Guarda um nó e devolve o id."""
         self.counter += 1
         node_id = f"node_{self.counter}"
@@ -44,9 +55,10 @@ class _NodeStore:
                 "workspace_id": WORKSPACE_ID,
                 "security_group_id": security_group_id,
                 "kind": kind,
-                "status": "ready",
-                "encrypted_name": {"salt": "s", "nonce": "n", "ciphertext": "c"},
-                "encrypted_keys": {},
+                "wrapped_file_key": SEALED,
+                "encrypted_metadata": SEALED,
+                "upload": {"status": "ready"},
+                **({"storage": {"object_key": node_id, "size_bytes": len(data)}} if kind == "file" else {}),
                 "created_by": "tester",
                 "created_at": "2024-01-01T00:00:00Z",
                 **fields,
@@ -54,6 +66,7 @@ class _NodeStore:
         )
         self.data[node_id] = data
         self.names[node_id] = name
+        self.metadata[node_id] = FileMetadata(name=name, mime_type=mime_type)
         return node_id
 
 
@@ -83,6 +96,12 @@ class _FakeReading:
         if self.locked:
             raise GroupKeyUnavailable(f"no key for {node.security_group_id!r}")
         return self._store.names[node.node_id]
+
+    def metadata_of(self, node: DriveNode) -> FileMetadata:
+        """🇺🇸 The name and type stored for this node. 🇧🇷 O nome e o tipo guardados para este nó."""
+        if self.locked:
+            raise GroupKeyUnavailable(f"no key for {node.security_group_id!r}")
+        return self._store.metadata[node.node_id]
 
     def iter_download(self, node_id: str) -> Iterator[bytes]:
         """🇺🇸 Yields the stored bytes in two chunks, like the SDK's lazy decryptor.
@@ -123,6 +142,7 @@ class FakeDrive(_FakeReading):
         *,
         name: str | None = None,
         mime_type: str | None = None,
+        patient_id: str | None = None,
         exam_id: str | None = None,
         parent_id: str | None = None,
     ) -> DriveNode:
@@ -137,28 +157,36 @@ class FakeDrive(_FakeReading):
         else:
             data = source.read()
         self.calls.append(
-            ("upload", {"data": data, "name": name, "mime_type": mime_type, "exam_id": exam_id, "parent_id": parent_id})
+            (
+                "upload",
+                {
+                    "data": data,
+                    "name": name,
+                    "mime_type": mime_type,
+                    "patient_id": patient_id,
+                    "exam_id": exam_id,
+                    "parent_id": parent_id,
+                },
+            )
         )
         node_id = self._store.add(
             self.security_group_id,
             name or "",
             data=data,
+            mime_type=mime_type or "",
+            patient_id=patient_id,
             exam_id=exam_id,
             parent_id=parent_id,
-            mode="single",
-            size=len(data),
-            declared_size=len(data),
-            mime_type=mime_type,
         )
         return self._store.nodes[node_id]
 
-    def create_folder(self, name: str, *, parent_id: str | None = None) -> str:
+    def create_folder(self, name: str, *, patient_id: str | None = None, parent_id: str | None = None) -> str:
         """🇺🇸 Stores a folder node and returns its id, like `Drive.create_folder`.
 
         🇧🇷 Guarda um nó de pasta e devolve o id, como `Drive.create_folder`.
         """
-        self.calls.append(("create_folder", {"name": name, "parent_id": parent_id}))
-        return self._store.add(self.security_group_id, name, kind="folder", parent_id=parent_id)
+        self.calls.append(("create_folder", {"name": name, "patient_id": patient_id, "parent_id": parent_id}))
+        return self._store.add(self.security_group_id, name, kind="folder", patient_id=patient_id, parent_id=parent_id)
 
 
 class FakeDrives(_FakeReading):

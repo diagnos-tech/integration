@@ -75,16 +75,14 @@ def test_cli_json_has_the_contract_shape(cli_document: dict[str, Any]) -> None:
 
 
 def test_cli_json_carries_what_help_shows(cli_document: dict[str, Any]) -> None:
-    """🇺🇸 A known option, its secondary flag, a hidden default and an example, as the terminal shows them.
+    """🇺🇸 A known option, its short flag, a hidden default and an example, as the terminal shows them.
 
-    🇧🇷 Uma opção conhecida, a flag secundária, um padrão escondido e um exemplo, como o terminal os mostra.
+    🇧🇷 Uma opção conhecida, a flag curta, um padrão escondido e um exemplo, como o terminal os mostra.
     """
     by_path = {tuple(command["path"]): command for command in cli_document["commands"]}
     root = {param["name"]: param for param in by_path[()]["params"]}
     assert root["quiet"]["flags"] == ["--quiet", "-q"] and root["quiet"]["default"] == "false"
     assert root["token"]["default"] is None
-    start = {param["name"]: param for param in by_path[("session", "start")]["params"]}
-    assert start["auto-unseal"]["flags"] == ["--auto-unseal", "--no-auto-unseal"]
     upload = {param["name"]: param for param in by_path[("files", "upload")]["params"]}
     assert upload["paths"]["type"] == "list[path]" and upload["paths"]["required"]
     assert by_path[("login",)]["examples"][0] == {
@@ -166,7 +164,7 @@ def test_generators_are_deterministic(kind: str) -> None:
         ("patients list", "patients-list"),
         ("get_node", "get-node"),
         ("", "item"),
-        ("EnrollmentDeniedError", "enrollment-denied-error"),
+        ("CredentialRevokedError", "credential-revoked-error"),
     ],
 )
 def test_slugify_matches_urls_ts(value: str, expected: str) -> None:

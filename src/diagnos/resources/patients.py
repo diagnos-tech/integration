@@ -8,10 +8,12 @@ from __future__ import annotations
 from collections.abc import Iterator, Mapping, Sequence
 from typing import Any
 
+from diagnos.crypto import EntropyMixer, generate_key, labels, wrap_key
 from diagnos.dates import TimePrecision, truncate_timestamp
 from diagnos.models import DocumentIndex, Page, Patient, PatientListItem, PatientRecord, PatientSummary
 
-from ._documents import DEFAULT_PAGE_SIZE, OpenedDocument, VersionedDocuments, coerce_record
+from ._documents import DEFAULT_PAGE_SIZE, OpenedDocument, PatientCipher, VersionedDocuments, coerce_record
+from ._key_chain import KeyChain, new_id
 
 
 def require_single_group(security_group: object) -> str:
@@ -37,6 +39,8 @@ class Patients:
     def __init__(
         self,
         documents: VersionedDocuments[PatientRecord, PatientSummary],
+        keys: KeyChain,
+        entropy: EntropyMixer,
         *,
         time_precision: TimePrecision | None = None,
     ) -> None:
@@ -45,6 +49,8 @@ class Patients:
         🇧🇷 Envolve um `VersionedDocuments` de `patients`; `time_precision` trunca datas antes de selar.
         """
         self._documents = documents
+        self._keys = keys
+        self._entropy = entropy
         self._time_precision = time_precision
 
     def list(
@@ -114,20 +120,40 @@ class Patients:
         """🇺🇸 Seals `record` under `security_group` and creates the patient with its first version.
 
         `tags` are list/search labels ("diabetes"); they are sealed inside
-        the summary, never sent in clear. `specialist_ids` go to clear
-        `meta` — the only patient metadata the vault itself reads.
+        the summary, never sent in clear. `specialist_ids` (who is
+        responsible for the patient) go in clear: the vault itself reads them.
 
         🇧🇷 Sela `record` sob `security_group` e cria o paciente com a primeira versão.
 
         `tags` são rótulos de lista/busca ("diabetes"); ficam selados dentro
-        do resumo, nunca vão em claro. `specialist_ids` vão no `meta` em
-        claro — o único metadado de paciente que o próprio cofre lê.
+        do resumo, nunca vão em claro. `specialist_ids` (quem responde pelo
+        paciente) vão em claro: o próprio cofre os lê.
         """
         group = require_single_group(security_group)
         patient_record = self._anonymize(coerce_record(PatientRecord, record))
-        meta = {"specialist_ids": list(specialist_ids)} if specialist_ids else None
+        assigned = {"assigned_specialist_ids": list(specialist_ids)} if specialist_ids else {}
+
+        def new_record() -> tuple[PatientCipher, str, dict[str, Any]]:
+            """🇺🇸 A new id and key, wrapped under the group's newest key. 🇧🇷 Id e chave novos, sob a do grupo."""
+            patient_id, workspace = new_id(self._entropy), self._keys.workspace_id
+            group_key = self._keys.keyring().group_key(group)
+            context = self._documents.reserve({"security_group_id": group, "patient_id": patient_id})
+            key = generate_key(self._entropy)
+            place = labels.patient_key(workspace, group, patient_id, group_key.generation, context.value)
+            fields = {
+                "patient_id": patient_id,
+                "security_context": context.model_dump(),
+                "wrapped_patient_key": wrap_key(group_key.key, place, key).to_dict(),
+                "key_generation": group_key.generation,
+                **assigned,
+            }
+            return PatientCipher(workspace, patient_id, patient_id, key), context.value, fields
+
         opened = self._documents.create(
-            patient_record, security_group=group, summary=PatientSummary.of(patient_record, tags), meta=meta
+            patient_record,
+            security_group=group,
+            summary=PatientSummary.of(patient_record, tags),
+            new_record=new_record,
         )
         return _patient(opened)
 
@@ -156,20 +182,18 @@ class Patients:
         """
         patient_record = self._anonymize(coerce_record(PatientRecord, record))
 
-        def summary(current: PatientSummary | None) -> PatientSummary:
+        def summary(current: PatientSummary) -> PatientSummary:
             """🇺🇸 The new summary, carrying the current tags when none were given.
 
             🇧🇷 O resumo novo, carregando as tags atuais quando nenhuma foi dada.
             """
-            kept = tags if tags is not None else (current.tags if current is not None else ())
-            return PatientSummary.of(patient_record, kept)
+            return PatientSummary.of(patient_record, tags if tags is not None else current.tags)
 
-        meta = {"specialist_ids": list(specialist_ids)} if specialist_ids is not None else None
         opened = self._documents.update(
             patient_id,
             patient_record,
             summary=summary,
-            meta=meta,
+            fields={"assigned_specialist_ids": list(specialist_ids)} if specialist_ids is not None else None,
             expected_latest_version_id=expected_latest_version_id,
         )
         return _patient(opened)

@@ -21,7 +21,7 @@ def test_get_session_reports_workspace_and_caller_identity(client: TestClient, f
     assert response.status_code == 200
     body = response.json()
     assert body["workspace_id"] == fake_vault.workspace_id
-    assert body["account_id"] == fake_vault.account_id
+    assert body["key_id"] == fake_vault.key_id
     assert body["security_groups"] == fake_vault.security_groups
     assert body["client"] == {"common_name": TRUSTED_IDENTITY.common_name, "serial": TRUSTED_IDENTITY.serial}
 

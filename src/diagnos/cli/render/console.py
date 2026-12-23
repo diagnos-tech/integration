@@ -1,14 +1,14 @@
 """🇺🇸 The two `rich` consoles every command builds: results on `stdout`, progress/diagnostics on `stderr`.
 
 Keeping them separate is what lets `--json` stay pipeable: a spinner or an
-enrollment panel printed to `stdout` would land inside whatever a script
+progress panel printed to `stdout` would land inside whatever a script
 pipes into `jq`, so anything that is not the actual result always goes to
 `stderr` instead.
 
 🇧🇷 Os dois consoles `rich` que todo comando constrói: resultado na `stdout`, progresso/diagnóstico na `stderr`.
 
 Mantê-los separados é o que permite `--json` continuar encadeável: um
-spinner ou um painel de enrollment impresso na `stdout` cairia dentro do
+spinner ou um painel de progresso impresso na `stdout` cairia dentro do
 que um script encadeia num `jq`, então tudo que não é o resultado de fato
 vai para `stderr`.
 """

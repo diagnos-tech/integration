@@ -1,9 +1,7 @@
 """🇺🇸 The token in OpenBao — where a server keeps it, and where a workstation without a secure keyring does.
 
 One KV v2 secret, `<OPENBAO_PATH_PREFIX>/token` under `OPENBAO_MOUNT`
-(`secret/diagnos/token` by default), next to the auto-unseal session the SDK
-already saves there (`session/unseal.py`) and reached with the same
-`OPENBAO_*` settings. The path is fixed rather than derived from the token,
+(`secret/diagnos/token` by default), reached with the `OPENBAO_*` settings. The path is fixed rather than derived from the token,
 because whoever reads it does not have the token yet; one deployment, one
 prefix, one token. The policy decides who may do what: the API's runtime
 token only `read`s it, and storing or rotating it takes a writer token
@@ -12,9 +10,8 @@ token only `read`s it, and storing or rotating it takes a writer token
 🇧🇷 O token no OpenBao — onde um servidor o guarda, e onde uma estação sem chaveiro seguro guarda.
 
 Um segredo KV v2, `<OPENBAO_PATH_PREFIX>/token` sob `OPENBAO_MOUNT`
-(`secret/diagnos/token` por padrão), ao lado da sessão de auto-unseal que o
-SDK já salva lá (`session/unseal.py`) e alcançado com as mesmas
-configurações `OPENBAO_*`. O caminho é fixo em vez de derivado do token,
+(`secret/diagnos/token` por padrão), alcançado com as configurações
+`OPENBAO_*`. O caminho é fixo em vez de derivado do token,
 porque quem o lê ainda não tem o token; um deployment, um prefixo, um token.
 A política decide quem faz o quê: o token de execução da API só `read`, e
 guardar ou girar exige um token de escrita (`apps/api/deploy/compose/openbao/`).

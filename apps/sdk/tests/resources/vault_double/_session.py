@@ -17,16 +17,23 @@ from typing import TypeVar
 
 import httpx
 import pytest
+from _tokens import parsed
 from pydantic import BaseModel
 
-from diagnos.crypto import EntropyMixer
+from diagnos._client_identity import resolve_identity
+from diagnos.crypto import EntropyMixer, sse_c_headers
 from diagnos.crypto.secure import SecretBox
-from diagnos.models import ResourceKind
+from diagnos.dates import TimePrecision
+from diagnos.models import ExamRecord, ExamSummary, PatientRecord, PatientSummary, ResourceKind
 from diagnos.resources._documents import VersionedDocuments
+from diagnos.resources._key_chain import KeyChain
+from diagnos.resources.drives import Drives
+from diagnos.resources.exams import Exams
+from diagnos.resources.patients import Patients
 from diagnos.session.keyring import Keyring, SessionKeys
 from diagnos.transport.config import Settings
 from diagnos.transport.http import VaultTransport
-from diagnos.transport.token import ServiceAccountToken
+from diagnos.trust.group_keys import GroupKey
 
 from ._core import FakeVault
 from ._wire import VAULT_URL, WORKSPACE_ID
@@ -57,25 +64,24 @@ def _fresh_session_keys() -> SessionKeys:
     )
 
 
-def make_keyring(group_deks: dict[str, bytes]) -> Keyring:
-    """🇺🇸 A `Keyring` holding exactly the group DEKs a test supplies — no enrollment, no network.
+def make_keyring(group_keys: dict[str, bytes]) -> Keyring:
+    """🇺🇸 A `Keyring` holding exactly the group keys a test supplies, at generation 1 — no trust log, no network.
 
-    Each DEK becomes its own `SecretBox`, born from a copy of the input
-    bytes (`bytearray(dek)`) so the caller's own `bytes` — often reused
-    across assertions in the same test — is never the buffer that gets
-    zeroed.
+    Each key becomes its own `SecretBox`, born from a copy of the input bytes
+    (`bytearray(raw)`) so the caller's own `bytes` — often reused across
+    assertions in the same test — is never the buffer that gets zeroed.
 
-    🇧🇷 Um `Keyring` com exatamente as DEKs de grupo que um teste fornece — sem enrollment, sem rede.
+    🇧🇷 Um `Keyring` com exatamente as chaves de grupo que um teste fornece, na geração 1 — sem log, sem rede.
 
-    Cada DEK vira seu próprio `SecretBox`, nascido de uma cópia dos bytes de
-    entrada (`bytearray(dek)`) para o `bytes` do chamador — muitas vezes
+    Cada chave vira seu próprio `SecretBox`, nascido de uma cópia dos bytes de
+    entrada (`bytearray(raw)`) para o `bytes` do chamador — muitas vezes
     reusado em outras asserções do mesmo teste — nunca ser o buffer zerado.
     """
-    return Keyring(
-        enrollment_id="enroll_1",
-        session=_fresh_session_keys(),
-        group_keys={sg: SecretBox.from_bytes(bytearray(dek)) for sg, dek in group_deks.items()},
-    )
+    held = {
+        name: GroupKey(name, 1, f"key_{name}_1", SecretBox.from_bytes(bytearray(raw)))
+        for name, raw in group_keys.items()
+    }
+    return Keyring(session=_fresh_session_keys(), group_keys=held)
 
 
 @dataclass
@@ -93,28 +99,52 @@ class Harness:
     sleeps: list[float] = field(default_factory=list)
 
     def keyring_provider(self) -> Keyring:
-        """🇺🇸 The callable shape `VersionedDocuments`/`Drive` expect for `keyring_provider`.
+        """🇺🇸 The callable shape `KeyChain` expects for `keyring_provider`.
 
-        🇧🇷 A forma de callable que `VersionedDocuments`/`Drive` esperam para `keyring_provider`.
+        🇧🇷 A forma de callable que `KeyChain` espera para `keyring_provider`.
         """
         return self.keyring
 
+    @property
+    def keys(self) -> KeyChain:
+        """🇺🇸 The chain that opens patients' and exams' keys. 🇧🇷 A cadeia que abre as chaves de pacientes e exames."""
+        return KeyChain(self.transport, self.keyring_provider, workspace_id=WORKSPACE_ID)
 
-def _default_group_deks() -> dict[str, bytes]:
-    """🇺🇸 Two named security groups with fresh, independent DEKs.
+    @staticmethod
+    def sse_header(key: SecretBox) -> str:
+        """🇺🇸 The SSE-C key header for `key`, as storage sees it. 🇧🇷 O header da chave de SSE-C, como o R2 o vê."""
+        return sse_c_headers(key)["x-amz-server-side-encryption-customer-key"]
+
+    def patients(self, time_precision: TimePrecision | None = None) -> Patients:
+        """🇺🇸 `vault.patients` over this harness. 🇧🇷 `vault.patients` sobre este harness."""
+        documents = make_documents(self, resource="patients", record_model=PatientRecord, summary_model=PatientSummary)
+        return Patients(documents, self.keys, self.entropy, time_precision=time_precision)
+
+    def exams(self, time_precision: TimePrecision | None = None) -> Exams:
+        """🇺🇸 `vault.exams` over this harness. 🇧🇷 `vault.exams` sobre este harness."""
+        documents = make_documents(self, resource="exams", record_model=ExamRecord, summary_model=ExamSummary)
+        return Exams(documents, self.keys, self.entropy, time_precision=time_precision)
+
+    def drives(self) -> Drives:
+        """🇺🇸 `vault.drives` over this harness. 🇧🇷 `vault.drives` sobre este harness."""
+        return Drives(self.transport, self.keys, self.entropy)
+
+
+def _default_group_keys() -> dict[str, bytes]:
+    """🇺🇸 Two named security groups with fresh, independent keys.
 
     A plain function, not a fixture: `harness` is the only fixture a test
     file needs to import (the bare-import convention — see the module
     docstring), and it calls this on its own rather than depending on a
-    `group_deks` fixture that a test module importing only `harness` would
+    `group_keys` fixture that a test module importing only `harness` would
     never register.
 
-    🇧🇷 Dois security groups nomeados com DEKs novas e independentes.
+    🇧🇷 Dois security groups nomeados com chaves novas e independentes.
 
     Uma função simples, não uma fixture: `harness` é a única fixture que um
     arquivo de teste precisa importar (convenção de import direto — ver a
     docstring do módulo), e ela chama isto por conta própria em vez de
-    depender de uma fixture `group_deks` que um módulo de teste importando
+    depender de uma fixture `group_keys` que um módulo de teste importando
     só `harness` nunca registraria.
     """
     return {"sg1": secrets.token_bytes(32), "sg2": secrets.token_bytes(32)}
@@ -123,43 +153,29 @@ def _default_group_deks() -> dict[str, bytes]:
 @pytest.fixture
 def harness() -> Harness:
     """🇺🇸 A ready-to-use `Harness`. 🇧🇷 Um `Harness` pronto para uso."""
-    return _build_harness(_default_group_deks())
+    return _build_harness(_default_group_keys())
 
 
-def _build_harness(group_deks: dict[str, bytes]) -> Harness:
+def _build_harness(group_keys: dict[str, bytes]) -> Harness:
     """🇺🇸 Wires a fresh `FakeVault` to a real `VaultTransport` over `httpx.MockTransport`.
 
     🇧🇷 Conecta um `FakeVault` novo a um `VaultTransport` de verdade sobre `httpx.MockTransport`.
     """
     vault = FakeVault()
-    keyring = make_keyring(group_deks)
-    settings = Settings(api_token="apikey-test", vault_url=VAULT_URL)  # noqa: S106 — test fixture, not a real secret
+    keyring = make_keyring(group_keys)
+    settings = Settings(token=parsed(WORKSPACE_ID), vault_url=VAULT_URL)
     api_client = httpx.Client(transport=httpx.MockTransport(vault.handle_api), base_url=VAULT_URL)
     storage_client = httpx.Client(transport=httpx.MockTransport(vault.handle_storage))
     entropy = EntropyMixer()
     transport = VaultTransport(
         settings,
-        _token(),
+        resolve_identity(settings),
         session_keys=lambda: keyring.session,
         client=api_client,
         storage_client=storage_client,
         sleep=lambda _seconds: None,
     )
     return Harness(vault=vault, transport=transport, entropy=entropy, keyring=keyring, settings=settings)
-
-
-def _token() -> ServiceAccountToken:
-    """🇺🇸 A `ServiceAccountToken` for `WORKSPACE_ID`, built without a real JWT.
-
-    🇧🇷 Um `ServiceAccountToken` para `WORKSPACE_ID`, montado sem um JWT de verdade.
-    """
-    return ServiceAccountToken(
-        raw="apikey-test",
-        key_id="key_1",
-        account_id="acc_1",
-        workspace_id=WORKSPACE_ID,
-        name=f"svc@{WORKSPACE_ID}.diagnos.health",
-    )
 
 
 def make_documents(
@@ -171,9 +187,8 @@ def make_documents(
     """
     return VersionedDocuments(
         harness.transport,
-        harness.keyring_provider,
+        harness.keys,
         harness.entropy,
-        workspace_id=WORKSPACE_ID,
         resource=resource,
         record_model=record_model,
         summary_model=summary_model,

@@ -118,8 +118,8 @@ def test_a_token_pasted_wrong_stops_before_the_network_and_is_not_stored(
     assert isinstance(result.exception, TokenError)
     assert "truncated or was pasted wrong" in str(result.exception)
     assert platform.items == {}
-    legacy = _login(runner, "apikey-header.payload.signature")
-    assert isinstance(legacy.exception, TokenError) and "DIAGNOS_API_TOKEN" in str(legacy.exception)
+    old = _login(runner, "apikey-header.payload.signature")
+    assert isinstance(old.exception, TokenError) and "dgn_sk2_" in str(old.exception)
 
 
 def test_without_a_secure_keyring_it_goes_to_openbao(
@@ -127,18 +127,11 @@ def test_without_a_secure_keyring_it_goes_to_openbao(
 ) -> None:
     """🇺🇸 A `null` keyring does not count; with `OPENBAO_ADDR`, the token lands in OpenBao's `<prefix>/token`.
 
-    The proving session never auto-unseals: the OpenBao token of the
-    `login` container may only write the diagnos token.
-
     🇧🇷 Um chaveiro `null` não conta; com `OPENBAO_ADDR`, o token vai para o `<prefixo>/token` do OpenBao.
-
-    A sessão de prova nunca faz auto-unseal: o token do OpenBao do container
-    `login` só pode gravar o token do diagnos.
     """
     import diagnos.cli.context as context_module
 
-    built: list[Any] = []
-    monkeypatch.setattr(context_module, "build_client", lambda *a, **k: built.append(k) or fake_vault)
+    monkeypatch.setattr(context_module, "build_client", lambda *a, **k: fake_vault)
     written: dict[str, Any] = {}
 
     class Bao:
@@ -159,7 +152,6 @@ def test_without_a_secure_keyring_it_goes_to_openbao(
     assert result.exit_code == 0, result.output
     assert written["secret/diagnos/token"]["token"] == text
     assert "OpenBao https://bao.example secret/diagnos/token" in result.output
-    assert built == [{"auto_unseal": False}]
 
 
 def test_with_neither_it_refuses_and_writes_no_file(

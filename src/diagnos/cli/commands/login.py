@@ -43,7 +43,7 @@ def _read_token() -> str:
 
     🇧🇷 Entrada oculta no terminal; um pipe também serve (`… | diagnos login`).
     """
-    text: str = typer.prompt("Token (dgn_sk1_…)", hide_input=True, err=True)
+    text: str = typer.prompt("Token (dgn_sk2_…)", hide_input=True, err=True)
     return text
 
 
@@ -67,11 +67,7 @@ def login(
     text = _read_token()
     try:
         DiagnosToken.parse(text, source="diagnos login").wipe()
-        # 🇺🇸 No auto-unseal: this session only proves the token, and the OpenBao token here may be a writer that
-        # can store the diagnos token and nothing else (`token-writer-policy.hcl`).
-        # 🇧🇷 Sem auto-unseal: esta sessão só prova o token, e o token do OpenBao aqui pode ser um de escrita que
-        # só pode guardar o token do diagnos (`token-writer-policy.hcl`).
-        vault = context.build_client(dataclasses.replace(opts, token=text), auto_unseal=False)
+        vault = context.build_client(dataclasses.replace(opts, token=text))
         who = vault.whoami()
         where = save_token(text, settings=Settings.without_token(context.environment(opts)), store=store)
     finally:
@@ -81,16 +77,18 @@ def login(
     with contextlib.suppress(Exception):
         vault.lock()
     vault.close()
-    shadowing = [name for name in ("DIAGNOS_TOKEN", "DIAGNOS_API_TOKEN") if os.environ.get(name)]
+    shadowed = bool(os.environ.get("DIAGNOS_TOKEN"))
     if opts.json_output:
-        print_json({**dataclasses.asdict(who), "stored_in": where, "shadowed_by": shadowing})
+        print_json(
+            {**dataclasses.asdict(who), "stored_in": where, "shadowed_by": ["DIAGNOS_TOKEN"] if shadowed else []}
+        )
         return
     console.print("[bold green]Logged in · Sessão iniciada[/bold green]")
     console.print(f"  identity · identidade: {who.identity}")
     console.print(f"  groups · grupos:       {', '.join(who.security_groups) or '—'}")
     console.print(f"  stored in · guardado:  {where}")
-    if shadowing:
+    if shadowed:
         get_err_console(opts).print(
-            f"[yellow]{', '.join(shadowing)} is set in this shell and wins over the stored token; unset it to use it. "
-            f"{', '.join(shadowing)} está definida neste shell e vence o token guardado; remova-a para usá-lo.[/yellow]"
+            "[yellow]DIAGNOS_TOKEN is set in this shell and wins over the stored token; unset it to use it. "
+            "DIAGNOS_TOKEN está definida neste shell e vence o token guardado; remova-a para usá-lo.[/yellow]"
         )

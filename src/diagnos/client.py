@@ -7,7 +7,7 @@ speaks HTTP directly — it wires together a `VaultTransport`, a
 `SessionManager` (or a caller-supplied stand-in, for tests) and one lazily
 built resource per kind (`patients`/`exams`/`drives`), all sharing the same
 `EntropyMixer` so the server's response seed (`docs/PROTOCOL.md §4`) reaches
-every DEK and node key this process ever generates.
+every key this process ever generates.
 
 🇧🇷 `Diagnos`: o único objeto que uma aplicação constrói — todo o resto pendura nele.
 
@@ -18,7 +18,7 @@ HTTP direto — isto conecta um `VaultTransport`, um `SessionManager` (ou um
 substituto fornecido por quem chama, para testes) e um recurso por tipo
 (`patients`/`exams`/`drives`) construído de forma preguiçosa, todos
 compartilhando o mesmo `EntropyMixer` para a semente de resposta do servidor
-(`docs/PROTOCOL.md §4`) alcançar toda DEK e chave de nó que este processo já
+(`docs/PROTOCOL.md §4`) alcançar toda chave que este processo já
 gerar.
 """
 
@@ -30,16 +30,14 @@ from types import TracebackType
 from typing import TYPE_CHECKING, Any
 
 from diagnos import _client_wiring
-from diagnos._client_identity import IdentityView, TokenLike, resolve_identity
-from diagnos._client_wiring import _print_enrollment_prompt_fallback, _resolve_settings
+from diagnos._client_identity import IdentityView, TokenLike, resolve_identity, resolve_settings
 from diagnos.crypto import EntropyMixer
 from diagnos.errors import SessionExpiredError
+from diagnos.resources._key_chain import KeyChain
 from diagnos.resources.drives import Drives
 from diagnos.resources.exams import Exams
 from diagnos.resources.patients import Patients
-from diagnos.session.enrollment import PromptCallback
 from diagnos.session.manager import SessionManager
-from diagnos.session.unseal import OpenBaoStore
 from diagnos.transport.config import Settings
 from diagnos.transport.http import VaultTransport
 
@@ -70,30 +68,22 @@ class Diagnos(IdentityView):
         settings: Settings | None = None,
         *,
         token: TokenLike | None = None,
-        on_prompt: PromptCallback | None = None,
-        auto_unseal: bool | None = None,
         transport: VaultTransport | None = None,
         session: SessionManager | None = None,
     ) -> None:
         """🇺🇸 Builds (or accepts) every layer below `patients`/`exams`/`drives`.
 
-        `token` is a `DiagnosToken` or its text (`dgn_sk1_…`); the deprecated
-        `apikey-` text is still accepted, with a `LegacyTokenWarning`.
-        `auto_unseal` saves the session to OpenBao; by default only the legacy
-        token does, with `OPENBAO_ADDR` set. `transport`/`session` are escape
-        hatches for tests, not something a real application ever passes — see
-        `apps/sdk/tests/test_client.py`.
+        `token` is a `DiagnosToken` or its text (`dgn_sk2_…`).
+        `transport`/`session` are escape hatches for tests, not something a
+        real application ever passes — see `apps/sdk/tests/test_client.py`.
 
         🇧🇷 Constrói (ou aceita) toda camada abaixo de `patients`/`exams`/`drives`.
 
-        `token` é um `DiagnosToken` ou o texto dele (`dgn_sk1_…`); o texto
-        obsoleto `apikey-` ainda é aceito, com um `LegacyTokenWarning`.
-        `auto_unseal` salva a sessão no OpenBao; por padrão só o token legado
-        salva, com `OPENBAO_ADDR` definida. `transport`/`session` são válvulas
-        de escape para teste, nunca algo que uma aplicação de verdade passa —
-        ver `apps/sdk/tests/test_client.py`.
+        `token` é um `DiagnosToken` ou o texto dele (`dgn_sk2_…`).
+        `transport`/`session` são válvulas de escape para teste, nunca algo que
+        uma aplicação de verdade passa — ver `apps/sdk/tests/test_client.py`.
         """
-        self._settings = _resolve_settings(settings, token)
+        self._settings = resolve_settings(settings, token)
         del token
         self._identity = resolve_identity(self._settings)
         self._entropy = EntropyMixer()
@@ -109,18 +99,11 @@ class Diagnos(IdentityView):
             )
         )
 
-        if session is not None:
-            self._session = session
-        else:
-            store = (
-                OpenBaoStore(self._settings, workspace_id=self.workspace_id, account_id=self.account_id or self.key_id)
-                if _client_wiring._auto_unseal(auto_unseal, self._settings)
-                else None
-            )
-            resolved_prompt = on_prompt if on_prompt is not None else _print_enrollment_prompt_fallback()
-            session_kwargs: dict[str, Any] = {"store": store, "on_prompt": resolved_prompt}
-            self._session = SessionManager(self._settings, self._identity, self._transport, **session_kwargs)
+        self._session = (
+            session if session is not None else SessionManager(self._settings, self._identity, self._transport)
+        )
 
+        self._keys = KeyChain(self._transport, self._keyring_provider, workspace_id=self.workspace_id)
         self._patients: Patients | None = None
         self._exams: Exams | None = None
         self._drives: Drives | None = None
@@ -157,11 +140,7 @@ class Diagnos(IdentityView):
         README "30 segundos até o primeiro `list()`" verdadeiro sem um bloco
         `with`.
         """
-        try:
-            keyring = self._session.keyring
-        except SessionExpiredError:
-            keyring = None
-        return keyring if keyring is not None else self._session.unlock()
+        return self._session.unlock()
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None, **options: Any) -> Diagnos:
@@ -179,9 +158,9 @@ class Diagnos(IdentityView):
 
     @property
     def security_groups(self) -> list[str]:
-        """🇺🇸 Ids of every security group this session holds a DEK for; `[]` before `unlock()`.
+        """🇺🇸 Ids of every security group this session holds a key for; `[]` before `unlock()`.
 
-        🇧🇷 Ids de todo security group para o qual esta sessão tem uma DEK; `[]` antes de `unlock()`.
+        🇧🇷 Ids de todo security group cuja chave esta sessão tem; `[]` antes de `unlock()`.
         """
         try:
             keyring = self._session.keyring
@@ -198,9 +177,8 @@ class Diagnos(IdentityView):
         if self._patients is None:
             self._patients = _client_wiring._build_patients(
                 self._transport,
-                self._keyring_provider,
+                self._keys,
                 self._entropy,
-                workspace_id=self.workspace_id,
                 time_precision=self._settings.time_precision,
             )
         return self._patients
@@ -214,9 +192,8 @@ class Diagnos(IdentityView):
         if self._exams is None:
             self._exams = _client_wiring._build_exams(
                 self._transport,
-                self._keyring_provider,
+                self._keys,
                 self._entropy,
-                workspace_id=self.workspace_id,
                 time_precision=self._settings.time_precision,
             )
         return self._exams
@@ -230,16 +207,15 @@ class Diagnos(IdentityView):
         if self._drives is None:
             self._drives = Drives(
                 self._transport,
-                self._keyring_provider,
+                self._keys,
                 self._entropy,
-                workspace_id=self.workspace_id,
             )
         return self._drives
 
     def unlock(self) -> Keyring:
-        """🇺🇸 Opens a session with the token (or restores it from OpenBao) and returns the live `Keyring`.
+        """🇺🇸 Opens a session with the token, unless one is live, and returns the `Keyring`.
 
-        🇧🇷 Abre uma sessão com o token (ou a restaura do OpenBao) e devolve o `Keyring` vivo.
+        🇧🇷 Abre uma sessão com o token, a menos que haja uma viva, e devolve o `Keyring`.
         """
         return self._session.unlock()
 
@@ -296,4 +272,4 @@ class Diagnos(IdentityView):
 
         🇧🇷 Nunca a semente nem o token — só o que identifica o workspace e a chave.
         """
-        return f"Diagnos(workspace_id={self.workspace_id!r}, {self._identity_repr()})"
+        return f"Diagnos(workspace_id={self.workspace_id!r}, identity={self.identity!r})"

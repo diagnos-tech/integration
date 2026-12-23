@@ -36,7 +36,7 @@ from diagnos._secure import (
     EntropyPool,
 )
 from diagnos.crypto.encoding import b64url_encode
-from diagnos.crypto.envelope import EncryptedPayload
+from diagnos.crypto.hybrid import HybridSealed
 from diagnos.crypto.secure import (
     SecretBox,
     SecureError,
@@ -63,7 +63,7 @@ def _b64url(data: bytes) -> str:
     return base64.urlsafe_b64encode(data).rstrip(b"=").decode("ascii")
 
 
-def _python_seal(x25519_public: bytes, mlkem768_public: bytes, plaintext: bytes, aad: str) -> EncryptedPayload:
+def _python_seal(x25519_public: bytes, mlkem768_public: bytes, plaintext: bytes, aad: str) -> HybridSealed:
     """🇺🇸 An independent re-implementation of `docs/PROTOCOL.md §6`'s hybrid seal, an oracle for `HybridKeyPair.open*`.
 
     PyNaCl's raw `crypto_scalarmult` (X25519) and `kyber_py`'s `ML_KEM_768.encaps`
@@ -89,7 +89,7 @@ def _python_seal(x25519_public: bytes, mlkem768_public: bytes, plaintext: bytes,
     )
     nonce = os.urandom(12)
     ciphertext = AESGCM(key).encrypt(nonce, plaintext, aad.encode("utf-8"))
-    return EncryptedPayload(
+    return HybridSealed(
         salt=b64url_encode(encapsulation), nonce=b64url_encode(nonce), ciphertext=b64url_encode(ciphertext)
     )
 

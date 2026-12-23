@@ -1,14 +1,14 @@
-"""🇺🇸 Which security group a write goes to: `--group`, `DIAGNOS_GROUP`, a hint, or the session's only group.
+"""🇺🇸 Which security group a write goes to: `--group`, `DIAGNOS_GROUP` or the session's only group.
 
-`patients create`, `exams create`, `files upload` and `files mkdir` share
-this rule. It never guesses between several groups: sealing under the wrong
+`patients create`, `files upload` and `files mkdir` share this rule (an exam
+always goes to its patient's group). It never guesses between several groups: sealing under the wrong
 one hands the record to the wrong team, so an ambiguous case stops and
 lists the choices.
 
-🇧🇷 Para qual security group uma gravação vai: `--group`, `DIAGNOS_GROUP`, uma dica, ou o único grupo da sessão.
+🇧🇷 Para qual security group uma gravação vai: `--group`, `DIAGNOS_GROUP` ou o único grupo da sessão.
 
-`patients create`, `exams create`, `files upload` e `files mkdir`
-compartilham esta regra. Ela nunca chuta entre vários grupos: selar sob o
+`patients create`, `files upload` e `files mkdir` compartilham esta regra (um
+exame sempre vai para o grupo do paciente dele). Ela nunca chuta entre vários grupos: selar sob o
 errado entrega o registro à equipe errada, então um caso ambíguo para e
 lista as opções.
 """
@@ -31,13 +31,13 @@ GROUP_ENV_VAR = "DIAGNOS_GROUP"
 def group_option() -> Any:
     """🇺🇸 The `--group` of commands that write: optional, read from `DIAGNOS_GROUP`, else inferred.
 
-    Most service accounts are approved for a single group, and typing it on
+    Most service accounts are granted a single group, and typing it on
     every `create`/`upload` is noise; `resolve_group` fills it in and says
     which group it picked.
 
     🇧🇷 O `--group` dos comandos que gravam: opcional, lido de `DIAGNOS_GROUP`, senão inferido.
 
-    A maioria das service accounts é aprovada para um único grupo, e
+    A maioria das contas de serviço recebe um único grupo, e
     digitá-lo em todo `create`/`upload` é ruído; `resolve_group` o preenche e
     diz qual grupo escolheu.
     """
@@ -58,40 +58,36 @@ def resolve_group(
     *,
     err_console: Console,
     quiet: bool,
-    inferred: tuple[str, str] | None = None,
 ) -> str:
-    """🇺🇸 `--group`/`DIAGNOS_GROUP` as given; else `inferred` (a group and why); else the session's only group.
+    """🇺🇸 `--group`/`DIAGNOS_GROUP` as given; else the session's only group.
 
     Anything ambiguous is a usage error that lists the choices — never a
     guess: sealing under the wrong group hands the record to the wrong team.
 
-    🇧🇷 `--group`/`DIAGNOS_GROUP` como veio; senão `inferred` (um grupo e o porquê); senão o único grupo da sessão.
+    🇧🇷 `--group`/`DIAGNOS_GROUP` como veio; senão o único grupo da sessão.
 
     Qualquer ambiguidade é erro de uso que lista as opções — nunca um
     chute: selar sob o grupo errado entrega o registro à equipe errada.
     """
     if group:
         return group
-    if inferred is not None:
-        chosen, reason = inferred
-    else:
-        vault.unlock()
-        granted = vault.security_groups
-        if len(granted) != 1:
-            raise typer.BadParameter(_no_single_group(granted), param_hint="--group")
-        chosen, reason = granted[0], "the only group this session holds · o único grupo desta sessão"
+    vault.unlock()
+    granted = vault.security_groups
+    if len(granted) != 1:
+        raise typer.BadParameter(_no_single_group(granted), param_hint="--group")
     if not quiet:
-        err_console.print(f"[dim]group · grupo: {escape(chosen)} ({reason})[/dim]", highlight=False)
-    return chosen
+        reason = "the only group this session holds · o único grupo desta sessão"
+        err_console.print(f"[dim]group · grupo: {escape(granted[0])} ({reason})[/dim]", highlight=False)
+    return granted[0]
 
 
 def _no_single_group(granted: list[str]) -> str:
     """🇺🇸 Why no group could be picked, and what to do. 🇧🇷 Por que nenhum grupo pôde ser escolhido, e o que fazer."""
     if not granted:
         return (
-            "this session holds no security group key — ask a workspace admin to approve an enrollment that "
-            "includes one · esta sessão não tem chave de nenhum security group — peça a um admin do workspace "
-            "que aprove um enrollment que inclua um"
+            "this session holds no security group key — ask a workspace admin to grant the service account "
+            "one · esta sessão não tem chave de nenhum security group — peça a um admin do workspace "
+            "que conceda um à conta de serviço"
         )
     choices = ", ".join(granted)
     return (

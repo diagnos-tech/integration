@@ -34,9 +34,8 @@ from rich.markup import escape
 from diagnos import DiagnosError
 from diagnos._version import __version__
 from diagnos._wrapper.app import COMMANDS as BASE_COMMANDS
-from diagnos.cli.agent.dispatch import dispatch
 from diagnos.cli.argv import hoist_global_options
-from diagnos.cli.commands import base, exams, files, groups, login, logout, patients, session, status, whoami
+from diagnos.cli.commands import base, exams, files, groups, login, logout, patients, status, whoami
 from diagnos.cli.context import CliOptions
 from diagnos.cli.examples import examples
 from diagnos.cli.exit_codes import EXIT_GENERAL, classify
@@ -61,7 +60,6 @@ typer_app = typer.Typer(
 typer_app.add_typer(patients.app, name="patients")
 typer_app.add_typer(exams.app, name="exams")
 typer_app.add_typer(files.app, name="files")
-typer_app.add_typer(session.app, name="session")
 typer_app.command(
     "login",
     help="Store the service account token safely · Guarda o token da conta de serviço com segurança",
@@ -165,8 +163,8 @@ def main(
         None,
         "--token",
         help=(
-            "Service account token for this run (or a legacy apikey- one); prefer `diagnos login` · Token da conta "
-            "de serviço nesta execução (ou um apikey- legado); prefira `diagnos login`"
+            "Service account token for this run; prefer `diagnos login` · Token da conta de serviço nesta "
+            "execução; prefira `diagnos login`"
         ),
         show_default=False,
     ),
@@ -190,14 +188,14 @@ def main(
 
 
 def run(argv: list[str]) -> int:
-    """🇺🇸 Runs one `diagnos` command line and returns its exit code — here, or inside the session agent.
+    """🇺🇸 Runs one `diagnos` command line and returns its exit code.
 
     A `--no-color`/`NO_COLOR` check on the raw argv, instead of reading
     `ctx.obj`, is deliberate: an error can originate before `main()` even
     finishes parsing (e.g. a malformed `--vault-url`), so this has to work
     without assuming the callback ever ran.
 
-    🇧🇷 Roda uma linha de comando `diagnos` e devolve o código de saída — aqui, ou dentro do agente de sessão.
+    🇧🇷 Roda uma linha de comando `diagnos` e devolve o código de saída.
 
     Conferir `--no-color`/`NO_COLOR` no argv cru, em vez de ler `ctx.obj`, é
     de propósito: um erro pode se originar antes até do `main()` terminar de
@@ -224,11 +222,8 @@ def run(argv: list[str]) -> int:
 
 
 def app() -> None:
-    """🇺🇸 The console-script entry point: global options anywhere, the session agent when running, else in-process.
+    """🇺🇸 The console-script entry point, with global options accepted anywhere.
 
-    🇧🇷 O ponto de entrada do console-script: opções globais em qualquer lugar, o agente de sessão quando rodando,
-    senão no próprio processo.
+    🇧🇷 O ponto de entrada do console-script, com opções globais aceitas em qualquer lugar.
     """
-    argv = hoist_global_options(sys.argv[1:])
-    code = dispatch(argv)
-    raise SystemExit(run(argv) if code is None else code)
+    raise SystemExit(run(hoist_global_options(sys.argv[1:])))

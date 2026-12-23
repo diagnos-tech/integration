@@ -1,7 +1,7 @@
 """🇺🇸 Create a patient and an exam with a report, attach a file to the exam, read it all back.
 
-An exam belongs to one patient and one security group. Its `patient_id` is
-the single clear field (it is how the vault routes and authorizes without
+An exam belongs to one patient, in that patient's security group. Its
+`patient_id` is the clinical link the vault sees (it is how the vault routes and authorizes without
 opening anything); title, modality, date and the report are sealed. Files
 (images, DICOM, PDF) are not part of the record: they are drive nodes linked
 to the exam by `exam_id`.
@@ -11,8 +11,8 @@ the web app (see this folder's README).
 
 🇧🇷 Cria um paciente e um exame com laudo, anexa um arquivo ao exame e lê tudo de volta.
 
-Um exame pertence a um paciente e a um security group. O `patient_id` é o
-único campo em claro (é como o cofre roteia e autoriza sem abrir nada);
+Um exame pertence a um paciente, no security group dele. O `patient_id` é o
+vínculo clínico que o cofre vê (é como o cofre roteia e autoriza sem abrir nada);
 título, modalidade, data e laudo são selados. Arquivos (imagens, DICOM, PDF)
 não fazem parte do registro: são nós do drive ligados ao exame por `exam_id`.
 
@@ -84,7 +84,7 @@ def main() -> int:
                 report_lexical=lexical_paragraph(REPORT_TEXT),
                 report_html=f"<p>{REPORT_TEXT}</p>",
             )
-            exam = vault.exams.create(record, patient_id=patient.id, security_group=group)
+            exam = vault.exams.create(record, patient_id=patient.id)  # 🇺🇸 in the patient's group 🇧🇷 no grupo dele
             print(f"exam created: {exam.id} for patient {exam.patient_id}")
 
             node = vault.drives.drive(group).upload(b"DICM" + bytes(128), name="chest.dcm", exam_id=exam.id)
@@ -92,11 +92,7 @@ def main() -> int:
 
             same = vault.exams.get(exam.id)
             print(f"exam read: {same.record.title} ({same.record.modality}), report: {same.record.report_html}")
-            mine = [
-                row
-                for row in vault.exams.iter_all(security_group=group)
-                if row.index.meta.get("patient_id") == patient.id
-            ]
+            mine = [row for row in vault.exams.iter_all(security_group=group) if row.index.patient_id == patient.id]
             print(f"exams of the patient: {len(mine)}")
     except ConfigError as error:
         print(f"configuration: {error}", file=sys.stderr)

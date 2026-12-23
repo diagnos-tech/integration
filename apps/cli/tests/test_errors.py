@@ -30,13 +30,13 @@ from diagnos import (
     ConflictError,
     DiagnosError,
     DiagnosPermissionError,
-    EnrollmentDeniedError,
-    EnrollmentExpiredError,
     GroupKeyUnavailable,
+    InputError,
     NotFoundError,
     QuotaError,
     RateLimitError,
     SessionExpiredError,
+    TrustError,
     ValidationError,
 )
 from diagnos.cli import main as main_module
@@ -104,13 +104,13 @@ def test_a_missing_group_key_is_a_permission_exit() -> None:
 # script. Subclasses de `VaultError` precisam de `code`/`status`; as
 # subclasses simples de `DiagnosError` levam só uma mensagem.
 _ERROR_MATRIX: list[tuple[Exception, int, str]] = [
-    (ConfigError("DIAGNOS_API_TOKEN is required"), EXIT_CONFIG, "Configuration error"),
+    (ConfigError("DIAGNOS_TOKEN is not set"), EXIT_CONFIG, "Configuration error"),
     (AuthenticationError(code="TokenInvalid", message="bad token", status=401), EXIT_AUTH, "Authentication failed"),
     (DiagnosPermissionError(code="Forbidden", message="not allowed", status=403), EXIT_AUTH, "Permission denied"),
     (GroupKeyUnavailable("no key for 'sg_x'"), EXIT_AUTH, "No key for this security group"),
     (SessionExpiredError("session past expires_at"), EXIT_AUTH, "Session expired"),
-    (EnrollmentDeniedError("a person denied this session"), EXIT_AUTH, "Enrollment denied"),
-    (EnrollmentExpiredError("nobody approved in time"), EXIT_AUTH, "Enrollment expired"),
+    (TrustError("the roster is not the log's"), EXIT_AUTH, "Trust log does not check out"),
+    (InputError("an exam lives in its patient's group"), EXIT_GENERAL, "Error"),
     (NotFoundError(code="DocumentNotFound", message="no such patient", status=404), EXIT_NOT_FOUND, "Not found"),
     (QuotaError(code="NoCredit", message="workspace has no credit", status=402), EXIT_QUOTA, "Quota exceeded"),
     (RateLimitError(code="SlowDown", message="too many requests", status=429), EXIT_RATE_LIMIT, "Rate limited"),

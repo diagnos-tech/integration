@@ -35,7 +35,15 @@ import json
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
-from diagnos import ConfigError, CryptoError, GroupKeyUnavailable, ProtocolError, SessionExpiredError
+from diagnos import (
+    ConfigError,
+    CryptoError,
+    GroupKeyUnavailable,
+    InputError,
+    ProtocolError,
+    SessionExpiredError,
+    TrustError,
+)
 from diagnos.api.errors import _http_exception_handler
 
 from conftest import FakeDiagnos
@@ -98,6 +106,26 @@ def test_protocol_error_is_502_naming_the_violation(client: TestClient, fake_vau
         "message": "the vault signed 10 bytes for a 12-byte body",
         "trace_id": None,
     }
+
+
+def test_a_trust_log_that_does_not_check_out_is_502(client: TestClient, fake_vault: FakeDiagnos) -> None:
+    """🇺🇸 What the vault relays was altered: upstream's fault. 🇧🇷 O cofre repassou algo alterado: 502."""
+    fake_vault.patients.raise_on_create = TrustError("the roster is not the one the log points at")
+
+    response = client.post("/v1/patients", json=_create_body())
+
+    assert response.status_code == 502
+    assert response.json()["error"]["code"] == "trust_error"
+
+
+def test_a_request_the_sdk_refuses_is_400_with_the_way_out(client: TestClient, fake_vault: FakeDiagnos) -> None:
+    """🇺🇸 `InputError` says what to change. 🇧🇷 `InputError` diz o que mudar."""
+    fake_vault.patients.raise_on_create = InputError("its exams live in 'sg1'")
+
+    response = client.post("/v1/patients", json=_create_body())
+
+    assert response.status_code == 400
+    assert response.json()["error"] == {"code": "invalid_input", "message": "its exams live in 'sg1'", "trace_id": None}
 
 
 def test_missing_group_key_is_403(client: TestClient, fake_vault: FakeDiagnos) -> None:

@@ -1,7 +1,7 @@
-"""🇺🇸 `diagnos groups` — the security groups this enrollment holds a DEK for, or the "none granted" message.
+"""🇺🇸 `diagnos groups` — the security groups this session holds a key for, or the "none granted" message.
 
-🇧🇷 `diagnos groups` — os security groups para os quais este enrollment tem
-uma DEK, ou a mensagem "nenhum concedido".
+🇧🇷 `diagnos groups` — os security groups para os quais esta sessão tem
+chave, ou a mensagem "nenhum concedido".
 """
 
 from __future__ import annotations

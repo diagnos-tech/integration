@@ -28,7 +28,15 @@ import json
 import pytest
 from rich.console import Console
 
-from diagnos import DocumentListItem, DocumentStream, ExamRecord, ExamSummary, PatientRecord, PatientSummary
+from diagnos import (
+    DocumentListItem,
+    DocumentStream,
+    ExamRecord,
+    ExamSummary,
+    FileMetadata,
+    PatientRecord,
+    PatientSummary,
+)
 from diagnos.cli.render.documents import (
     render_document_index,
     render_exam,
@@ -37,6 +45,7 @@ from diagnos.cli.render.documents import (
     report_text,
 )
 from diagnos.cli.render.drives import human_size, render_drive_node, render_drive_node_table
+from diagnos.models import DocumentLifecycle, DocumentReport
 
 from .conftest import DRIVE_NODE, EXAM, EXAM_INDEX, EXAM_ITEM, PATIENT, PATIENT_ITEM
 
@@ -64,9 +73,12 @@ def test_render_index_table_shows_every_flag() -> None:
     """
     stream = EXAM_INDEX.stream().model_dump()
     stream["pending_version_id"] = "v2"
-    stream["draft"] = {"rev": 1, "size": 9, "updated_at": "2099-01-01T00:00:00.000Z", "updated_by": "u"}
+    stream["draft"] = {"revision": 1, "size_bytes": 9, "updated_at": "2099-01-01T00:00:00.000Z", "updated_by": "u"}
     flagged = EXAM_INDEX.model_copy(
-        update={"is_archived": True, "is_deleted": True, "streams": {"data": DocumentStream.model_validate(stream)}}
+        update={
+            "lifecycle": DocumentLifecycle(is_archived=True, is_deleted=True),
+            "streams": {"data": DocumentStream.model_validate(stream)},
+        }
     )
     console = _console()
 
@@ -160,7 +172,7 @@ def test_render_patient_json_bypasses_rich_and_writes_to_stdout(capsys: pytest.C
     assert data["version_id"] == "v1"
 
 
-def test_render_patient_panel_shows_address_tags_source_and_sealed_identifiers() -> None:
+def test_render_patient_panel_shows_address_tags_source_and_identifier_names() -> None:
     """🇺🇸 Identifiers show by name only; address in one line; where the content came from.
 
     🇧🇷 Identificadores só pelo nome; endereço numa linha; de onde veio o conteúdo.
@@ -169,7 +181,7 @@ def test_render_patient_panel_shows_address_tags_source_and_sealed_identifiers()
         {
             "legal_name": "Jane Doe",
             "display_name": "Jane",
-            "identifiers": [{"name": "cpf", "value": "secret:v1:a:b:c"}],
+            "identifiers": [{"name": "cpf", "value": "123.456.789-00"}],
             "address": {"street": "Rua A", "number": "10", "city": "Recife", "postal_code": "50000", "country": "BR"},
         }
     )
@@ -178,8 +190,8 @@ def test_render_patient_panel_shows_address_tags_source_and_sealed_identifiers()
     render_patient(console, PATIENT.model_copy(update={"record": record, "draft_rev": 4}), json_output=False)
 
     text = _text(console)
-    assert "cpf (sealed · selado)" in text
-    assert "secret:v1" not in text
+    assert "cpf" in text
+    assert "123.456" not in text
     assert "Rua A, 10, Recife — 50000 BR" in text
     assert "oncology" in text
     assert "draft · rascunho (rev 4)" in text
@@ -219,12 +231,12 @@ def test_report_text_edge_cases() -> None:
 
 
 def test_render_exam_panel_fields() -> None:
-    """🇺🇸 Title, modality, patient and report status from clear `meta`.
+    """🇺🇸 Title, modality, patient and report status from the clear index.
 
     🇧🇷 Título, modalidade, paciente e status do laudo.
     """
     exam = EXAM.model_copy(
-        update={"index": EXAM_INDEX.model_copy(update={"meta": {"patient_id": "pat_1", "report_status": "published"}})}
+        update={"index": EXAM_INDEX.model_copy(update={"report": DocumentReport(status="published")})}
     )
     console = _console()
 
@@ -240,7 +252,7 @@ def test_table_cell_with_markup_like_content_is_printed_literally() -> None:
 
     🇧🇷 Uma célula de tabela com forma de markup `rich` imprime como está — toda célula passa por `plain()`.
     """
-    tricky = EXAM_INDEX.model_copy(update={"document_id": "[bold]exam_1[/bold]"})
+    tricky = EXAM_INDEX.model_copy(update={"exam_id": "[bold]exam_1[/bold]"})
     summary = ExamSummary(title="[red]CT[/red]")
     console = _console(300)
 
@@ -256,7 +268,7 @@ def test_panel_title_with_markup_like_id_is_printed_literally() -> None:
     """🇺🇸 Panel titles are escaped too. 🇧🇷 Títulos de painel também são escapados."""
     console = _console()
 
-    render_document_index(console, EXAM_INDEX.model_copy(update={"document_id": "[red]x[/red]"}), json_output=False)
+    render_document_index(console, EXAM_INDEX.model_copy(update={"exam_id": "[red]x[/red]"}), json_output=False)
 
     assert "exams [red]x[/red]" in _text(console)
 
@@ -303,9 +315,9 @@ def test_render_drive_node_table_json_bypasses_rich(capsys: pytest.CaptureFixtur
     class _FixedNameDrive:
         """🇺🇸 Decrypts every name to the same value. 🇧🇷 Decifra todo nome para o mesmo valor."""
 
-        def name_of(self, node: object) -> str:
+        def metadata_of(self, node: object) -> FileMetadata:
             """🇺🇸 Always `scan.dcm`. 🇧🇷 Sempre `scan.dcm`."""
-            return "scan.dcm"
+            return FileMetadata(name="scan.dcm")
 
     render_drive_node_table(_console(), drive=_FixedNameDrive(), nodes=[DRIVE_NODE], json_output=True, next_cursor="c2")
 
@@ -322,9 +334,9 @@ def test_render_drive_node_table_empty_shows_no_results() -> None:
     """
 
     class _NoOpDrive:
-        """🇺🇸 Never called — `render_drive_node_table` only invokes `name_of` per row, and there are none.
+        """🇺🇸 Never called — `render_drive_node_table` only invokes `metadata_of` per row, and there are none.
 
-        🇧🇷 Nunca chamado — `render_drive_node_table` só invoca `name_of` por linha, e não há nenhuma.
+        🇧🇷 Nunca chamado — `render_drive_node_table` só invoca `metadata_of` por linha, e não há nenhuma.
         """
 
     console = _console()
@@ -335,9 +347,9 @@ def test_render_drive_node_table_empty_shows_no_results() -> None:
 
 
 def test_render_drive_node_non_json_shows_the_decrypted_name() -> None:
-    """🇺🇸 `files get`'s panel: `drive.name_of(node)` decrypts the name shown alongside the sealed metadata.
+    """🇺🇸 `files get`'s panel: `drive.metadata_of(node)` decrypts the name shown alongside the sealed metadata.
 
-    🇧🇷 O painel do `files get`: `drive.name_of(node)` decifra o nome mostrado junto do metadado selado.
+    🇧🇷 O painel do `files get`: `drive.metadata_of(node)` decifra o nome mostrado junto do metadado selado.
     """
 
     class _FixedNameDrive:
@@ -346,8 +358,8 @@ def test_render_drive_node_non_json_shows_the_decrypted_name() -> None:
         🇧🇷 Sempre decifra para o mesmo nome — basta para esta única asserção.
         """
 
-        def name_of(self, node: object) -> str:
-            return "chest_ct.dcm"
+        def metadata_of(self, node: object) -> FileMetadata:
+            return FileMetadata(name="chest_ct.dcm", mime_type="application/dicom")
 
     console = _console()
 

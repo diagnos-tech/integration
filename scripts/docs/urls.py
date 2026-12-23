@@ -22,9 +22,9 @@ from .openapi import HTTP_METHODS
 
 
 def slugify(value: str) -> str:
-    """🇺🇸 `urls.ts`'s `slugify`: `EnrollmentDeniedError` → `enrollment-denied-error`; never empty.
+    """🇺🇸 `urls.ts`'s `slugify`: `CredentialRevokedError` → `credential-revoked-error`; never empty.
 
-    🇧🇷 O `slugify` de `urls.ts`: `EnrollmentDeniedError` → `enrollment-denied-error`; nunca vazio.
+    🇧🇷 O `slugify` de `urls.ts`: `CredentialRevokedError` → `credential-revoked-error`; nunca vazio.
     """
     slug = re.sub(r"([a-z0-9])([A-Z])", r"\1-\2", value).lower()
     slug = re.sub(r"[^a-z0-9]+", "-", slug).strip("-")

@@ -43,7 +43,6 @@ DEFAULT_PAGE_SIZE: Final[int] = 50
 STREAMS_BY_RESOURCE: Final[dict[ResourceKind, tuple[StreamName, ...]]] = {
     "patients": ("data", "file"),
     "exams": ("data",),
-    "templates": ("data",),
 }
 
 # 🇺🇸 The structured-record stream: the only one the SDK reads and writes (patients' `file` stream is
@@ -60,10 +59,6 @@ STAGE_PENDING_ATTEMPTS: Final[int] = 3
 STAGE_PENDING_BACKOFF_SECONDS: Final[float] = 1.5
 COMMIT_ATTEMPTS: Final[int] = 3
 COMMIT_BACKOFF_SECONDS: Final[float] = 0.5
-
-# 🇺🇸 SSE-C header names the vault lists in `upload.headers`/`client_headers` (see `_put_headers`).
-# 🇧🇷 Nomes de header de SSE-C que o cofre lista em `upload.headers`/`client_headers` (ver `_put_headers`).
-_SSE_C_HEADER_PREFIX: Final[str] = "x-amz-server-side-encryption-customer-"
 
 
 def coerce_record(model: type[RecordT], value: RecordT | Mapping[str, Any]) -> RecordT:
@@ -94,7 +89,7 @@ class OpenedDocument(Generic[RecordT, SummaryT]):
 
     index: DocumentIndex
     record: RecordT
-    summary: SummaryT | None
+    summary: SummaryT
     version_id: str | None
     draft_rev: int | None = None
 

@@ -40,10 +40,10 @@ _REPLACE: Final = "`diagnos login` (or DIAGNOS_TOKEN · ou DIAGNOS_TOKEN)"
 _HINTS: Final[dict[type[CredentialError], str]] = {
     CredentialSignatureError: (
         "🇺🇸 The signature did not verify (the vault checks both Ed25519 and ML-DSA-65): the token is not the one "
-        "registered for this key, or something (a proxy) changed the request. Store the token again with "
+        "registered for this key, or something (a proxy) changed the request or its host. Store the token again with "
         f"{_REPLACE}. "
         "🇧🇷 A assinatura não conferiu (o cofre confere Ed25519 e ML-DSA-65): o token não é o registrado para "
-        f"esta chave, ou algo (um proxy) alterou a requisição. Guarde o token de novo com {_REPLACE}."
+        f"esta chave, ou algo (um proxy) alterou a requisição ou o host dela. Guarde o token de novo com {_REPLACE}."
     ),
     CredentialReplayError: (
         "🇺🇸 The vault already saw this request's nonce: something resent it (a proxy or a retry outside the SDK). "

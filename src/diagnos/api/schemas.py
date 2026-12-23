@@ -66,7 +66,11 @@ class ExamCreateRequest(BaseModel):
 
     record: ExamRecord
     patient_id: str = Field(min_length=1)
-    security_group: str = Field(min_length=1)
+    security_group: str | None = Field(
+        default=None,
+        description="🇺🇸 Refuse unless the patient is in this group; an exam always lives in its patient's. "
+        "🇧🇷 Recusa se o paciente não for deste grupo; um exame sempre mora no do paciente dele.",
+    )
 
 
 class ExamUpdateRequest(BaseModel):
@@ -75,6 +79,10 @@ class ExamUpdateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     record: ExamRecord
+    revision: bool = Field(
+        default=False,
+        description="🇺🇸 Correct a published exam: it goes back to draft. 🇧🇷 Retifica um publicado: volta a rascunho.",
+    )
     expected_latest_version_id: str | None = Field(default=None, description=_EXPECT)
 
 
@@ -96,6 +104,7 @@ class FolderCreateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     name: str = Field(min_length=1, description="🇺🇸 Sealed before it leaves. 🇧🇷 Selado antes de sair.")
+    patient_id: str | None = Field(default=None, description="🇺🇸 A folder of this patient. 🇧🇷 Pasta deste paciente.")
     parent_id: str | None = Field(default=None, description="🇺🇸 Parent folder node id. 🇧🇷 Id da pasta-mãe.")
 
 
@@ -162,8 +171,6 @@ class SessionInfo(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     workspace_id: str
-    # 🇺🇸 `None` with a service account token (its identity is the key); set with the legacy `apikey-` token.
-    # 🇧🇷 `None` com um token de conta de serviço (a identidade é a chave); presente com o token `apikey-` legado.
-    account_id: str | None
+    key_id: str = Field(description="🇺🇸 The key an admin rotates or revokes. 🇧🇷 A chave que um admin gira ou revoga.")
     security_groups: list[str]
     client: ClientIdentityView

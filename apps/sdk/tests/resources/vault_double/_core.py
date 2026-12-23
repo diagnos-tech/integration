@@ -20,6 +20,7 @@ cofre.
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 import re
 from collections.abc import Callable
@@ -27,6 +28,8 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
+
+from diagnos.crypto.segments import SEGMENT_CIPHER_BYTES
 
 from ._documents import DOCUMENT_ROUTES, _DocumentsMixin, _Pending
 from ._nodes import NODE_ROUTES, _NodesMixin
@@ -56,7 +59,6 @@ class FakeVault(_DocumentsMixin, _NodesMixin, _StorageMixin):
         self._documents: dict[tuple[str, str], dict[str, Any]] = {}
         self._pending: dict[tuple[str, str, str], _Pending] = {}
         self._nodes: dict[str, dict[str, Any]] = {}
-        self._refs: dict[str, str] = {}
         self._multipart: dict[str, dict[str, Any]] = {}
         # 🇺🇸 The SSE-C key each stored object was written with (`None` = none), as R2 remembers its MD5.
         # 🇧🇷 A chave de SSE-C com que cada objeto foi gravado (`None` = nenhuma), como o R2 lembra o MD5.
@@ -66,13 +68,17 @@ class FakeVault(_DocumentsMixin, _NodesMixin, _StorageMixin):
         self._counter = 0
         self._clock = datetime(2026, 9, 1, tzinfo=UTC)
         self.single_threshold = 1_000_000
-        self.part_size = 32 * 1024 * 1024
-        # 🇺🇸 Whether the batch reservation opens multipart uploads itself (the vault does; older ones did not).
-        # 🇧🇷 Se a reserva do lote abre o multipart sozinha (o cofre abre; versões antigas não abriam).
-        self.inline_multipart = True
+        self.part_size = SEGMENT_CIPHER_BYTES
+        # 🇺🇸 Whether the reservation hands out the multipart permission itself, or leaves it to its own route.
+        # 🇧🇷 Se a reserva já entrega a permissão de abrir o multipart, ou a deixa para a rota própria.
+        self.inline_permission = True
+        # 🇺🇸 Each group's current generation, as the vault's own record says. 🇧🇷 A geração corrente de cada grupo.
+        self.group_generations: dict[str, int] = {}
         self.stage_calls = 0
         self.signed_part_batches: list[list[int]] = []
         self.aborted: list[str] = []
+        # 🇺🇸 Nodes whose object the vault will throw away at completion. 🇧🇷 Nós cujo objeto o cofre descartará.
+        self.reject_next: set[str] = set()
         # 🇺🇸 A test sets this to make the next N commits fail with a 503, as a flaky network would.
         # 🇧🇷 Um teste define isto para os próximos N commits falharem com 503, como uma rede instável.
         self.fail_next_commits = 0
@@ -81,6 +87,7 @@ class FakeVault(_DocumentsMixin, _NodesMixin, _StorageMixin):
         self.api_requests: list[httpx.Request] = []
         self.put_requests: list[httpx.Request] = []
         self.get_requests: list[httpx.Request] = []
+        self.multipart_requests: list[httpx.Request] = []
 
     def _next_id(self, prefix: str) -> str:
         """🇺🇸 A short, readable, unique-enough id for this process's lifetime.
@@ -100,12 +107,17 @@ class FakeVault(_DocumentsMixin, _NodesMixin, _StorageMixin):
 
     @staticmethod
     def security_context(resource: str, document_id: str, key_id: str) -> dict[str, str]:
-        """🇺🇸 The deterministic `security_context` of one object — a test can derive the same content key.
+        """🇺🇸 The deterministic `security_context` of one object — a test can derive the same keys.
 
-        🇧🇷 O `security_context` determinístico de um objeto — um teste consegue derivar a mesma chave de conteúdo.
+        🇧🇷 O `security_context` determinístico de um objeto — um teste consegue derivar as mesmas chaves.
         """
-        raw = f"ctx|{WORKSPACE_ID}|{resource}|{document_id}|{key_id}".encode()
+        raw = hashlib.sha256(f"ctx|{WORKSPACE_ID}|{resource}|{document_id}|{key_id}".encode()).digest()
         return {"value": base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii"), "kid": "ctx_k1"}
+
+    def require_generation(self, group: str, generation: object) -> None:
+        """🇺🇸 `409 StaleGroupGeneration` for a wrap under a retired key. 🇧🇷 `409` para embrulho sob chave aposentada."""
+        if generation != self.group_generations.get(group, 1):
+            raise _VaultRefusal("StaleGroupGeneration", "the group's key rotated", status=409)
 
     # -- httpx.MockTransport handlers ---------------------------------------
 

@@ -30,7 +30,7 @@ class ExamRecord(_Record):
     """
 
     _MISPLACED: ClassVar[dict[str, str]] = {
-        "patient_id": "clear metadata — pass patient_id=... to Exams.create · metadado em claro — passe patient_id=...",
+        "patient_id": "not a record field — pass patient_id=... to create · não é do registro — passe patient_id=...",
         "report": "the report is report_lexical (editor state) plus report_html · o laudo é report_lexical (estado do "
         "editor) mais report_html",
     }
@@ -44,9 +44,9 @@ class ExamRecord(_Record):
 
 
 class ExamSummary(BaseModel):
-    """🇺🇸 The plaintext of an exam's `encrypted_index`: title, modality and date, derived from the record.
+    """🇺🇸 The plaintext of an exam's `encrypted_summary`: title, modality and date, derived from the record.
 
-    🇧🇷 O texto claro do `encrypted_index` de um exame: título, modalidade e data, derivados do registro.
+    🇧🇷 O texto claro do `encrypted_summary` de um exame: título, modalidade e data, derivados do registro.
     """
 
     model_config = ConfigDict(frozen=True, extra="allow", hide_input_in_errors=True)

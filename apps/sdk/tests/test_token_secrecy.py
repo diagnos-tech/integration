@@ -23,33 +23,29 @@ import traceback
 
 import httpx
 import pytest
-from _token_vault import session_answer
-from _tokens import mint
+from _token_vault import SessionVault, failure
+from _trust_world import TrustWorld
 
 from diagnos import CredentialRevokedError, Diagnos, Settings
 from diagnos.crypto.encoding import b64url_encode
 from diagnos.transport.http import VaultTransport
-from diagnos.transport.service_token import DiagnosToken
 
 SEED = secrets.token_bytes(32)
-TEXT = mint("wsSecret", seed=SEED)
+WORLD = TrustWorld("wsSecret", seed=SEED)
+TEXT = WORLD.token_text
+VAULT = SessionVault(WORLD)
 
 
 def _secrets() -> list[str]:
-    """🇺🇸 The token, its body, and the seed in two spellings. 🇧🇷 O token, o corpo dele, e a semente em duas grafias."""
+    """🇺🇸 The token, two windows of it, and the seed in two spellings. 🇧🇷 O token, duas janelas dele, e a semente."""
     return [TEXT, TEXT[8:40], TEXT[40:72], SEED.hex(), b64url_encode(SEED)[:24]]
 
 
 def _handler(request: httpx.Request) -> httpx.Response:
-    """🇺🇸 `/time`, the session route, a revoked key elsewhere, and a lock that breaks. 🇧🇷 O cofre falso."""
-    if request.url.path == "/time":
-        return httpx.Response(200, json={"result": 1_760_000_000_000})
+    """🇺🇸 A session that opens, a revoked key elsewhere, and a lock that breaks. 🇧🇷 O cofre falso."""
     if request.url.path.endswith("/session/lock"):
         raise httpx.ConnectError("down", request=request)
-    if request.url.path.endswith("/session"):
-        return httpx.Response(201, json={"success": True, "result": session_answer(DiagnosToken.parse(TEXT))})
-    error = {"code": "CredentialKeyRevoked", "message": "revoked", "trace_id": "tr"}
-    return httpx.Response(401, json={"success": False, "errors": [error]})
+    return VAULT.handle(request) or failure("CredentialKeyRevoked", 401)
 
 
 def test_a_whole_session_logs_and_raises_nothing_of_the_token(caplog: pytest.LogCaptureFixture) -> None:

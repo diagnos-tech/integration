@@ -22,35 +22,37 @@ import secrets
 from typing import Any
 
 import pytest
-from _tokens import legacy_token, mint
+from _tokens import mint
 
 from diagnos import ConfigError, TokenError
+from diagnos.crypto.encoding import b64url_encode
 from diagnos.transport.service_token import DiagnosToken
 
 from conftest import VECTORS
 
-VECTOR = json.loads((VECTORS / "service-account-token-v1.json").read_text(encoding="utf-8"))
+VECTOR = json.loads((VECTORS / "sdk-token-v2.json").read_text(encoding="utf-8"))
 INVALID: list[dict[str, str]] = VECTOR["invalid_tokens"]
 
 
 def test_a_vector_token_exposes_its_identity_and_the_reference_public_keys() -> None:
-    """🇺🇸 Key id, workspace, identity and all four public keys equal the reference's.
+    """🇺🇸 Key id, workspace, identity, its digest and all four public keys equal the reference's.
 
-    🇧🇷 Id da chave, workspace, identidade e as quatro chaves públicas iguais às da referência.
+    🇧🇷 Id da chave, workspace, identidade, o digest dela e as quatro chaves públicas iguais às da referência.
     """
     for vector in VECTOR["vectors"]:
         token = DiagnosToken.parse(f"  {vector['token']}\n")
         assert (token.key_id, token.workspace_id) == (vector["key_id"], vector["workspace_id"])
         assert token.identity == vector["identity"]
+        assert token.identity_digest == vector["identity_digest"]
         assert token.public_keys == vector["public_keys"]
         assert token.source == "DIAGNOS_TOKEN"
 
 
 @pytest.mark.parametrize("case", INVALID, ids=[case["name"] for case in INVALID])
 def test_every_invalid_vector_is_refused_for_its_reason_before_any_network(case: dict[str, str]) -> None:
-    """🇺🇸 Same `reason` as the reference; a legacy `apikey-` says where it belongs instead.
+    """🇺🇸 Same `reason` as the reference, the token of the earlier version included.
 
-    🇧🇷 Mesmo `reason` da referência; um `apikey-` legado diz onde deveria estar.
+    🇧🇷 Mesmo `reason` da referência, o token da versão anterior inclusive.
     """
     with pytest.raises(TokenError) as caught:
         DiagnosToken.parse(case["token"], source="DIAGNOS_TOKEN")
@@ -59,8 +61,6 @@ def test_every_invalid_vector_is_refused_for_its_reason_before_any_network(case:
     assert isinstance(error, ConfigError)
     assert case["token"] not in str(error)
     assert str(error).startswith("DIAGNOS_TOKEN ")
-    if case["token"].startswith("apikey-"):
-        assert "DIAGNOS_API_TOKEN" in str(error)
 
 
 def test_a_cut_token_says_truncated_or_pasted_wrong_in_both_languages() -> None:
@@ -77,11 +77,11 @@ def test_a_cut_token_says_truncated_or_pasted_wrong_in_both_languages() -> None:
 
 
 def test_empty_and_foreign_texts_name_the_fix() -> None:
-    """🇺🇸 Empty, another secret, the legacy token: three different answers. 🇧🇷 Vazio, outro segredo, o legado."""
+    """🇺🇸 Empty, and other secrets: different answers. 🇧🇷 Vazio, e outros segredos: respostas diferentes."""
     for text, reason, advice in (
         ("   ", "empty", "is empty"),
-        ("ghp_" + secrets.token_hex(20), "prefix", "dgn_sk1_"),
-        (legacy_token(), "prefix", "DIAGNOS_API_TOKEN"),
+        ("ghp_" + secrets.token_hex(20), "prefix", "dgn_sk2_"),
+        ("dgn_sk1_" + secrets.token_hex(20), "prefix", "dgn_sk2_"),
     ):
         with pytest.raises(TokenError, match=advice) as caught:
             DiagnosToken.parse(text)
@@ -121,10 +121,8 @@ def test_the_seal_pair_is_a_copy_its_owner_wipes() -> None:
     vector = VECTOR["vectors"][0]
     token = DiagnosToken.parse(vector["token"])
     pair = token.keypair()
-    assert pair.public_keys_b64url() == {
-        "x25519": vector["public_keys"]["x25519"],
-        "mlkem768": vector["public_keys"]["ml_kem_768"],
-    }
+    assert b64url_encode(pair.x25519_public) == vector["public_keys"]["x25519"]
+    assert b64url_encode(pair.mlkem768_public) == vector["public_keys"]["ml_kem_768"]
     pair.zeroize()
     assert pair.is_wiped and not token.is_wiped
 
@@ -143,7 +141,7 @@ def _locals_hold(error: BaseException, secret: str) -> list[str]:
     return found
 
 
-@pytest.mark.parametrize("damage", ["cut", "swap", "legacy"])
+@pytest.mark.parametrize("damage", ["cut", "swap", "foreign"])
 def test_no_traceback_frame_keeps_the_text_of_a_rejected_token(damage: str) -> None:
     """🇺🇸 Whatever the failure, no SDK frame in the traceback holds the token text (or its seed half).
 

@@ -5,7 +5,6 @@
 
 from __future__ import annotations
 
-import re
 from collections.abc import Sequence
 from typing import Any, ClassVar, Literal
 
@@ -28,43 +27,41 @@ GenderIdentity = Literal[
 ]
 RaceIdentity = Literal["WHITE", "BLACK", "BROWN", "YELLOW", "INDIGENOUS", "NOT_DECLARED"]
 
-# 🇺🇸 `secret:v1:<salt>:<iv>:<payload>` — a value the vault sealed through its sensitive-data route.
-# 🇧🇷 `secret:v1:<salt>:<iv>:<payload>` — um valor que o cofre selou pela rota de dado sensível.
-_SEALED_SECRET = re.compile(r"^secret:v1:[^:]+:[^:]+:[^:]+$")
+DocumentCategory = Literal["national_id", "tax_id", "health_id", "drivers_license", "passport", "professional_registry"]
 
 
 class PersonalIdentifier(_Record):
-    """🇺🇸 An identity document (CPF, RG, passport…) whose `value` is sealed by the vault, not by this SDK.
+    """🇺🇸 An identity document (CPF, RG, passport…): a free label and its value, sealed with the rest of the record.
 
-    Opening one is audited server-side, which is why the value is
-    `secret:v1:…` sealed material rather than plain text. The external API
-    has no route to seal a new one yet: records read from the vault carry
-    them through untouched, and a caller-built record must already hold
-    sealed values. For a plain id from another system, use
+    The value is the document itself, in text: the whole record is encrypted
+    under the patient's key, which the vault never has, so there is no second
+    seal. It never goes into the summary. For an id from another system, use
     `PatientRecord.external_id`.
 
-    🇧🇷 Um documento de identidade (CPF, RG, passaporte…) cujo `value` é selado pelo cofre, não por este SDK.
+    🇧🇷 Um documento de identidade (CPF, RG, passaporte…): um rótulo livre e o valor, selado com o resto da ficha.
 
-    Abrir um é auditado no servidor, por isso o valor é material selado
-    `secret:v1:…` e não texto claro. A API externa ainda não tem rota para
-    selar um novo: registros lidos do cofre os carregam intactos, e um
-    registro montado por quem chama já precisa trazer valores selados. Para
-    um id simples de outro sistema, use `PatientRecord.external_id`.
+    O valor é o próprio documento, em texto: a ficha inteira é cifrada sob a
+    chave do paciente, que o cofre nunca tem, então não há segundo selo. Ele
+    nunca entra no resumo. Para um id de outro sistema, use
+    `PatientRecord.external_id`.
     """
 
     name: str = Field(min_length=1)
-    value: str
+    value: str = Field(min_length=1)
+    category: DocumentCategory | None = None
+    """🇺🇸 The document's role, whatever its local name. 🇧🇷 O papel do documento, qualquer que seja a sigla."""
+    country: str | None = None
+    """🇺🇸 Issuing country, ISO 3166-1 alpha-2. 🇧🇷 País emissor, ISO 3166-1 alfa-2."""
 
     @field_validator("value")
     @classmethod
-    def _value_is_sealed(cls, value: str, info: ValidationInfo) -> str:
-        """🇺🇸 Refuses a plain-text identifier. 🇧🇷 Recusa um identificador em texto claro."""
-        if _from_vault(info) or _SEALED_SECRET.match(value):
+    def _value_is_the_document(cls, value: str, info: ValidationInfo) -> str:
+        """🇺🇸 Refuses the retired `secret:v1:` seal. 🇧🇷 Recusa o selo `secret:v1:`, aposentado."""
+        if _from_vault(info) or not value.startswith("secret:v1:"):
             return value
         raise ValueError(
-            "identifiers[].value must be vault-sealed material ('secret:v1:…'); plain-text identity documents "
-            "are never stored — use external_id for a plain id · identifiers[].value precisa ser material selado "
-            "pelo cofre ('secret:v1:…'); documento de identidade em texto claro nunca é gravado — use external_id"
+            "identifiers[].value is the document itself, in text; the 'secret:v1:' seal no longer exists · "
+            "identifiers[].value é o próprio documento, em texto; o selo 'secret:v1:' não existe mais"
         )
 
 
@@ -122,17 +119,17 @@ class PatientRecord(_Record):
 
 
 class PatientSummary(BaseModel):
-    """🇺🇸 The plaintext of a patient's `encrypted_index`: what a list shows without opening any version.
+    """🇺🇸 The plaintext of a patient's `encrypted_summary`: what a list shows without opening any version.
 
     The SDK derives it from the record on every write (plus `tags`, which
-    are not a record field); it never carries identity documents, because
-    opening the summary is not audited.
+    are not a record field): what a list shows and what the advanced search
+    filters by. It never carries identity documents, contact or address.
 
-    🇧🇷 O texto claro do `encrypted_index` de um paciente: o que uma lista mostra sem abrir nenhuma versão.
+    🇧🇷 O texto claro do `encrypted_summary` de um paciente: o que uma lista mostra sem abrir nenhuma versão.
 
     O SDK o deriva do registro a cada gravação (mais `tags`, que não são
-    campo do registro); ele nunca carrega documento de identidade, porque
-    abrir o resumo não é auditado.
+    campo do registro): o que uma lista mostra e o que a busca avançada
+    filtra. Ele nunca carrega documento de identidade, contato nem endereço.
     """
 
     model_config = ConfigDict(frozen=True, extra="allow", hide_input_in_errors=True)
@@ -141,6 +138,9 @@ class PatientSummary(BaseModel):
     legal_name: str | None = None
     external_id: str | None = None
     birth_date: str | None = None
+    biological_sex: str | None = None
+    gender_identity: str | None = None
+    race_identity: str | None = None
     tags: list[str] = Field(default_factory=list)
 
     @classmethod
@@ -151,5 +151,8 @@ class PatientSummary(BaseModel):
             legal_name=record.legal_name,
             external_id=record.external_id,
             birth_date=record.birth_date,
+            biological_sex=record.biological_sex,
+            gender_identity=record.gender_identity,
+            race_identity=record.race_identity,
             tags=list(tags),
         )

@@ -23,12 +23,13 @@ from typing import Any
 import httpx
 import pytest
 
+from diagnos._client_identity import resolve_identity
 from diagnos.models import PatientRecord, PatientSummary
 from diagnos.resources._documents import VersionedDocuments
+from diagnos.resources._key_chain import KeyChain
 from diagnos.resources.drives import Drives
 from diagnos.session.keyring import Keyring
 from diagnos.transport.http import VaultTransport
-from diagnos.transport.token import ServiceAccountToken
 
 from vault_double import VAULT_URL, WORKSPACE_ID, Harness, harness  # noqa: F401 — `harness` is a fixture
 
@@ -57,32 +58,30 @@ class _LazySession:
 def _wire(h: Harness) -> tuple[_LazySession, VersionedDocuments[PatientRecord, PatientSummary], Drives]:
     """🇺🇸 A transport that signs only once the session unlocked. 🇧🇷 Um transporte que só assina depois do unlock."""
     lazy = _LazySession(h.keyring)
-    token = ServiceAccountToken(
-        raw="apikey-test", key_id="key_1", account_id="acc_1", workspace_id=WORKSPACE_ID, name="svc@ws_1"
-    )
     transport = VaultTransport(
         h.settings,
-        token,
+        resolve_identity(h.settings),
         session_keys=lambda: h.keyring.session if lazy.unlocked else None,
         client=httpx.Client(transport=httpx.MockTransport(h.vault.handle_api), base_url=VAULT_URL),
         storage_client=httpx.Client(transport=httpx.MockTransport(h.vault.handle_storage)),
         sleep=lambda _seconds: None,
     )
+    keys = KeyChain(transport, lazy.keyring_provider, workspace_id=WORKSPACE_ID)
     documents = VersionedDocuments(
         transport,
-        lazy.keyring_provider,
+        keys,
         h.entropy,
-        workspace_id=WORKSPACE_ID,
         resource="patients",
         record_model=PatientRecord,
         summary_model=PatientSummary,
     )
-    return lazy, documents, Drives(transport, lazy.keyring_provider, h.entropy, workspace_id=WORKSPACE_ID)
+    return lazy, documents, Drives(transport, keys, h.entropy)
 
 
 _Call = Callable[[VersionedDocuments[PatientRecord, PatientSummary], Drives, dict[str, Any]], object]
 CALLS: dict[str, _Call] = {
     "documents.list": lambda docs, drives, ids: docs.list(),
+    "documents.get_index": lambda docs, drives, ids: docs.get_index(ids["document"]),
     "documents.read": lambda docs, drives, ids: docs.read(ids["document"]),
     "documents.update": lambda docs, drives, ids: docs.update(
         ids["document"], PatientRecord(legal_name="B", display_name="B"), summary=lambda current: PatientSummary()
@@ -99,7 +98,7 @@ def test_a_locked_client_unlocks_on_its_first_call(harness: Harness, name: str) 
     """🇺🇸 No `SessionExpiredError`: the call unlocks first. 🇧🇷 Sem `SessionExpiredError`: desbloqueia antes."""
     lazy, documents, drives = _wire(harness)
     record = PatientRecord(legal_name="A", display_name="A")
-    document = documents.create(record, security_group="sg1", summary=PatientSummary.of(record, []))
+    document = harness.patients().create(record, security_group="sg1")
     node = drives.drive("sg1").upload(b"bytes", name="a.txt")
     lazy.lock()
 

@@ -27,7 +27,7 @@ def test_logout_deletes_the_token_from_the_keyring(runner: CliRunner, monkeypatc
     assert "Token removed from" in first.output and "keyring.backends.macOS.Platform" in first.output
     assert backend.items == {}
     second = runner.invoke(typer_app, ["--json", "logout"])
-    assert json.loads(second.output) == {"removed_from": [], "agent_stopped": False, "diagnos_token_still_set": False}
+    assert json.loads(second.output) == {"removed_from": [], "diagnos_token_still_set": False}
 
 
 def test_logout_names_a_diagnos_token_it_cannot_clear(runner: CliRunner, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -47,7 +47,7 @@ def test_whoami_shows_identity_source_and_groups(runner: CliRunner, patched_buil
     result = runner.invoke(typer_app, ["whoami"])
     assert result.exit_code == 0
     assert patched_build_client.identity in result.output
-    assert "hybrid — keyring" in result.output and "sg_oncology" in result.output
+    assert "keyring" in result.output and "sg_oncology" in result.output
     data = json.loads(runner.invoke(typer_app, ["--json", "whoami"]).output)
     assert (data["workspace_id"], data["security_groups"], data["session_expires_at"]) == (
         "ws_1",

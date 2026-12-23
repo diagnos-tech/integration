@@ -16,7 +16,6 @@ from __future__ import annotations
 from typing import Final
 
 SDK: Final[dict[str, tuple[str, ...]]] = {
-    "._client_identity": ("LegacyTokenWarning",),
     "._whoami": ("Whoami",),
     ".client": ("Diagnos",),
     ".crypto.secure": ("MemoryLockWarning", "memory_status"),
@@ -35,8 +34,7 @@ SDK: Final[dict[str, tuple[str, ...]]] = {
         "CryptoError",
         "DiagnosError",
         "DiagnosPermissionError",
-        "EnrollmentDeniedError",
-        "EnrollmentExpiredError",
+        "InputError",
         "NotFoundError",
         "ProtocolError",
         "QuotaError",
@@ -45,6 +43,7 @@ SDK: Final[dict[str, tuple[str, ...]]] = {
         "SessionExpiredError",
         "TokenError",
         "TokenStoreError",
+        "TrustError",
         "ValidationError",
         "VaultError",
         "WorkspaceMismatchError",
@@ -60,6 +59,7 @@ SDK: Final[dict[str, tuple[str, ...]]] = {
         "ExamListItem",
         "ExamRecord",
         "ExamSummary",
+        "FileMetadata",
         "Page",
         "Patient",
         "PatientAddress",
@@ -71,7 +71,6 @@ SDK: Final[dict[str, tuple[str, ...]]] = {
     ".resources.drives": ("Drive", "Drives", "UploadSource"),
     ".resources.exams": ("Exams",),
     ".resources.patients": ("Patients",),
-    ".session.enrollment": ("EnrollmentPrompt",),
     ".token_store": ("forget_token", "save_token"),
     ".session.keyring": ("GroupKeyUnavailable",),
     ".transport.config": ("Settings",),

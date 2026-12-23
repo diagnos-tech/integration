@@ -14,14 +14,17 @@ bytes selados de um nó já reservado chegam ao armazenamento.
 from __future__ import annotations
 
 import builtins
+from collections.abc import Iterator
 from typing import Any
 
-from diagnos.crypto import SecretBox, derive_content_key, derive_sse_c_key, encrypt_stream, sse_c_headers
+from diagnos.crypto import SecretBox, encrypt_segment, segment_count
+from diagnos.crypto.segments import SEGMENT_CIPHER_BYTES
 from diagnos.errors import ConflictError, ProtocolError
-from diagnos.models import DriveNode, StagedNode
+from diagnos.models import DriveNode, MultipartCreate, StagedNode
+from diagnos.resources._key_chain import segment
 
 from ._base import _NodesBase
-from ._support import MAX_IDS_PER_COMPLETE_CALL, MAX_PARTS_PER_SIGN_REQUEST, _group_into_parts, _PreparedUpload
+from ._support import MAX_IDS_PER_COMPLETE_CALL, MAX_PARTS_PER_SIGN_REQUEST, _PreparedUpload, _segments
 
 
 class _Transfer(_NodesBase):
@@ -30,29 +33,38 @@ class _Transfer(_NodesBase):
     🇧🇷 Manda o corpo selado de um nó reservado ao armazenamento, único ou multipart.
     """
 
-    def _keys(self, node: StagedNode, upload: _PreparedUpload) -> tuple[SecretBox, dict[str, str]]:
-        """🇺🇸 The content key and the SSE-C headers for one staged node.
+    def _sealed_segments(
+        self, node: StagedNode, upload: _PreparedUpload, file_key: SecretBox
+    ) -> tuple[Iterator[bytes], dict[str, str]]:
+        """🇺🇸 The file's sealed segments, one at a time, and the SSE-C headers of its object.
 
-        🇧🇷 A chave de conteúdo e os headers de SSE-C de um nó reservado.
+        🇧🇷 Os segmentos selados do arquivo, um por vez, e os headers de SSE-C do objeto dele.
         """
         context = node.security_context.value
-        content_key = derive_content_key(upload.dek, node.version_id, context)
-        return content_key, sse_c_headers(derive_sse_c_key(upload.dek, node.version_id, context))
+        stream_key, ad, sse = self._object_keys(file_key, node.node_id, node.version_id, context)
+        count = segment_count(upload.plaintext.size)
 
-    def _put_single(self, node: StagedNode, upload: _PreparedUpload) -> None:
-        """🇺🇸 Seals the whole file and sends it in one signed `PUT` (≤ 64 MiB), with the SSE-C headers.
+        def sealed() -> Iterator[bytes]:
+            """🇺🇸 Reads and seals on demand. 🇧🇷 Lê e sela sob demanda."""
+            with upload.plaintext.open() as handle:
+                for index, plaintext in enumerate(_segments(handle, count)):
+                    yield encrypt_segment(stream_key, ad, plaintext, index, count)
 
-        🇧🇷 Sela o arquivo inteiro e o manda num `PUT` assinado (≤ 64 MiB), com os headers de SSE-C.
+        return sealed(), sse
+
+    def _put_single(self, node: StagedNode, upload: _PreparedUpload, file_key: SecretBox) -> None:
+        """🇺🇸 Seals the whole file and sends it in one signed `PUT`, with the SSE-C headers.
+
+        🇧🇷 Sela o arquivo inteiro e o manda num `PUT` assinado, com os headers de SSE-C.
         """
         if node.upload is None:
             raise ProtocolError(
                 f"🇺🇸 single-mode node {node.node_id!r} came without an upload URL. "
                 f"🇧🇷 o nó single {node.node_id!r} veio sem URL de upload."
             )
-        content_key, sse = self._keys(node, upload)
-        with upload.plaintext.open() as handle:
-            body = b"".join(encrypt_stream(content_key, handle))
-        headers = {str(k): str(v) for k, v in (node.upload.get("headers") or {}).items()}
+        segments, sse = self._sealed_segments(node, upload, file_key)
+        body = b"".join(segments)
+        headers = {str(k).lower(): str(v) for k, v in (node.upload.get("headers") or {}).items()}
         declared = headers.get("content-length")
         if len(body) != upload.encrypted_bytes or (declared is not None and int(declared) != len(body)):
             raise ProtocolError(
@@ -63,49 +75,61 @@ class _Transfer(_NodesBase):
 
     def _sign_parts(self, node_id: str, part_numbers: builtins.list[int]) -> dict[int, str]:
         """🇺🇸 `POST /nodes/{id}/multipart/parts` for up to 200 part numbers. 🇧🇷 Assina até 200 partes."""
-        result = self._transport.post(f"{self._base}/{node_id}/multipart/parts", json={"part_numbers": part_numbers})
+        path = f"{self._base}/{segment(node_id)}/multipart/parts"
+        result = self._transport.post(path, json={"part_numbers": part_numbers})
         return {int(part["part_number"]): str(part["url"]) for part in result["parts"]}
 
-    def _put_multipart(self, node: StagedNode, upload: _PreparedUpload) -> DriveNode:
-        """🇺🇸 Streams the sealed body up in parts, signing URLs in waves, then completes; aborts on failure.
+    def _open_multipart(self, node: StagedNode, sse: dict[str, str]) -> None:
+        """🇺🇸 Opens the upload at storage with the vault's one-off permission, then registers its id.
 
-        The reservation usually opens the multipart upload already
-        (`upload_id`); only when it did not does the SDK call the recovery
-        route. Parts are signed in waves as the upload advances, so a long
-        upload never uses a URL signed long before. On any failure the
-        upload is aborted, so the vault releases the reserved bytes at once.
-
-        🇧🇷 Sobe o corpo selado por partes, assinando URLs em ondas, depois conclui; aborta em caso de falha.
-
-        A reserva em geral já abre o upload multipart (`upload_id`); só
-        quando não abriu o SDK chama a rota de recuperação. As partes são
-        assinadas em ondas conforme o upload avança, então um upload longo
-        nunca usa uma URL assinada muito antes. Em qualquer falha o upload é
-        abortado, para o cofre liberar os bytes reservados na hora.
+        🇧🇷 Abre o upload no armazenamento com a permissão avulsa do cofre, depois registra o id dele.
         """
-        part_size = node.part_size
-        if node.upload_id is None or part_size is None:
-            started = self._transport.post(f"{self._base}/{node.node_id}/multipart")
-            part_size = int(started["part_size"])
-        part_count = -(-upload.encrypted_bytes // part_size)
-        content_key, sse = self._keys(node, upload)
+        path = f"{self._base}/{segment(node.node_id)}/multipart"
+        permission = node.create
+        if permission is None:
+            permission = MultipartCreate.model_validate(self._transport.post(f"{path}/credential")["create"])
+        upload_id = self._transport.open_multipart(permission, sse)
+        self._transport.post(path, json={"upload_id": upload_id})
+
+    def _put_multipart(self, node: StagedNode, upload: _PreparedUpload, file_key: SecretBox) -> DriveNode:
+        """🇺🇸 Sends one sealed segment per part, signing URLs in waves, then completes; aborts on failure.
+
+        Parts are signed in waves as the upload advances, so a long upload
+        never uses a URL signed long before. On any failure the upload is
+        aborted, so the vault releases the reserved bytes at once.
+
+        🇧🇷 Manda um segmento selado por parte, assinando URLs em ondas, depois conclui; aborta em caso de falha.
+
+        As partes são assinadas em ondas conforme o upload avança, então um
+        upload longo nunca usa uma URL assinada muito antes. Em qualquer falha
+        o upload é abortado, para o cofre liberar os bytes reservados na hora.
+        """
+        part_count = segment_count(upload.plaintext.size)
+        if node.part_size != SEGMENT_CIPHER_BYTES or node.part_count != part_count:
+            raise ProtocolError(
+                f"🇺🇸 the vault planned {node.part_count} parts of {node.part_size} bytes; the file has {part_count} of "
+                f"{SEGMENT_CIPHER_BYTES}. 🇧🇷 o cofre planejou {node.part_count} partes de {node.part_size} bytes; o "
+                f"arquivo tem {part_count} de {SEGMENT_CIPHER_BYTES}."
+            )
+        segments, sse = self._sealed_segments(node, upload, file_key)
         try:
+            if node.upload_id is None:
+                self._open_multipart(node, sse)
             urls: dict[int, str] = {}
             parts: builtins.list[dict[str, Any]] = []
-            with upload.plaintext.open() as handle:
-                for part_number, chunk in _group_into_parts(encrypt_stream(content_key, handle), part_size):
-                    if part_number not in urls:
-                        wave = list(range(part_number, min(part_number + MAX_PARTS_PER_SIGN_REQUEST, part_count + 1)))
-                        urls.update(self._sign_parts(node.node_id, wave or [part_number]))
-                    etag = self._transport.upload_bytes(urls[part_number], chunk, sse)
-                    if not etag:
-                        raise ProtocolError(
-                            f"🇺🇸 storage returned no ETag for part {part_number}. "
-                            f"🇧🇷 o armazenamento não devolveu ETag para a parte {part_number}."
-                        )
-                    parts.append({"part_number": part_number, "etag": etag})
-            result = self._transport.post(f"{self._base}/{node.node_id}/multipart/complete", json={"parts": parts})
-            return DriveNode.model_validate(result["node"])
+            for part_number, sealed in enumerate(segments, start=1):
+                if part_number not in urls:
+                    last = min(part_number + MAX_PARTS_PER_SIGN_REQUEST - 1, part_count)
+                    urls = self._sign_parts(node.node_id, list(range(part_number, last + 1)))
+                etag = self._transport.upload_bytes(urls[part_number], sealed, sse)
+                if not etag:
+                    raise ProtocolError(
+                        f"🇺🇸 storage returned no ETag for part {part_number}. "
+                        f"🇧🇷 o armazenamento não devolveu ETag para a parte {part_number}."
+                    )
+                parts.append({"part_number": part_number, "etag": etag})
+            path = f"{self._base}/{segment(node.node_id)}/multipart/complete"
+            return DriveNode.model_validate(self._transport.post(path, json={"parts": parts})["node"])
         except Exception:
             self._abort(node.node_id)
             raise
@@ -116,26 +140,32 @@ class _Transfer(_NodesBase):
         🇧🇷 `POST /nodes/{id}/multipart/abort` best-effort; a varredura do cofre cobre um abort perdido.
         """
         try:
-            self._transport.post(f"{self._base}/{node_id}/multipart/abort")
+            self._transport.post(f"{self._base}/{segment(node_id)}/multipart/abort")
         except Exception:  # noqa: BLE001, S110 — the original failure is the one worth raising
             pass
 
     def _complete_singles(self, node_ids: builtins.list[str]) -> dict[str, DriveNode]:
-        """🇺🇸 `POST /nodes/uploads/complete` in calls of up to 200; a `missing` id means the `PUT` never landed.
+        """🇺🇸 `POST /nodes/uploads/complete` in calls of up to 200; anything not confirmed is an error.
 
-        🇧🇷 `POST /nodes/uploads/complete` em chamadas de até 200; um id em `missing` significa que o `PUT` não chegou.
+        `missing` means the `PUT` never landed; `rejected`, that the object
+        had another size and was thrown away.
+
+        🇧🇷 `POST /nodes/uploads/complete` em chamadas de até 200; o que não foi confirmado é erro.
+
+        `missing` significa que o `PUT` não chegou; `rejected`, que o objeto
+        tinha outro tamanho e foi descartado.
         """
         ready: dict[str, DriveNode] = {}
         for start in range(0, len(node_ids), MAX_IDS_PER_COMPLETE_CALL):
             chunk = node_ids[start : start + MAX_IDS_PER_COMPLETE_CALL]
             result = self._transport.post(f"{self._base}/uploads/complete", json={"node_ids": chunk})
-            missing = result.get("missing") or []
-            if missing:
+            lost = [*(result.get("missing") or []), *(result.get("rejected") or [])]
+            if lost:
                 raise ConflictError(
                     code="UploadIncomplete",
                     message=(
-                        f"🇺🇸 storage has no object for node(s) {missing!r} — upload them again. "
-                        f"🇧🇷 o armazenamento não tem objeto para o(s) nó(s) {missing!r} — suba de novo."
+                        f"🇺🇸 storage did not keep the object of node(s) {lost!r} — upload them again. "
+                        f"🇧🇷 o armazenamento não ficou com o objeto do(s) nó(s) {lost!r} — suba de novo."
                     ),
                     status=409,
                 )

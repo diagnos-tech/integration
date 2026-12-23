@@ -63,25 +63,10 @@ def test_app_accepts_json_after_the_subcommand(
     assert "pat_1" in json.dumps(json.loads(capsys.readouterr().out)["items"])
 
 
-def test_app_returns_the_agents_exit_code_without_running_here(monkeypatch: pytest.MonkeyPatch) -> None:
-    """🇺🇸 When the agent ran the command, its exit code is final — nothing runs a second time in this process.
-
-    🇧🇷 Quando o agente rodou o comando, o código de saída dele é o final — nada roda de novo neste processo.
-    """
-    seen: list[list[str]] = []
-    monkeypatch.setattr(sys, "argv", ["diagnos", "groups", "--json"])
-    monkeypatch.setattr(main, "dispatch", lambda argv: seen.append(argv) or 7)
-    monkeypatch.setattr(main, "run", lambda argv: pytest.fail("ran in-process · rodou no processo"))
-    with pytest.raises(SystemExit) as exited:
-        main.app()
-    assert exited.value.code == 7
-    assert seen == [["--json", "groups"]]
-
-
 def test_run_reports_usage_errors_as_exit_code_2(capsys: pytest.CaptureFixture[str]) -> None:
-    """🇺🇸 `run` turns Click's own `SystemExit` into a return value, so the agent can relay it.
+    """🇺🇸 `run` turns Click's own `SystemExit` into a return value.
 
-    🇧🇷 O `run` transforma o `SystemExit` do próprio Click num valor de retorno, para o agente repassá-lo.
+    🇧🇷 O `run` transforma o `SystemExit` do próprio Click num valor de retorno.
     """
     assert main.run(["no-such-command"]) == 2
     assert "No such command" in capsys.readouterr().err

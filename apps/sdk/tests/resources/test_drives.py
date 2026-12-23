@@ -1,13 +1,13 @@
 """🇺🇸 `Drives`/`Drive` against the `/nodes` double: keys, single and multipart upload, SSE-C, folders, download.
 
 Every assertion about bytes re-derives the keys independently (the node's
-wrapped DEK, the content key, the SSE-C sister) and opens what the double
+wrapped key, the stream key, the SSE-C sister) and opens what the double
 stored — the same way the web app or the vault's processor would.
 
 🇧🇷 `Drives`/`Drive` contra o duplo de `/nodes`: chaves, upload único e multipart, SSE-C, pastas, download.
 
-Toda asserção sobre bytes rederiva as chaves de forma independente (a DEK
-embrulhada do nó, a chave de conteúdo, a irmã de SSE-C) e abre o que o duplo
+Toda asserção sobre bytes rederiva as chaves de forma independente (a chave
+embrulhada do nó, a do stream, a irmã de SSE-C) e abre o que o duplo
 guardou — do mesmo jeito que o app web ou o processador do cofre fariam.
 """
 
@@ -20,21 +20,12 @@ from pathlib import Path
 import httpx
 import pytest
 
-from diagnos.crypto import (
-    NODE_DEK_INFO,
-    NODE_NAME_INFO,
-    SecretBox,
-    decrypt_bytes,
-    decrypt_content,
-    derive_content_key,
-    derive_sse_c_key,
-    encrypted_size,
-    sse_c_headers,
-    unwrap_key,
-)
-from diagnos.errors import ConflictError, CryptoError, NotFoundError, ProtocolError, VaultError
+from diagnos.crypto import SecretBox, decrypt_object, labels, object_size, open_json, sse_c_headers, unwrap_key
+from diagnos.crypto.segments import SEGMENT_BYTES
+from diagnos.errors import ConflictError, CryptoError, InputError, NotFoundError, ProtocolError, VaultError
 from diagnos.models import DriveNode
 from diagnos.resources.drives import Drive, Drives, UploadSource
+from diagnos.resources.drives._nodes import _transfer
 
 from vault_double import WORKSPACE_ID, Harness, harness  # noqa: F401 — `harness` is a fixture
 
@@ -43,7 +34,7 @@ _NODES = f"/api/external/v1/workspaces/{WORKSPACE_ID}/nodes"
 
 def _drives(h: Harness) -> Drives:
     """🇺🇸 `vault.drives` wired to `h`. 🇧🇷 `vault.drives` conectado a `h`."""
-    return Drives(h.transport, h.keyring_provider, h.entropy, workspace_id=WORKSPACE_ID)
+    return h.drives()
 
 
 def _drive(h: Harness, group: str = "sg1") -> Drive:
@@ -51,10 +42,18 @@ def _drive(h: Harness, group: str = "sg1") -> Drive:
     return _drives(h).drive(group)
 
 
-def _dek(h: Harness, node: DriveNode) -> SecretBox:
-    """🇺🇸 The node's DEK, unwrapped without the SDK's drive code. 🇧🇷 A DEK do nó, aberta sem o código de drive."""
-    group_key = h.keyring.group_key(node.security_group_id)
-    return unwrap_key(group_key, node.encrypted_keys[node.security_group_id], NODE_DEK_INFO)
+def _file_key(h: Harness, node: DriveNode) -> SecretBox:
+    """🇺🇸 A group node's key, unwrapped without the SDK's drive code. 🇧🇷 A chave do nó, aberta sem o código de drive."""
+    group = node.security_group_id
+    assert node.key_generation is not None
+    place = labels.group_file_key(WORKSPACE_ID, group, node.node_id, node.key_generation, _context(h, node.node_id))
+    return unwrap_key(h.keyring.group_key(group).key, place, node.wrapped_file_key)
+
+
+def _exam(h: Harness, group: str = "sg1") -> tuple[str, str]:
+    """🇺🇸 A fresh patient and an exam of theirs. 🇧🇷 Um paciente novo e um exame dele."""
+    patient = h.patients().create({"legal_name": "Jane Doe", "display_name": "Jane"}, security_group=group)
+    return patient.id, h.exams().create({"title": "CT"}, patient_id=patient.id).id
 
 
 def _context(h: Harness, node_id: str) -> str:
@@ -75,21 +74,22 @@ def _stage_bodies(h: Harness) -> list[dict[str, object]]:
 
 
 def test_single_upload_seals_a_per_node_key_the_web_app_can_open(harness: Harness) -> None:  # noqa: F811
-    """🇺🇸 Own DEK wrapped for the group, name under it, body under the content key (node id + context).
+    """🇺🇸 Own key wrapped for the group, name and type under it, body in segments under the stream key.
 
-    🇧🇷 DEK própria embrulhada para o grupo, nome sob ela, corpo sob a chave de conteúdo (id do nó + contexto).
+    🇧🇷 Chave própria embrulhada para o grupo, nome e tipo sob ela, corpo em segmentos sob a chave do stream.
     """
     plaintext = b"DICM" * 100
 
     node = _drive(harness).upload(plaintext, name="IM-0001.dcm")
 
-    assert (node.status, node.mode, node.kind) == ("ready", "single", "file")
-    assert node.mime_type == "application/dicom"
-    assert node.declared_size == node.size == encrypted_size(len(plaintext))
-    dek = _dek(harness, node)
-    assert decrypt_content(dek, node.encrypted_name, NODE_NAME_INFO) == b"IM-0001.dcm"
+    assert (node.status, node.kind) == ("ready", "file")
+    assert node.size == object_size(len(plaintext))
+    key, context = _file_key(harness, node), _context(harness, node.node_id)
+    sealed_name = open_json(key, labels.file_metadata(WORKSPACE_ID, node.node_id, context), node.encrypted_metadata)
+    assert json.loads(sealed_name) == {"name": "IM-0001.dcm", "mime_type": "application/dicom"}
     stored = harness.vault._objects[harness.vault.node_url(node.node_id)]  # noqa: SLF001
-    assert decrypt_bytes(derive_content_key(dek, node.node_id, _context(harness, node.node_id)), stored) == plaintext
+    place = labels.file_content(WORKSPACE_ID, node.node_id, node.node_id, context)
+    assert b"".join(decrypt_object(place.key(key), place.ad(), [stored], len(stored))) == plaintext
 
 
 def test_single_put_carries_the_signed_size_and_the_sse_c_sister_key(harness: Harness) -> None:  # noqa: F811
@@ -100,27 +100,74 @@ def test_single_put_carries_the_signed_size_and_the_sse_c_sister_key(harness: Ha
     node = _drive(harness).upload(b"x" * 10, name="a.txt")
 
     put = harness.vault.put_requests[-1]
-    expected = sse_c_headers(derive_sse_c_key(_dek(harness, node), node.node_id, _context(harness, node.node_id)))
+    expected = sse_c_headers(labels.file_sse_c(_file_key(harness, node), WORKSPACE_ID, node.node_id, node.node_id))
     assert put.headers["content-length"] == str(len(put.content))
     for name, value in expected.items():
         assert put.headers[name] == value
 
 
-def test_stage_body_is_what_the_vault_validates(harness: Harness) -> None:  # noqa: F811
-    """🇺🇸 Group in the body, one entry per file with a stable `client_ref`, sealed name and wrapped key.
+def test_an_exams_file_names_its_kind_and_lives_under_the_patients_key(harness: Harness) -> None:  # noqa: F811
+    """🇺🇸 The exam's patient goes along, `file_kind` says what it is, and no group generation is sent.
 
-    🇧🇷 Grupo no corpo, uma entrada por arquivo com `client_ref` estável, nome selado e chave embrulhada.
+    🇧🇷 O paciente do exame vai junto, `file_kind` diz o que é, e nenhuma geração de grupo é mandada.
     """
-    _drive(harness).upload(b"abc", name="note.pdf", exam_id="exam_1")
+    patient_id, exam_id = _exam(harness)
+    drive = _drive(harness)
+    pdf = drive.upload(b"abc", name="note.pdf", exam_id=exam_id)
+    scan = drive.upload(b"DICM", name="IM-1.dcm", exam_id=exam_id)
 
-    (body,) = _stage_bodies(harness)
+    (body, dicom_body) = _stage_bodies(harness)
     (entry,) = body["files"]  # type: ignore[misc]
-    assert body["security_group_id"] == "sg1"
-    assert body["exam_id"] == "exam_1"
-    assert set(entry) == {"client_ref", "encrypted_name", "encrypted_keys", "size", "mime_type"}
-    assert set(entry["encrypted_keys"]) == {"sg1"}
-    assert entry["mime_type"] == "application/pdf"
-    assert len(entry["client_ref"]) <= 64
+    (dicom_entry,) = dicom_body["files"]  # type: ignore[misc]
+    assert (body["security_group_id"], body["patient_id"], body["exam_id"]) == ("sg1", patient_id, exam_id)
+    assert set(entry) == {"node_id", "wrapped_file_key", "encrypted_metadata", "size", "file_kind"}
+    assert entry["file_kind"] == "pdf"
+    assert (dicom_entry["file_kind"], dicom_entry["media_kind"]) == ("dicom", "dicom")
+    assert drive.download(pdf.node_id) == b"abc"
+    assert drive.metadata_of(scan).exam_id == exam_id
+
+
+def test_an_exam_refuses_a_file_it_cannot_hold(harness: Harness) -> None:  # noqa: F811
+    """🇺🇸 A type an exam does not take is refused here, before the vault hears of it.
+
+    🇧🇷 Um tipo que um exame não aceita é recusado aqui, antes de o cofre saber dele.
+    """
+    _patient_id, exam_id = _exam(harness)
+
+    with pytest.raises(InputError, match=r"notes\.txt"):
+        _drive(harness).upload(b"abc", name="notes.txt", exam_id=exam_id)
+    assert _stage_bodies(harness) == []
+
+
+def test_a_file_must_match_the_group_and_patient_it_names(harness: Harness) -> None:  # noqa: F811
+    """🇺🇸 A patient of another group, or an exam of another patient, is an `InputError`.
+
+    🇧🇷 Um paciente de outro grupo, ou um exame de outro paciente, é um `InputError`.
+    """
+    patient_id, _exam_id = _exam(harness)
+    _other_patient, other_exam = _exam(harness)
+
+    with pytest.raises(InputError, match="sg2"):
+        _drive(harness, "sg2").upload(b"a", name="a.pdf", patient_id=patient_id)
+    with pytest.raises(InputError, match=other_exam):
+        _drive(harness).upload(b"a", name="a.pdf", patient_id=patient_id, exam_id=other_exam)
+
+
+def test_a_patients_files_and_folders_share_the_patients_key(harness: Harness) -> None:  # noqa: F811
+    """🇺🇸 `patient_id` on both sides: a folder of the patient holds a file of the patient.
+
+    🇧🇷 `patient_id` dos dois lados: uma pasta do paciente guarda um arquivo do paciente.
+    """
+    patient_id, _exam_id = _exam(harness)
+    drive = _drive(harness)
+    folder_id = drive.create_folder("Laudos", patient_id=patient_id)
+
+    node = drive.upload(b"x", name="x.txt", patient_id=patient_id, parent_id=folder_id)
+
+    assert (node.patient_id, node.key_generation) == (patient_id, None)
+    assert drive.download(node.node_id) == b"x"
+    with pytest.raises(VaultError):
+        drive.upload(b"x", name="x.txt", parent_id=folder_id)
 
 
 def test_download_round_trips_with_sse_c_on_the_get(harness: Harness, tmp_path: Path) -> None:  # noqa: F811
@@ -154,7 +201,7 @@ def test_upload_accepts_paths_and_streams_and_names_them(harness: Harness, tmp_p
         nodes = drive.upload_many([path, UploadSource(handle), UploadSource(io.BytesIO(b"raw"), name="raw.zzz")])
 
     assert [drive.name_of(node) for node in nodes] == ["scan.png", "scan.png", "raw.zzz"]
-    assert [node.mime_type for node in nodes] == ["image/png", "image/png", None]
+    assert [drive.metadata_of(node).mime_type for node in nodes] == ["image/png", "image/png", ""]
     with pytest.raises(ValueError, match="name="):
         drive.upload(b"no name")
 
@@ -204,7 +251,7 @@ def test_a_signed_size_that_does_not_match_is_refused_before_the_put(
     🇧🇷 Uma reserva assinada para outro tamanho é `ProtocolError`, sem nada mandado ao armazenamento.
     """
     real = harness.vault._signed_upload  # noqa: SLF001
-    monkeypatch.setattr(harness.vault, "_signed_upload", lambda url, size: real(url, size + 1))
+    monkeypatch.setattr(harness.vault, "_signed_upload", lambda url, size, fixed=None: real(url, size + 1, fixed))
 
     with pytest.raises(ProtocolError):
         _drive(harness).upload(b"abc", name="a.txt")
@@ -214,64 +261,74 @@ def test_a_signed_size_that_does_not_match_is_refused_before_the_put(
 # -- multipart -----------------------------------------------------------------
 
 
-def _small_parts(h: Harness, part_size: int = 64) -> None:
-    """🇺🇸 Makes every file multipart, with tiny parts. 🇧🇷 Torna todo arquivo multipart, com partes minúsculas."""
+def _multipart_only(h: Harness) -> None:
+    """🇺🇸 Makes every file multipart, whatever its size. 🇧🇷 Torna todo arquivo multipart, seja qual for o tamanho."""
     h.vault.single_threshold = 0
-    h.vault.part_size = part_size
 
 
-def test_multipart_streams_parts_with_sse_c_and_the_body_opens(harness: Harness) -> None:  # noqa: F811
-    """🇺🇸 Parts cut the framed body at arbitrary offsets, each with the SSE-C trio; the result opens.
+def test_multipart_sends_one_sealed_segment_per_part_and_the_body_opens(harness: Harness) -> None:  # noqa: F811
+    """🇺🇸 The SDK opens the upload at storage, registers it, and sends each segment with the SSE-C trio.
 
-    🇧🇷 As partes cortam o corpo enquadrado em offsets arbitrários, cada uma com o trio de SSE-C; o resultado abre.
+    🇧🇷 O SDK abre o upload no armazenamento, registra-o, e manda cada segmento com o trio de SSE-C.
     """
-    _small_parts(harness)
-    plaintext = bytes(range(256)) * 3
+    _multipart_only(harness)
+    plaintext = bytes(range(256)) * (SEGMENT_BYTES // 256) + b"tail"
 
     node = _drive(harness).upload(plaintext, name="video.mp4")
 
-    assert (node.mode, node.status) == ("multipart", "ready")
-    assert node.size == encrypted_size(len(plaintext))
+    assert node.status == "ready"
+    assert node.size == object_size(len(plaintext))
+    (opened,) = harness.vault.multipart_requests
     part_puts = [r for r in harness.vault.put_requests if "/parts/" in str(r.url)]
-    assert len(part_puts) == -(-encrypted_size(len(plaintext)) // 64)
-    assert all("x-amz-server-side-encryption-customer-key" in r.headers for r in part_puts)
+    assert len(part_puts) == 2
+    trio = [name for name in opened.headers if name.startswith("x-amz-server-side-encryption-customer-")]
+    assert len(trio) == 3
+    assert all(put.headers[name] == opened.headers[name] for put in part_puts for name in trio)
+    assert "not-a-secret" not in str(opened.headers)
     assert _drive(harness).download(node.node_id) == plaintext
 
 
-def test_multipart_signs_parts_in_waves_of_two_hundred(harness: Harness) -> None:  # noqa: F811
-    """🇺🇸 450 parts → three signing calls (200, 200, 50), made as the upload advances.
+def test_multipart_signs_parts_in_waves(harness: Harness, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
+    """🇺🇸 URLs are signed as the upload advances (here two at a time), never all at the start.
 
-    🇧🇷 450 partes → três chamadas de assinatura (200, 200, 50), feitas conforme o upload avança.
+    🇧🇷 As URLs são assinadas conforme o upload avança (aqui duas por vez), nunca todas no começo.
     """
-    _small_parts(harness, part_size=16)
-    plaintext = b"z" * (450 * 16 - 24 - 21)  # 🇺🇸/🇧🇷 exactly 450 parts once sealed
+    _multipart_only(harness)
+    monkeypatch.setattr(_transfer, "MAX_PARTS_PER_SIGN_REQUEST", 2)
 
-    _drive(harness).upload(plaintext, name="big.bin")
+    _drive(harness).upload(bytes(2 * SEGMENT_BYTES + 1), name="big.bin")
 
-    assert [len(batch) for batch in harness.vault.signed_part_batches] == [200, 200, 50]
-    assert harness.vault.signed_part_batches[1][0] == 201
+    assert harness.vault.signed_part_batches == [[1, 2], [3]]
 
 
-def test_multipart_opens_the_upload_itself_when_the_batch_did_not(harness: Harness) -> None:  # noqa: F811
-    """🇺🇸 Without an inline `upload_id`, the SDK calls the recovery route first.
-
-    🇧🇷 Sem `upload_id`, usa a rota de recuperação.
-    """
-    _small_parts(harness)
-    harness.vault.inline_multipart = False
+def test_multipart_asks_for_the_permission_when_the_batch_did_not_bring_it(harness: Harness) -> None:  # noqa: F811
+    """🇺🇸 Without the inline permission, the SDK asks its own route. 🇧🇷 Sem a permissão na reserva, pede na rota."""
+    _multipart_only(harness)
+    harness.vault.inline_permission = False
 
     node = _drive(harness).upload(b"q" * 300, name="q.bin")
 
-    assert f"POST {_NODES}/{node.node_id}/multipart" in [f"{r.method} {r.url.path}" for r in harness.vault.api_requests]
+    paths = [f"{r.method} {r.url.path}" for r in harness.vault.api_requests]
+    assert f"POST {_NODES}/{node.node_id}/multipart/credential" in paths
     assert node.status == "ready"
 
 
-def test_a_failed_multipart_is_aborted(harness: Harness, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
+def test_a_plan_with_other_part_sizes_is_refused_before_any_byte(harness: Harness) -> None:  # noqa: F811
+    """🇺🇸 Parts must be whole segments. 🇧🇷 As partes precisam ser segmentos inteiros."""
+    _multipart_only(harness)
+    harness.vault.part_size = 64
+
+    with pytest.raises(ProtocolError):
+        _drive(harness).upload(b"q" * 300, name="q.bin")
+    assert harness.vault.put_requests == harness.vault.multipart_requests == []
+
+
+def test_a_failed_multipart_is_aborted(harness: Harness) -> None:  # noqa: F811
     """🇺🇸 A part that fails aborts the upload, so the vault releases the reserved bytes, then re-raises.
 
     🇧🇷 Uma parte que falha aborta o upload, para o cofre liberar os bytes reservados, e relança.
     """
-    _small_parts(harness)
+    _multipart_only(harness)
     real = harness.vault.handle_storage
 
     def fail_second_part(request: httpx.Request) -> httpx.Response:
@@ -284,15 +341,16 @@ def test_a_failed_multipart_is_aborted(harness: Harness, monkeypatch: pytest.Mon
     harness.transport._storage_client = httpx.Client(transport=httpx.MockTransport(fail_second_part))  # noqa: SLF001
 
     with pytest.raises(VaultError):
-        _drive(harness).upload(b"w" * 300, name="w.bin")
+        _drive(harness).upload(bytes(SEGMENT_BYTES + 1), name="w.bin")
     assert len(harness.vault.aborted) == 1
 
 
 def test_a_part_without_an_etag_is_a_protocol_error(harness: Harness) -> None:  # noqa: F811
     """🇺🇸 Storage must return an `ETag` per part. 🇧🇷 O armazenamento precisa devolver um `ETag` por parte."""
-    _small_parts(harness)
+    _multipart_only(harness)
+    real = harness.vault.handle_storage
     harness.transport._storage_client = httpx.Client(  # noqa: SLF001
-        transport=httpx.MockTransport(lambda request: httpx.Response(200))
+        transport=httpx.MockTransport(lambda r: httpx.Response(200) if r.method == "PUT" else real(r))
     )
 
     with pytest.raises(ProtocolError):
@@ -329,12 +387,13 @@ def test_workspace_listing_crosses_groups_and_filters(harness: Harness) -> None:
     🇧🇷 `vault.drives.list` vê todo grupo; `security_group`/`exam_id`/`include_pending` o estreitam.
     """
     drives = _drives(harness)
-    a = drives.drive("sg1").upload(b"a", name="a.txt", exam_id="exam_1")
+    _patient_id, exam_id = _exam(harness)
+    a = drives.drive("sg1").upload(b"a", name="a.pdf", exam_id=exam_id)
     b = drives.drive("sg2").upload(b"b", name="b.txt")
 
     everything = [node.node_id for node in drives.iter_all(limit=1)]
     only_sg2 = [node.node_id for node in drives.list(security_group="sg2")]
-    of_exam = [node.node_id for node in drives.drive("sg1").iter_all(exam_id="exam_1")]
+    of_exam = [node.node_id for node in drives.drive("sg1").iter_all(exam_id=exam_id)]
 
     assert everything == sorted([a.node_id, b.node_id])
     assert only_sg2 == [b.node_id]
@@ -350,17 +409,33 @@ def test_workspace_listing_crosses_groups_and_filters(harness: Harness) -> None:
 
 
 def test_a_node_without_its_group_key_fails_closed(harness: Harness) -> None:  # noqa: F811
-    """🇺🇸 No group key, no DEK; a node whose map lacks its own group is a `CryptoError`.
+    """🇺🇸 No group key, no file key; a name moved from another node is a `CryptoError`.
 
-    🇧🇷 Sem chave do grupo, sem DEK; um nó cujo mapa não tem o próprio grupo é `CryptoError`.
+    🇧🇷 Sem chave do grupo, sem chave do arquivo; um nome trazido de outro nó é `CryptoError`.
     """
     drive = _drive(harness)
     node = drive.upload(b"secret", name="s.txt")
-    orphan = node.model_copy(update={"encrypted_keys": {}})
+    other = drive.upload(b"other", name="o.txt")
+    swapped = node.model_copy(update={"encrypted_metadata": other.encrypted_metadata})
 
     with pytest.raises(CryptoError):
-        drive.name_of(orphan)
+        drive.name_of(swapped)
     del harness.keyring.group_keys["sg1"]
     with pytest.raises(Exception, match="sg1"):
         drive.download(node.node_id)
     assert drive.security_group_id == "sg1"
+
+
+def test_an_object_the_vault_threw_away_is_reported(harness: Harness) -> None:  # noqa: F811
+    """🇺🇸 `rejected` is as lost as `missing`. 🇧🇷 `rejected` é tão perdido quanto `missing`."""
+    real = harness.vault.complete_single
+
+    def reject_all(node_ids: list[str]) -> dict[str, object]:
+        """🇺🇸 The vault found another size and discarded it. 🇧🇷 O cofre achou outro tamanho e descartou."""
+        harness.vault.reject_next.update(node_ids)
+        return real(node_ids)
+
+    harness.vault.complete_single = reject_all  # type: ignore[method-assign]
+    with pytest.raises(ConflictError) as raised:
+        _drive(harness).upload(b"lost", name="lost.txt")
+    assert raised.value.code == "UploadIncomplete"

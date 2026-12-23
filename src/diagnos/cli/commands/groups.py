@@ -1,6 +1,6 @@
-"""🇺🇸 `diagnos groups` — the security groups this enrollment holds a DEK for.
+"""🇺🇸 `diagnos groups` — the security groups this token holds a key for.
 
-🇧🇷 `diagnos groups` — os security groups para os quais este enrollment tem uma DEK.
+🇧🇷 `diagnos groups` — os security groups cuja chave este token tem.
 """
 
 from __future__ import annotations
@@ -9,7 +9,7 @@ import typer
 
 from diagnos.cli import context
 from diagnos.cli.context import CliOptions
-from diagnos.cli.render import get_console, get_err_console, print_json
+from diagnos.cli.render import get_console, print_json
 
 
 def groups(ctx: typer.Context) -> None:
@@ -19,11 +19,9 @@ def groups(ctx: typer.Context) -> None:
     """
     opts: CliOptions = ctx.obj
     console = get_console(opts)
-    err_console = get_err_console(opts)
-    with context.enrollment_progress(err_console, quiet=opts.quiet) as on_prompt:
-        vault = context.build_client(opts, on_prompt=on_prompt)
-        vault.unlock()
-        security_groups = vault.security_groups
+    vault = context.build_client(opts)
+    vault.unlock()
+    security_groups = vault.security_groups
 
     if opts.json_output:
         print_json({"security_groups": security_groups})

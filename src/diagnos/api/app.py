@@ -80,21 +80,19 @@ def _lifespan(vault: Diagnos) -> object:
     """🇺🇸 Builds the `lifespan` context manager `FastAPI(...)` takes, closing over the one `vault` it manages.
 
     `unlock()`/`close()` run in a worker thread (`asyncio.to_thread`)
-    because both are synchronous and `unlock()` can block for as long as a
-    human takes to approve the enrollment prompt (`apps/sdk/README.md`) — running
-    that on the event loop directly would freeze the whole process,
-    including its ability to react to a shutdown signal, for the entire
-    wait.
+    because both are synchronous: `unlock()` makes a few signed requests
+    and checks the whole trust log — running that on the event loop directly
+    would freeze the process, including its ability to react to a shutdown
+    signal.
 
     🇧🇷 Constrói o gerenciador de contexto `lifespan` que `FastAPI(...)`
     recebe, fechando sobre o único `vault` que gerencia.
 
     `unlock()`/`close()` rodam numa thread de trabalho (`asyncio.to_thread`)
-    porque os dois são síncronos e `unlock()` pode bloquear pelo tempo que
-    uma pessoa levar para aprovar o prompt de enrollment (`apps/sdk/README.md`) —
-    rodar isso direto no event loop congelaria o processo inteiro, incluindo
-    a capacidade de reagir a um sinal de desligamento, durante toda a
-    espera.
+    porque os dois são síncronos: `unlock()` faz algumas requisições
+    assinadas e confere o log de confiança inteiro — rodar isso direto no
+    event loop congelaria o processo, incluindo a capacidade de reagir a um
+    sinal de desligamento.
     """
 
     @asynccontextmanager
@@ -103,10 +101,8 @@ def _lifespan(vault: Diagnos) -> object:
 
         Closing, not locking, on shutdown matches `Diagnos.__exit__`'s own
         reasoning (`apps/sdk/src/diagnos/client.py`): a pod restart is "done
-        talking to the vault right now", not "revoke this session forever"
-        — an auto-unsealing deployment should resume the same session on
-        its next start, not be forced to re-enroll because the process
-        merely exited.
+        talking to the vault right now", not "revoke this session" — another
+        replica with the same token may still be using it.
 
         🇧🇷 A subida desbloqueia o cofre; o desligamento fecha os clients
         HTTP dele (`Diagnos.close`, nunca `Diagnos.lock`).
@@ -114,9 +110,8 @@ def _lifespan(vault: Diagnos) -> object:
         Fechar, não travar, no desligamento segue o mesmo raciocínio do
         próprio `Diagnos.__exit__` (`apps/sdk/src/diagnos/client.py`): um
         reinício de pod é "terminei de falar com o cofre agora", não
-        "revogue esta sessão para sempre" — um deployment com auto-unseal
-        deveria retomar a mesma sessão na próxima subida, não ser forçado a
-        um novo enrollment só porque o processo saiu.
+        "revogue esta sessão" — outra réplica com o mesmo token pode ainda
+        estar usando-a.
         """
         logger.info("unlocking vault session")
         await asyncio.to_thread(vault.unlock)

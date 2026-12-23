@@ -18,12 +18,12 @@ import hvac  # type: ignore[import-untyped]
 import keyring
 import pytest
 from _stores import FakeOpenBao, InsecureKeyring, MemoryKeyring
-from _tokens import legacy_token, mint
+from _tokens import mint
 
 from diagnos import ConfigError, Settings, TokenError
 from diagnos.token_store import SERVICE, Keychain
 from diagnos.transport.service_token import DiagnosToken
-from diagnos.transport.token_sources import FoundIdentity, find_identity
+from diagnos.transport.token_sources import find_token
 
 VAULT = "https://vault.diagnos.health"
 
@@ -50,18 +50,15 @@ def _stored(bao: FakeOpenBao, text: str, prefix: str = "diagnos") -> None:
 
 
 def test_the_environment_wins_over_every_store(secure_keyring: MemoryKeyring, bao: FakeOpenBao) -> None:
-    """🇺🇸 `DIAGNOS_TOKEN` beats keyring and OpenBao; the legacy variable beats them too.
-
-    🇧🇷 `DIAGNOS_TOKEN` vence chaveiro e OpenBao; a variável legada também vence os dois.
-    """
+    """🇺🇸 `DIAGNOS_TOKEN` beats keyring and OpenBao. 🇧🇷 `DIAGNOS_TOKEN` vence chaveiro e OpenBao."""
     secure_keyring.items[(SERVICE, VAULT)] = mint("wsKeyring")
     _stored(bao, mint("wsBao"))
-    env = {"DIAGNOS_TOKEN": mint("wsEnv"), "DIAGNOS_API_TOKEN": legacy_token(), "OPENBAO_ADDR": "https://bao"}
+    env = {"DIAGNOS_TOKEN": mint("wsEnv"), "OPENBAO_ADDR": "https://bao"}
     settings = Settings.from_env(env, keyring=True)
     assert settings.token is not None and settings.token.workspace_id == "wsEnv"
     assert settings.token.source == "DIAGNOS_TOKEN"
-    legacy = Settings.from_env({**env, "DIAGNOS_TOKEN": ""}, keyring=True)
-    assert (legacy.token, legacy.api_token) == (None, env["DIAGNOS_API_TOKEN"])
+    emptied = Settings.from_env({**env, "DIAGNOS_TOKEN": ""}, keyring=True)
+    assert emptied.token is not None and emptied.token.workspace_id == "wsKeyring"
 
 
 def test_then_the_keyring_then_openbao(secure_keyring: MemoryKeyring, bao: FakeOpenBao) -> None:
@@ -102,18 +99,18 @@ def test_an_insecure_keyring_is_never_read(monkeypatch: pytest.MonkeyPatch) -> N
         Settings.from_env({}, keyring=True)
 
 
-def test_a_value_in_the_wrong_variable_names_the_right_one() -> None:
-    """🇺🇸 A token in `DIAGNOS_API_TOKEN`, or an `apikey-` in `DIAGNOS_TOKEN`. 🇧🇷 Cada um na variável errada."""
-    with pytest.raises(ConfigError, match="put it in DIAGNOS_TOKEN"):
+def test_the_variable_of_the_old_token_is_no_longer_read() -> None:
+    """🇺🇸 `DIAGNOS_API_TOKEN` is ignored, and an `apikey-` anywhere is refused. 🇧🇷 A variável antiga é ignorada."""
+    with pytest.raises(ConfigError, match="No diagnos token found"):
         Settings.from_env({"DIAGNOS_API_TOKEN": mint()})
-    with pytest.raises(TokenError, match="Put it in DIAGNOS_API_TOKEN"):
-        Settings.from_env({"DIAGNOS_TOKEN": legacy_token()})
+    with pytest.raises(TokenError, match="dgn_sk2_"):
+        Settings.from_env({"DIAGNOS_TOKEN": "apikey-old"})
 
 
 def test_an_explicit_token_replaces_discovery_and_keeps_the_rest_of_the_environment() -> None:
-    """🇺🇸 `token=` (object, text or legacy text) wins; `DIAGNOS_VAULT_URL` still applies.
+    """🇺🇸 `token=` (object or text) wins; `DIAGNOS_VAULT_URL` still applies.
 
-    🇧🇷 `token=` (objeto, texto ou texto legado) vence; o `DIAGNOS_VAULT_URL` continua valendo.
+    🇧🇷 `token=` (objeto ou texto) vence; o `DIAGNOS_VAULT_URL` continua valendo.
     """
     env = {"DIAGNOS_TOKEN": mint("wsEnv"), "DIAGNOS_VAULT_URL": "https://staging"}
     as_text = Settings.from_env(env, token=mint("wsArg"))
@@ -124,8 +121,6 @@ def test_an_explicit_token_replaces_discovery_and_keeps_the_rest_of_the_environm
     assert as_text.vault_url == "https://staging"
     obj = DiagnosToken.parse(mint("wsObj"), source="mine")
     assert Settings.from_env(env, token=obj).token is obj
-    legacy = Settings.from_env(env, token=legacy_token())
-    assert (legacy.token, legacy.api_token is not None) == (None, True)
 
 
 def test_openbao_refusing_or_unreachable_is_a_clear_config_error(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -142,23 +137,17 @@ def test_openbao_refusing_or_unreachable_is_a_clear_config_error(monkeypatch: py
         assert "refused" not in str(caught.value)
 
 
-def test_find_identity_skips_what_it_is_not_given() -> None:
+def test_find_token_skips_what_it_is_not_given() -> None:
     """🇺🇸 No keychain and no OpenBao: only the environment counts. 🇧🇷 Sem chaveiro e sem OpenBao: só o ambiente."""
-    assert find_identity({}, vault_url=VAULT, keychain=None, openbao=None) == FoundIdentity()
+    assert find_token({}, vault_url=VAULT, keychain=None, openbao=None) is None
     calls: list[Any] = []
-    assert find_identity({}, vault_url=VAULT, keychain=Keychain(MemoryKeyring()), openbao=lambda: calls.append(1)) == (
-        FoundIdentity()
-    )
+    found = find_token({}, vault_url=VAULT, keychain=Keychain(MemoryKeyring()), openbao=lambda: calls.append(1))
+    assert found is None
     assert calls == [1]
 
 
 def test_without_token_reads_everything_but_the_identity() -> None:
     """🇺🇸 What `login`/`logout` need with no token anywhere. 🇧🇷 O que `login`/`logout` precisam sem token nenhum."""
     settings = Settings.without_token({"DIAGNOS_VAULT_URL": "https://staging", "OPENBAO_ADDR": "https://bao"})
-    assert (settings.vault_url, settings.openbao_addr, settings.token, settings.api_token) == (
-        "https://staging",
-        "https://bao",
-        None,
-        None,
-    )
+    assert (settings.vault_url, settings.openbao_addr, settings.token) == ("https://staging", "https://bao", None)
     assert "token=None" in repr(settings)

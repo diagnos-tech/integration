@@ -43,7 +43,7 @@ def test_create_then_get_round_trips_the_record(client: TestClient) -> None:
     created = client.post("/v1/exams", json=_create_body())
     assert created.status_code == 201
     exam_id = created.json()["index"]["document_id"]
-    assert created.json()["index"]["meta"] == {"patient_id": "patient_1"}
+    assert created.json()["index"]["patient_id"] == "patient_1"
 
     fetched = client.get(f"/v1/exams/{exam_id}")
 
@@ -129,7 +129,7 @@ def test_list_summary_and_update_guard(client: TestClient, fake_vault: FakeDiagn
 
     assert listed[0]["summary"] == {"title": "Chest CT", "modality": "CT", "exam_date": None}
     assert get_call == ("get", {"version_id": None, "include_draft": False})
-    assert fake_vault.exams.calls[-1] == ("update", {"expected_latest_version_id": "v1"})
+    assert fake_vault.exams.calls[-1] == ("update", {"expected_latest_version_id": "v1", "revision": False})
 
 
 @pytest.mark.parametrize("limit", [0, 201])

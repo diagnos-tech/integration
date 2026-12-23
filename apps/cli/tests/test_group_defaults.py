@@ -1,10 +1,10 @@
-"""🇺🇸 Where commands that write find their security group: `--group`, `DIAGNOS_GROUP`, the patient's, the only one.
+"""🇺🇸 Where commands that write find their security group: `--group`, `DIAGNOS_GROUP` or the only one.
 
 A session approved for one group should never have to type it; a session
 with several must choose, and is told the choices — sealing under the wrong
 group hands a record to the wrong team.
 
-🇧🇷 Onde os comandos que gravam acham o security group: `--group`, `DIAGNOS_GROUP`, o do paciente, o único.
+🇧🇷 Onde os comandos que gravam acham o security group: `--group`, `DIAGNOS_GROUP` ou o único.
 
 Uma sessão aprovada para um grupo nunca deveria precisar digitá-lo; uma com
 vários precisa escolher, e ouve quais são as opções — selar sob o grupo
@@ -20,7 +20,7 @@ from typer.testing import CliRunner
 
 from diagnos.cli.main import typer_app
 
-from .conftest import PATIENT_INDEX, FakeDiagnos
+from .conftest import FakeDiagnos
 
 _CREATE_PATIENT = ["patients", "create", "--legal-name", "Jane Doe", "--display-name", "Jane"]
 
@@ -93,21 +93,19 @@ def test_no_group_at_all_says_who_can_fix_it(runner: CliRunner, patched_build_cl
     assert "admin" in result.output
 
 
-def test_an_exam_goes_to_its_patients_group(
-    runner: CliRunner, patched_build_client: FakeDiagnos, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """🇺🇸 Without `--group`, the exam is sealed in the patient's group — even when that is not the session's only one.
+def test_an_exam_needs_no_group(runner: CliRunner, patched_build_client: FakeDiagnos) -> None:
+    """🇺🇸 The SDK reads the patient's group; `DIAGNOS_GROUP` does not reach it, and `--group` is only a check.
 
-    🇧🇷 Sem `--group`, o exame é selado no grupo do paciente — mesmo quando não é o único da sessão.
+    🇧🇷 O SDK lê o grupo do paciente; `DIAGNOS_GROUP` não chega nele, e `--group` é só uma conferência.
     """
-    index = PATIENT_INDEX.model_copy(update={"security_group_id": "sg_cardio"})
-    monkeypatch.setattr(patched_build_client.patients, "index", lambda patient_id: index, raising=False)
+    create = ["exams", "create", "--patient", "pat_1", "--title", "CT"]
 
-    result = runner.invoke(typer_app, ["exams", "create", "--patient", "pat_1", "--title", "CT"])
+    alone = runner.invoke(typer_app, create, env={"DIAGNOS_GROUP": "sg_env"})
+    checked = runner.invoke(typer_app, [*create, "--group", "sg_x"])
 
-    assert result.exit_code == 0, result.output
-    assert _created_group(patched_build_client.exams.calls) == "sg_cardio"
-    assert "patient" in result.stderr
+    assert (alone.exit_code, checked.exit_code) == (0, 0), alone.output
+    groups = [kwargs["security_group"] for name, kwargs in patched_build_client.exams.calls if name == "create"]
+    assert groups == [None, "sg_x"]
 
 
 def test_files_upload_and_mkdir_use_the_only_group(

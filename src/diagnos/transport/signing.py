@@ -35,6 +35,11 @@ from diagnos.crypto.secure import SecretLike, as_secret
 # só um header maior sem unicidade extra que o RNG do SO já não dê.
 NONCE_BYTES = 16
 
+# 🇺🇸 The first two lines of the canonical string: its version, and the service the signature is for.
+# 🇧🇷 As duas primeiras linhas da string canônica: a versão dela e o serviço para o qual a assinatura vale.
+CANONICAL_FORMAT = "diagnos-request-v2"
+CANONICAL_SERVICE = "vault"
+
 
 def normalize_query(raw_query: str) -> str:
     """🇺🇸 Sort the raw (still percent-encoded) `k=v` pairs by code point.
@@ -66,7 +71,7 @@ def canonical_string(
     nonce: str,
     body: bytes,
 ) -> str:
-    r"""🇺🇸 The six-field, `\n`-joined string HMAC-SHA512 is computed over.
+    r"""🇺🇸 The eight-line, `\n`-joined string HMAC-SHA512 is computed over.
 
     `path` is used exactly as it goes on the wire — percent-encoded, never
     decoded — because decoding before signing reopens the classic "path
@@ -75,7 +80,7 @@ def canonical_string(
     hashes to SHA-256 of the empty string, not a special-cased empty field,
     so "no body" and "an explicit zero-byte body" are always the same value.
 
-    🇧🇷 A string de seis campos unidos por `\n` sobre a qual roda o HMAC-SHA512.
+    🇧🇷 A string de oito linhas unidas por `\n` sobre a qual roda o HMAC-SHA512.
 
     `path` é usado exatamente como vai no fio — percent-encoded, nunca
     decodificado — porque decodificar antes de assinar reabre a ambiguidade
@@ -87,6 +92,8 @@ def canonical_string(
     body_digest = hashlib.sha256(body).hexdigest()
     return "\n".join(
         [
+            CANONICAL_FORMAT,
+            CANONICAL_SERVICE,
             method.upper(),
             path,
             normalize_query(raw_query),

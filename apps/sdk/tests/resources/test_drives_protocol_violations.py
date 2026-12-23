@@ -32,49 +32,49 @@ from typing import Any
 import httpx
 import pytest
 
+from diagnos.crypto.segments import SEGMENT_BYTES
 from diagnos.errors import ProtocolError, VaultError
-from diagnos.models import SecurityContext, StagedNode
-from diagnos.resources.drives import Drive, Drives
+from diagnos.models import StagedNode
+from diagnos.resources.drives import Drive
 
-from vault_double import WORKSPACE_ID, Harness, harness  # noqa: F401 — `harness` is a fixture
+from vault_double import Harness, harness  # noqa: F401 — `harness` is a fixture
 
 
 def _drive(h: Harness, group: str = "sg1") -> Drive:
     """🇺🇸 One group's drive; `._nodes` is its `_Nodes` engine. 🇧🇷 O drive de um grupo; `._nodes` é o motor `_Nodes`."""
-    drives = Drives(h.transport, h.keyring_provider, h.entropy, workspace_id=WORKSPACE_ID)
-    return drives.drive(group)
+    return h.drives().drive(group)
 
 
-def _staged_stub(client_ref: str, **overrides: Any) -> StagedNode:
+def _staged_stub(h: Harness, entry: dict[str, Any], **overrides: Any) -> StagedNode:
     """🇺🇸 A minimal, otherwise-valid `StagedNode` a real reservation would never actually send.
 
     🇧🇷 Um `StagedNode` mínimo, do resto válido, que uma reserva de verdade nunca mandaria de fato.
     """
     fields: dict[str, Any] = {
-        "client_ref": client_ref,
-        "node_id": "node_x",
-        "version_id": "node_x",
-        "security_context": SecurityContext(value="ctx", kid=None),
+        "node_id": entry["node_id"],
+        "version_id": entry["node_id"],
+        "wrapped_file_key": entry["wrapped_file_key"],
+        "security_context": h.vault.security_context("nodes", entry["node_id"], entry["node_id"]),
         "kind": "file",
     }
     fields.update(overrides)
-    return StagedNode(**fields)
+    return StagedNode.model_validate(fields)
 
 
 def test_a_reservation_answering_no_file_node_is_a_protocol_error(harness: Harness) -> None:  # noqa: F811
-    """🇺🇸 A reservation that answers with a folder (or nothing) for a file `client_ref` is `ProtocolError`.
+    """🇺🇸 A reservation that answers with a folder (or nothing) for a file is `ProtocolError`.
 
-    🇧🇷 Uma reserva que responde com uma pasta (ou nada) para um `client_ref` de arquivo é `ProtocolError`.
+    🇧🇷 Uma reserva que responde com uma pasta (ou nada) para um arquivo é `ProtocolError`.
     """
     drive = _drive(harness)
 
-    def fake_stage(body: dict[str, Any]) -> list[StagedNode]:
+    def fake_stage(_destination: object, files: list[dict[str, Any]]) -> dict[str, StagedNode]:
         """🇺🇸 Answers a file upload's reservation with a folder node, which never happens for real.
 
         🇧🇷 Responde a reserva de um upload de arquivo com um nó de pasta, o que nunca acontece de verdade.
         """
-        (entry,) = body["files"]
-        return [_staged_stub(entry["client_ref"], kind="folder")]
+        (entry,) = files
+        return {entry["node_id"]: _staged_stub(harness, entry, kind="folder")}
 
     drive._nodes._stage = fake_stage  # type: ignore[method-assign]  # noqa: SLF001 — simulating a protocol violation
 
@@ -102,13 +102,13 @@ def test_a_reservation_claiming_an_unknown_upload_mode_is_a_protocol_error(harne
     """
     drive = _drive(harness)
 
-    def fake_stage(body: dict[str, Any]) -> list[StagedNode]:
+    def fake_stage(_destination: object, files: list[dict[str, Any]]) -> dict[str, StagedNode]:
         """🇺🇸 Answers with a file node whose `mode` is `None` — a shape a real reservation never sends.
 
         🇧🇷 Responde com um nó de arquivo cujo `mode` é `None` — uma forma que uma reserva de verdade nunca manda.
         """
-        (entry,) = body["files"]
-        return [_staged_stub(entry["client_ref"], mode=None)]
+        (entry,) = files
+        return {entry["node_id"]: _staged_stub(harness, entry, mode=None)}
 
     drive._nodes._stage = fake_stage  # type: ignore[method-assign]  # noqa: SLF001
 
@@ -123,13 +123,13 @@ def test_a_single_mode_node_with_no_upload_url_is_a_protocol_error(harness: Harn
     """
     drive = _drive(harness)
 
-    def fake_stage(body: dict[str, Any]) -> list[StagedNode]:
+    def fake_stage(_destination: object, files: list[dict[str, Any]]) -> dict[str, StagedNode]:
         """🇺🇸 Answers `mode="single"` with no `upload` at all — a shape a real reservation never sends.
 
         🇧🇷 Responde `mode="single"` sem `upload` nenhum — uma forma que uma reserva de verdade nunca manda.
         """
-        (entry,) = body["files"]
-        return [_staged_stub(entry["client_ref"], mode="single", upload=None)]
+        (entry,) = files
+        return {entry["node_id"]: _staged_stub(harness, entry, mode="single", upload=None)}
 
     drive._nodes._stage = fake_stage  # type: ignore[method-assign]  # noqa: SLF001
 
@@ -155,7 +155,6 @@ def test_a_failing_abort_never_hides_the_original_multipart_failure(
     nunca pode mascarar o que de fato deu errado primeiro.
     """
     harness.vault.single_threshold = 0
-    harness.vault.part_size = 64
     real = harness.vault.handle_storage
 
     def fail_second_part(request: httpx.Request) -> httpx.Response:
@@ -185,4 +184,4 @@ def test_a_failing_abort_never_hides_the_original_multipart_failure(
     monkeypatch.setattr(harness.transport, "post", post_and_break_abort)
 
     with pytest.raises(VaultError):  # 🇺🇸/🇧🇷 the ORIGINAL 500, never the abort's RuntimeError
-        _drive(harness).upload(b"w" * 300, name="w.bin")
+        _drive(harness).upload(bytes(SEGMENT_BYTES + 1), name="w.bin")

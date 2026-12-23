@@ -24,13 +24,12 @@ from diagnos import (
     ConfigError,
     ConflictError,
     DiagnosPermissionError,
-    EnrollmentDeniedError,
-    EnrollmentExpiredError,
     GroupKeyUnavailable,
     NotFoundError,
     QuotaError,
     RateLimitError,
     SessionExpiredError,
+    TrustError,
     ValidationError,
 )
 
@@ -46,12 +45,12 @@ EXIT_CONFLICT = 7
 # 🇺🇸 Checked in order with `isinstance`, most specific first — every entry
 # here is a leaf of `DiagnosError` (`docs/PROTOCOL.md §12`); anything that
 # does not match falls through to `EXIT_GENERAL` in `classify` below.
-# `GroupKeyUnavailable` is a permission gap (the enrollment was never handed
+# `GroupKeyUnavailable` is a permission gap (the token was never handed
 # that group's key), so it shares the permission exit code.
 # 🇧🇷 Conferido em ordem com `isinstance`, mais específico primeiro — toda
 # entrada aqui é uma folha de `DiagnosError` (`docs/PROTOCOL.md §12`);
 # o que não bater cai em `EXIT_GENERAL` em `classify` abaixo.
-# `GroupKeyUnavailable` é uma lacuna de permissão (o enrollment nunca
+# `GroupKeyUnavailable` é uma lacuna de permissão (o token nunca
 # recebeu a chave daquele grupo), então divide o código de saída de
 # permissão.
 _RULES: tuple[tuple[type[Exception], int, str], ...] = (
@@ -60,8 +59,7 @@ _RULES: tuple[tuple[type[Exception], int, str], ...] = (
     (DiagnosPermissionError, EXIT_AUTH, "Permission denied · Permissão negada"),
     (GroupKeyUnavailable, EXIT_AUTH, "No key for this security group · Sem chave para este security group"),
     (SessionExpiredError, EXIT_AUTH, "Session expired · Sessão expirada"),
-    (EnrollmentDeniedError, EXIT_AUTH, "Enrollment denied · Enrollment negado"),
-    (EnrollmentExpiredError, EXIT_AUTH, "Enrollment expired · Enrollment expirado"),
+    (TrustError, EXIT_AUTH, "Trust log does not check out · Log de confiança não confere"),
     (NotFoundError, EXIT_NOT_FOUND, "Not found · Não encontrado"),
     (QuotaError, EXIT_QUOTA, "Quota exceeded · Cota excedida"),
     (RateLimitError, EXIT_RATE_LIMIT, "Rate limited · Limite de taxa excedido"),

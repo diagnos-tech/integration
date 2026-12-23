@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import httpx
 import pytest
+from _tokens import mint, parsed
 
 from diagnos.errors import ConfigError, ProtocolError
 from diagnos.transport.config import Settings
@@ -17,15 +18,8 @@ from diagnos.transport.storage_hosts import (
     require_storage_host,
     storage_host_allowed,
 )
-from diagnos.transport.token import ServiceAccountToken
 
-_TOKEN = ServiceAccountToken(
-    raw="apikey-test",
-    key_id="key_1",
-    account_id="acc_1",
-    workspace_id="ws_1",
-    name="svc@ws_1.diagnos.health",
-)
+_TOKEN = parsed("ws_1")
 
 
 @pytest.mark.parametrize(
@@ -104,11 +98,11 @@ def test_settings_read_the_variable_and_show_it_in_repr() -> None:
 
     🇧🇷 `Settings.from_env` lê `DIAGNOS_STORAGE_HOSTS`; o `repr` o mostra (não é segredo).
     """
-    settings = Settings.from_env({"DIAGNOS_API_TOKEN": "apikey-x", "DIAGNOS_STORAGE_HOSTS": "files.example.com"})
+    settings = Settings.from_env({"DIAGNOS_TOKEN": mint(), "DIAGNOS_STORAGE_HOSTS": "files.example.com"})
 
     assert settings.storage_hosts == ("files.example.com",)
     assert "files.example.com" in repr(settings)
-    assert Settings(api_token="apikey-x").storage_hosts == DEFAULT_STORAGE_HOSTS  # noqa: S106 — fake token
+    assert Settings(token=_TOKEN).storage_hosts == DEFAULT_STORAGE_HOSTS
 
 
 @pytest.mark.parametrize("method", ["upload_bytes", "download_bytes", "download_stream"])
@@ -124,7 +118,7 @@ def test_the_transport_refuses_before_sending_anything(method: str) -> None:
         return httpx.Response(200)
 
     transport = VaultTransport(
-        Settings(api_token="apikey-test", vault_url="https://vault.example.test"),  # noqa: S106 — fake token
+        Settings(token=_TOKEN, vault_url="https://vault.example.test"),
         _TOKEN,
         session_keys=lambda: None,
         storage_client=httpx.Client(transport=httpx.MockTransport(storage)),

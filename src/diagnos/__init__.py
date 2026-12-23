@@ -50,7 +50,6 @@ from ._public_names import SDK as _SDK
 from ._version import __version__
 
 if TYPE_CHECKING:
-    from ._client_identity import LegacyTokenWarning
     from ._whoami import Whoami
     from .client import Diagnos
     from .crypto.secure import MemoryLockWarning, memory_status
@@ -69,8 +68,7 @@ if TYPE_CHECKING:
         CryptoError,
         DiagnosError,
         DiagnosPermissionError,
-        EnrollmentDeniedError,
-        EnrollmentExpiredError,
+        InputError,
         NotFoundError,
         ProtocolError,
         QuotaError,
@@ -79,6 +77,7 @@ if TYPE_CHECKING:
         SessionExpiredError,
         TokenError,
         TokenStoreError,
+        TrustError,
         ValidationError,
         VaultError,
         WorkspaceMismatchError,
@@ -94,6 +93,7 @@ if TYPE_CHECKING:
         ExamListItem,
         ExamRecord,
         ExamSummary,
+        FileMetadata,
         Page,
         Patient,
         PatientAddress,
@@ -105,7 +105,6 @@ if TYPE_CHECKING:
     from .resources.drives import Drive, Drives, UploadSource
     from .resources.exams import Exams
     from .resources.patients import Patients
-    from .session.enrollment import EnrollmentPrompt
     from .session.keyring import GroupKeyUnavailable
     from .token_store import forget_token, save_token
     from .transport.config import Settings
@@ -164,16 +163,14 @@ __all__ = [
     "Drive",
     "DriveNode",
     "Drives",
-    "EnrollmentDeniedError",
-    "EnrollmentExpiredError",
-    "EnrollmentPrompt",
     "Exam",
     "ExamListItem",
     "ExamRecord",
     "ExamSummary",
+    "FileMetadata",
     "Exams",
     "GroupKeyUnavailable",
-    "LegacyTokenWarning",
+    "InputError",
     "MemoryLockWarning",
     "MissingExtraError",
     "NotFoundError",
@@ -194,6 +191,7 @@ __all__ = [
     "TimePrecision",
     "TokenError",
     "TokenStoreError",
+    "TrustError",
     "UploadSource",
     "ValidationError",
     "VaultError",
