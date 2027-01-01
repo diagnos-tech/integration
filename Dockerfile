@@ -24,14 +24,14 @@
 #    The uv here is the one CI pins too (`UV_VERSION` in `package.yml`, `.github/actions/setup`): bump them together.
 # 🇧🇷 Cada imagem base uma vez, como um `FROM imagem:tag@sha256:…` literal — a única forma que o Dependabot lê e
 #    atualiza. O uv daqui é o mesmo que a CI fixa (`UV_VERSION` no `package.yml`, `.github/actions/setup`): suba juntos.
-FROM python:3.13-slim-trixie@sha256:70729b46c69b4f1e97c4822c1af3df53a1476cf5ddc6c087c0c10bc3a5678c2f AS python
-FROM ghcr.io/astral-sh/uv:0.13.10@sha256:a3ea1357342c1a4bf9a0c53a3deb1b55379aefa037338d8113d5771efa01774f AS uv
+FROM python:3.15-slim-trixie@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a AS python
+FROM ghcr.io/astral-sh/uv:0.14.0@sha256:63f073253f2826c7776cfd6072c08003422c4ada0ed87c7edc734ad2358f2c7f AS uv
 
 # 🇺🇸 Local builds only: the wheel compiled from this checkout, by the same maturin build `uv build` runs. The Rust
 #    image's version is `rust-toolchain.toml`'s.
 # 🇧🇷 Só builds locais: o wheel compilado a partir deste checkout, pelo mesmo build do maturin que o `uv build` roda. A
 #    versão da imagem Rust é a do `rust-toolchain.toml`.
-FROM rust:1.99.1-slim-trixie@sha256:f6c4a35d21dbb3c89d7a8d056c193e94fc09037f2b58dd858b09c39a47dd02d7 AS compile
+FROM rust:1.100.1-slim-trixie@sha256:ad7ede69a91f2774ba938f9beeb7971568f056854f269b7be7b27cfb4d72062e AS compile
 COPY --from=uv /uv /usr/local/bin/uv
 WORKDIR /src
 COPY pyproject.toml uv.lock LICENSE rust-toolchain.toml ./
