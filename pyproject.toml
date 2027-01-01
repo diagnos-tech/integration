@@ -72,7 +72,7 @@ cli = ["diagnos[sdk]", "typer>=0.29.5", "rich>=13.9", "keyring>=25.6"]
 api = ["diagnos[sdk,openbao]", "fastapi>=0.168.4", "uvicorn[standard]>=0.58.0", "python-multipart>=0.0.37"]
 # 🇺🇸 Only `diagnos-api dev-certs` needs it; a production image never generates certificates.
 # 🇧🇷 Só o `diagnos-api dev-certs` precisa; uma imagem de produção nunca gera certificados.
-dev-certs = ["diagnos[api]", "cryptography>=43"]
+dev-certs = ["diagnos[api]", "cryptography>=51.0.1"]
 
 [project.scripts]
 # 🇺🇸 Both point at `diagnos._entry`, which needs nothing beyond the standard library: a missing extra becomes a
@@ -107,7 +107,7 @@ dev = [
   "ruff>=0.17.8",
   "mypy>=2.5.0",
   "pynacl>=1.5",
-  "cryptography>=43",
+  "cryptography>=51.0.1",
   "kyber-py>=1.0",
   "pact-python>=3.4,<4",
 ]
